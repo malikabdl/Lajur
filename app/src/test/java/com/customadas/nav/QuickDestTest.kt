@@ -5,6 +5,10 @@ import org.junit.Test
 
 /** v1.4 (F4): jarak garis lurus untuk kartu Rumah/Kantor (tanpa jaringan). */
 class QuickDestTest {
+
+    /** Ekspektasi di kelas ini ditulis dalam bahasa Indonesia (v1.8: default app = English). */
+    @org.junit.Before fun useIndonesian() { com.customadas.util.I18n.lang = com.customadas.util.AppLang.ID }
+    @org.junit.After fun resetLanguage() { com.customadas.util.I18n.lang = com.customadas.util.AppLang.EN }
     private val monas = Place("Kantor", "", -6.1754, 106.8272)
 
     @Test

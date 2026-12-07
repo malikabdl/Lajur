@@ -18,7 +18,7 @@
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)
 
 **Turn an ordinary dashcam and an Android head unit into a live 3D driver assistant —<br>
-object detection, collision & lane warnings, navigation, and a co-driver that speaks Indonesian.**
+object detection, collision & lane warnings, navigation, and a co-driver that speaks English or Indonesian.**
 
 </div>
 
@@ -289,7 +289,7 @@ No accounts, generic User-Agent. Trips, incidents, and recordings are stored on 
 - [ ] Road test of v1.2.2 – v1.7.0 on the TS10s
 - [ ] YOLO fine-tuned on Indonesian roads (motorbike-dense traffic, angkot)
 - [ ] Generic build: any USB/phone camera, own lane detection, 64-bit
-- [ ] English UI option
+- [x] English UI option (default; Indonesian in Settings → Display)
 
 ## ❓ FAQ
 

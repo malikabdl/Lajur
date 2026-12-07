@@ -8,6 +8,10 @@ import org.junit.Test
 
 /** v1.7: cuaca Open-Meteo → efek layar. */
 class WeatherTest {
+
+    /** Ekspektasi di kelas ini ditulis dalam bahasa Indonesia (v1.8: default app = English). */
+    @org.junit.Before fun useIndonesian() { com.customadas.util.I18n.lang = com.customadas.util.AppLang.ID }
+    @org.junit.After fun resetLanguage() { com.customadas.util.I18n.lang = com.customadas.util.AppLang.EN }
     private val now = 1_800_000_000_000L
     private fun w(code: Int, p: Float = 0f, vis: Float = Float.NaN) = WeatherNow(code, p, now, vis)
 

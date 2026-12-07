@@ -60,7 +60,9 @@ data class AppPrefs(
     /** Jumlah kejadian yang disimpan; yang tertua dihapus otomatis. */
     val eventKeep: Int = 100,
     /** Rekam dataset "pintar": prioritaskan frame sulit (motor padat, deteksi ragu, FCW waspada). */
-    val datasetSmart: Boolean = true
+    val datasetSmart: Boolean = true,
+    /** v1.8: bahasa tampilan + suara ("en" bawaan / "id"), lihat [AppLang]. */
+    val language: String = LANG_EN
 ) {
     companion object {
         const val MAP_W_DEFAULT = 0.30f
@@ -74,6 +76,8 @@ data class AppPrefs(
         const val VIEW_TOP = 1
         const val NAV_APP_GMAPS = "gmaps"
         const val NAV_APP_WAZE = "waze"
+        const val LANG_EN = "en"
+        const val LANG_ID = "id"
     }
 }
 
@@ -110,13 +114,19 @@ class AppSettings(context: Context) {
             restReminder = prefs.getBoolean(K_REST, d.restReminder),
             eventRec = prefs.getBoolean(K_EVENT_REC, d.eventRec),
             eventKeep = prefs.getInt(K_EVENT_KEEP, d.eventKeep),
-            datasetSmart = prefs.getBoolean(K_DS_SMART, d.datasetSmart)
+            datasetSmart = prefs.getBoolean(K_DS_SMART, d.datasetSmart),
+            language = prefs.getString(K_LANG, d.language) ?: d.language
         )
     }
         private set
 
+    init {
+        I18n.lang = AppLang.of(current.language)
+    }
+
     fun update(p: AppPrefs) {
         current = p
+        I18n.lang = AppLang.of(p.language)
         prefs.edit()
             .putBoolean(K_BG, p.backgroundMode)
             .putBoolean(K_SOUND, p.alertSound)
@@ -147,6 +157,7 @@ class AppSettings(context: Context) {
             .putBoolean(K_EVENT_REC, p.eventRec)
             .putInt(K_EVENT_KEEP, p.eventKeep)
             .putBoolean(K_DS_SMART, p.datasetSmart)
+            .putString(K_LANG, p.language)
             .apply()
     }
 
@@ -180,5 +191,6 @@ class AppSettings(context: Context) {
         const val K_EVENT_REC = "event_rec"
         const val K_EVENT_KEEP = "event_keep"
         const val K_DS_SMART = "dataset_smart"
+        const val K_LANG = "language"
     }
 }

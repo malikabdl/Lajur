@@ -18,7 +18,7 @@
 ![License](https://img.shields.io/badge/lisensi-AGPL--3.0-blue?style=flat-square)
 
 **Ubah dashcam biasa dan head unit Android menjadi asisten mengemudi 3D —<br>
-deteksi objek, peringatan tabrakan & keluar lajur, navigasi, dan asisten yang berbicara bahasa Indonesia.**
+deteksi objek, peringatan tabrakan & keluar lajur, navigasi, dan asisten yang berbicara bahasa Inggris atau Indonesia.**
 
 </div>
 
@@ -290,7 +290,7 @@ Tanpa akun, User-Agent generik. Perjalanan, kejadian, dan rekaman hanya disimpan
 - [ ] Uji jalan v1.2.2 – v1.7.0 di TS10s
 - [ ] YOLO di-fine-tune untuk jalan Indonesia (motor padat, angkot)
 - [ ] Versi umum: kamera USB/HP apa pun, deteksi lajur sendiri, 64-bit
-- [ ] Pilihan tampilan bahasa Inggris
+- [x] Pilihan tampilan bahasa Inggris (bawaan; bahasa Indonesia di Pengaturan → Tampilan)
 
 ## ❓ Tanya jawab
 

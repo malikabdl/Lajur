@@ -1,5 +1,7 @@
 package com.customadas.ui
 
+import com.customadas.util.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -85,21 +87,21 @@ fun NavSheet(
     // force: pencarian dari tautan geo: (bukan mengetik) boleh saat bergerak
     fun search(force: Boolean = false) {
         if (busy) return
-        if (query.isBlank()) { info = "Ketik nama tempat atau alamat dulu"; return }
-        if (moving && !force) { info = "Berhenti dulu untuk mencari (kecepatan ${speedKmh.toInt()} km/h)"; return }
+        if (query.isBlank()) { info = tr("Type a place name or address first", "Ketik nama tempat atau alamat dulu"); return }
+        if (moving && !force) { info = tr("Stop the car to search (speed ${speedKmh.toInt()} km/h)", "Berhenti dulu untuk mencari (kecepatan ${speedKmh.toInt()} km/h)"); return }
         // v1.5: tutup keyboard supaya hasil tidak tertutup (layar penuh tanpa resize)
         keyboard?.hide(); focus.clearFocus()
-        busy = true; info = "Mencari…"; notFound = false
+        busy = true; info = tr("Searching…", "Mencari…"); notFound = false
         scope.launch {
             val r = withContext(Dispatchers.IO) { GeocodeClient.searchSmart(query, lat, lon) }
             busy = false
             val ps = r.places
             when {
-                ps == null -> { results = emptyList(); info = "Gagal mencari: ${r.error}"; notFound = true }
-                ps.isEmpty() -> { results = emptyList(); info = "Tidak ditemukan di peta OSM. Coba nama jalan + kota, mis. \"Jalan Kemang Raya, Jakarta\"."; notFound = true }
+                ps == null -> { results = emptyList(); info = tr("Search failed: ${r.error}", "Gagal mencari: ${r.error}"); notFound = true }
+                ps.isEmpty() -> { results = emptyList(); info = tr("Not found on the OSM map. Try street + city, e.g. \"Jalan Kemang Raya, Jakarta\".", "Tidak ditemukan di peta OSM. Coba nama jalan + kota, mis. \"Jalan Kemang Raya, Jakarta\"."); notFound = true }
                 else -> {
                     results = ps
-                    info = if (r.usedQuery.isNotEmpty() && r.usedQuery != query.trim()) "Hasil untuk \"${r.usedQuery}\"" else ""
+                    info = if (r.usedQuery.isNotEmpty() && r.usedQuery != query.trim()) tr("Results for \"${r.usedQuery}\"", "Hasil untuk \"${r.usedQuery}\"") else ""
                 }
             }
         }
@@ -120,9 +122,9 @@ fun NavSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Navigasi", color = pal.text, fontSize = HudType.H4, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                if (navigating) SheetButton("Stop navigasi", pal, accent = true) { onStop(); onClose() }
-                Box(Modifier.padding(start = 8.dp)) { SheetButton("Tutup", pal) { onClose() } }
+                Text(tr("Navigation", "Navigasi"), color = pal.text, fontSize = HudType.H4, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (navigating) SheetButton(tr("Stop navigation", "Stop navigasi"), pal, accent = true) { onStop(); onClose() }
+                Box(Modifier.padding(start = 8.dp)) { SheetButton(tr("Close", "Tutup"), pal) { onClose() } }
             }
 
             val sel = selected
@@ -131,12 +133,12 @@ fun NavSheet(
                 Text(sel.name, color = pal.text, fontSize = HudType.H4, fontWeight = FontWeight.SemiBold)
                 if (sel.address.isNotEmpty()) Text(sel.address, color = pal.dim, fontSize = HudType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SheetButton("Mulai (OSM)", pal, accent = true) { onStart(sel, false); onClose() }
-                    SheetButton("Mulai + $externalLabel", pal) { onStart(sel, true); onClose() }
-                    SheetButton("Kembali", pal) { selected = null }
+                    SheetButton(tr("Start (OSM)", "Mulai (OSM)"), pal, accent = true) { onStart(sel, false); onClose() }
+                    SheetButton(tr("Start + $externalLabel", "Mulai + $externalLabel"), pal) { onStart(sel, true); onClose() }
+                    SheetButton(tr("Back", "Kembali"), pal) { selected = null }
                 }
                 Text(
-                    "OSM: garis biru di 3D + suara. \"+ $externalLabel\": garis biru tetap, petunjuk & suara dari $externalLabel (dengan info macet).",
+                    tr("OSM: blue line in 3D + voice. \"+ $externalLabel\": blue line stays, directions & voice from $externalLabel (with traffic).", "OSM: garis biru di 3D + suara. \"+ $externalLabel\": garis biru tetap, petunjuk & suara dari $externalLabel (dengan info macet)."),
                     color = pal.dim, fontSize = HudType.Caption
                 )
             } else {
@@ -146,27 +148,27 @@ fun NavSheet(
                         onValueChange = { query = it },
                         enabled = !moving,
                         singleLine = true,
-                        placeholder = { Text(if (moving) "Berhenti dulu untuk mengetik" else "Cari alamat / tempat", color = pal.dim) },
+                        placeholder = { Text(if (moving) tr("Stop the car to type", "Berhenti dulu untuk mengetik") else tr("Search address / place", "Cari alamat / tempat"), color = pal.dim) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { search() }),
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = pal.text, unfocusedTextColor = pal.text,
                             disabledTextColor = pal.dim, focusedBorderColor = pal.accent, unfocusedBorderColor = pal.cardBorder),
                         modifier = Modifier.weight(1f)
                     )
-                    SheetButton(if (busy) "…" else "CARI", pal, accent = true, enabled = !moving && !busy) { search() }
+                    SheetButton(if (busy) "…" else tr("SEARCH", "CARI"), pal, accent = true, enabled = !moving && !busy) { search() }
                 }
                 if (info.isNotEmpty()) Text(info, color = if (notFound) pal.text else pal.dim, fontSize = HudType.Body)
                 if (notFound && onExternalSearch != null && query.isNotBlank()) {
-                    SheetButton("Cari \"${query.trim().take(28)}\" di $externalLabel", pal) { onExternalSearch(query.trim()); onClose() }
+                    SheetButton(tr("Search \"${query.trim().take(28)}\" in $externalLabel", "Cari \"${query.trim().take(28)}\" di $externalLabel"), pal) { onExternalSearch(query.trim()); onClose() }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FavButton("Rumah", places.home, pal, onGo = { selected = it }, onSave = onSaveHome, canSave = !lat.isNaN())
-                    FavButton("Kantor", places.work, pal, onGo = { selected = it }, onSave = onSaveWork, canSave = !lat.isNaN())
+                    FavButton(tr("Home", "Rumah"), places.home, pal, onGo = { selected = it }, onSave = onSaveHome, canSave = !lat.isNaN())
+                    FavButton(tr("Work", "Kantor"), places.work, pal, onGo = { selected = it }, onSave = onSaveWork, canSave = !lat.isNaN())
                 }
 
                 val list = if (results.isNotEmpty()) results else places.recent
-                Text(if (results.isNotEmpty()) "Hasil" else "Terakhir", color = pal.dim, fontSize = HudType.Caption)
+                Text(if (results.isNotEmpty()) tr("Results", "Hasil") else tr("Recent", "Terakhir"), color = pal.dim, fontSize = HudType.Caption)
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(list) { p ->
                         Column(
@@ -180,7 +182,7 @@ fun NavSheet(
                         }
                     }
                 }
-                Text("Pencarian & rute memakai server OpenStreetMap (Nominatim, OSRM): teks pencarian dan posisi dikirim ke sana.",
+                Text(tr("Search & routing use OpenStreetMap servers (Nominatim, OSRM): the search text and position are sent there.", "Pencarian & rute memakai server OpenStreetMap (Nominatim, OSRM): teks pencarian dan posisi dikirim ke sana."),
                     color = pal.dim, fontSize = HudType.Small)
             }
         }
@@ -193,11 +195,11 @@ private fun FavButton(label: String, place: Place?, pal: HudPalette, onGo: (Plac
         Modifier.background(pal.segment, RoundedCornerShape(16.dp)).padding(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SheetButton(if (place == null) "$label (belum)" else label, pal, accent = place != null, enabled = place != null) {
+        SheetButton(if (place == null) tr("$label (not set)", "$label (belum)") else label, pal, accent = place != null, enabled = place != null) {
             place?.let(onGo)
         }
         Box(Modifier.padding(start = 4.dp)) {
-            SheetButton("Simpan posisi ini", pal, enabled = canSave) { onSave() }
+            SheetButton(tr("Save this position", "Simpan posisi ini"), pal, enabled = canSave) { onSave() }
         }
     }
 }

@@ -9,6 +9,10 @@ import org.junit.Test
 
 class WidgetModelTest {
 
+    /** Ekspektasi di kelas ini ditulis dalam bahasa Indonesia (v1.8: default app = English). */
+    @org.junit.Before fun useIndonesian() { com.customadas.util.I18n.lang = com.customadas.util.AppLang.ID }
+    @org.junit.After fun resetLanguage() { com.customadas.util.I18n.lang = com.customadas.util.AppLang.EN }
+
     private fun nav(dist: Float, m: Maneuver = Maneuver.RIGHT) = NavState(
         source = NavSource.OSM, maneuver = m, distToManeuverM = dist, instruction = "Belok kanan ke Jl. Sudirman",
         roadName = "Jl. Sudirman", etaEpochMs = 0L, etaText = "", remainingM = 1200f, icon = null,

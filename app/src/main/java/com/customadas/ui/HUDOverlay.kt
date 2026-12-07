@@ -1,5 +1,8 @@
 package com.customadas.ui
 
+import com.customadas.util.fmt
+import com.customadas.util.tr
+
 import android.content.Context
 import android.media.AudioManager
 import androidx.compose.animation.AnimatedVisibility
@@ -120,7 +123,7 @@ data class HudActions(
     val onFullscreen: () -> Unit = {},
     /** v1.2: simpan kejadian sekarang (rekam ±10 s sebelum & sesudah) */
     val onSaveEvent: () -> Unit = {},
-    /** v1.4 (F5): akhiri navigasi dari dock (ketuk dua kali: "Akhiri" → "Yakin?") */
+    /** v1.4 (F5): akhiri navigasi dari dock (ketuk dua kali: tr("End", "Akhiri") → tr("Sure?", "Yakin?")) */
     val onStopNav: () -> Unit = {}
 )
 
@@ -270,7 +273,7 @@ fun HUDOverlay(
             AlertEdges(state, blink, edge = 56.dp)
 
             // ---- Kiri atas: kartu belokan / daftar belokan ----
-            // v1.5: digambar SEBELUM blok tengah → banner FCW ("REM!" / "JAGA JARAK") selalu di atas kartu
+            // v1.5: digambar SEBELUM blok tengah → banner FCW (tr("BRAKE!", "REM!") / tr("KEEP DISTANCE", "JAGA JARAK")) selalu di atas kartu
             // (v1.4: kartu yang lebih lebar menutupi sebagian banner).
             val nav = state.nav
             val canList = nav != null && nav.upcoming.isNotEmpty()
@@ -595,10 +598,10 @@ private fun problems(s: HudState): List<Pair<String, Color>> {
     if (s.demoMode) out += "DEMO" to HudBlue
     else if (s.replayInfo.isNotEmpty()) out += "REPLAY" to HudBlue
     if (s.adasEnabled && s.adasState != AdasEngine.State.READY) out += "ADAS" to adasColor(s)
-    if (!s.demoMode && s.replayInfo.isEmpty() && s.cameraStatus != FVisionCamera.Status.STREAMING) out += "Kamera" to cameraColor(s)
+    if (!s.demoMode && s.replayInfo.isEmpty() && s.cameraStatus != FVisionCamera.Status.STREAMING) out += tr("Camera", "Kamera") to cameraColor(s)
     if (!s.demoMode && s.replayInfo.isEmpty() && s.speedSource != "OBD" && !s.gpsFix) out += "GPS" to HudAmber
     if (s.thermalLevel != ThermalMonitor.Level.NORMAL) {
-        out += (if (s.tempC.isNaN()) "Panas" else String.format(Locale.US, "%.0f°C", s.tempC)) to thermalColor(s)
+        out += (if (s.tempC.isNaN()) tr("Hot", "Panas") else String.format(Locale.US, "%.0f°C", s.tempC)) to thermalColor(s)
     }
     if (s.assist.recording) out += "REC" to HudRed
     return out
@@ -681,8 +684,8 @@ private fun thermalColor(s: HudState): Color = when (s.thermalLevel) {
 }
 
 /**
- * v1.3.1: banner FCW = SATU kata besar (terbaca < 1 s; angka jarak/TTC tidak). Kritis "REM!" merah berkedip,
- * waspada "JAGA JARAK" kuning. Pudar masuk/keluar.
+ * v1.3.1: banner FCW = SATU kata besar (terbaca < 1 s; angka jarak/TTC tidak). Kritis tr("BRAKE!", "REM!") merah berkedip,
+ * waspada tr("KEEP DISTANCE", "JAGA JARAK") kuning. Pudar masuk/keluar.
  */
 @Composable
 private fun FcwBanner(state: HudState, blink: State<Float>, modifier: Modifier, compact: Boolean) {
@@ -698,7 +701,7 @@ private fun FcwBanner(state: HudState, blink: State<Float>, modifier: Modifier, 
                 .background(if (crit) HudRed else HudAmber, RoundedCornerShape(18.dp))
                 .padding(horizontal = if (compact) 18.dp else 32.dp, vertical = if (compact) 4.dp else 8.dp)
         ) {
-            Text(if (crit) "REM!" else "JAGA JARAK", color = if (crit) Color.White else Color.Black,
+            Text(if (crit) tr("BRAKE!", "REM!") else tr("KEEP DISTANCE", "JAGA JARAK"), color = if (crit) Color.White else Color.Black,
                 fontSize = if (crit) (if (compact) HudType.H3 else HudType.H1) else (if (compact) HudType.Title else HudType.H3),
                 fontWeight = FontWeight.Black)
         }
@@ -721,11 +724,11 @@ private fun Dock(state: HudState, pal: HudPalette, actions: HudActions, menuOpen
         val nav = state.nav
         var info = false
         if (nav != null && nav.routeActive) {
-            DockStat(formatEta(nav.etaEpochMs), "tiba", pal)
-            DockStat(formatDistance(nav.remainingM), "sisa", pal)
+            DockStat(formatEta(nav.etaEpochMs), tr("arrive", "tiba"), pal)
+            DockStat(formatDistance(nav.remainingM), tr("left", "sisa"), pal)
             if (nav.etaEpochMs > 0L) {
                 val min = ((nav.etaEpochMs - System.currentTimeMillis()) / 60_000L).coerceAtLeast(0L)
-                DockStat("$min mnt", "lagi", pal)
+                DockStat(tr("$min min", "$min mnt"), tr("to go", "lagi"), pal)
             }
             info = true
         } else if (nav != null && nav.etaText.isNotEmpty()) {
@@ -735,18 +738,18 @@ private fun Dock(state: HudState, pal: HudPalette, actions: HudActions, menuOpen
         if (nav != null && !hideEnd) EndNavPill(actions.onStopNav)   // v1.5: daftar belokan punya Akhiri sendiri
         if (info || nav != null) Box(Modifier.padding(horizontal = 2.dp).width(1.dp).height(36.dp).background(pal.cardBorder))
         Row(Modifier.background(pal.segment, RoundedCornerShape(30.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            DockButton(HudIcon.VIEW_REAR, "Belakang", state.viewMode == AppPrefs.VIEW_REAR, showLabels, pal, 52.dp, Color.Transparent) { actions.onViewMode(AppPrefs.VIEW_REAR) }
-            DockButton(HudIcon.VIEW_TOP, "Atas", state.viewMode == AppPrefs.VIEW_TOP, showLabels, pal, 52.dp, Color.Transparent) { actions.onViewMode(AppPrefs.VIEW_TOP) }
+            DockButton(HudIcon.VIEW_REAR, tr("Rear", "Belakang"), state.viewMode == AppPrefs.VIEW_REAR, showLabels, pal, 52.dp, Color.Transparent) { actions.onViewMode(AppPrefs.VIEW_REAR) }
+            DockButton(HudIcon.VIEW_TOP, tr("Top", "Atas"), state.viewMode == AppPrefs.VIEW_TOP, showLabels, pal, 52.dp, Color.Transparent) { actions.onViewMode(AppPrefs.VIEW_TOP) }
         }
-        DockButton(HudIcon.NAVIGATE, "Navigasi", state.nav != null, showLabels, pal, 60.dp, pal.segment, actions.onNavigate)
-        DockButton(HudIcon.CAMERA, "Kamera", state.showCamera, showLabels, pal, 60.dp, pal.segment, actions.onToggleCamera)
-        if (!state.mapVisible) DockButton(HudIcon.MAP, "Peta", false, showLabels, pal, 60.dp, pal.segment, actions.onToggleMap)
+        DockButton(HudIcon.NAVIGATE, tr("Navigate", "Navigasi"), state.nav != null, showLabels, pal, 60.dp, pal.segment, actions.onNavigate)
+        DockButton(HudIcon.CAMERA, tr("Camera", "Kamera"), state.showCamera, showLabels, pal, 60.dp, pal.segment, actions.onToggleCamera)
+        if (!state.mapVisible) DockButton(HudIcon.MAP, tr("Map", "Peta"), false, showLabels, pal, 60.dp, pal.segment, actions.onToggleMap)
         DockButton(HudIcon.MORE, "Menu", menuOpen, showLabels, pal, 60.dp, pal.segment, onMenu)
     }
 }
 
 /**
- * v1.4 (F5, pola Figma "End Trip"): akhiri navigasi langsung dari dock. Ketuk pertama → "Yakin?" (3 s),
+ * v1.4 (F5, pola Figma "End Trip"): akhiri navigasi langsung dari dock. Ketuk pertama → tr("Sure?", "Yakin?") (3 s),
  * ketuk kedua → [onStop]. Dua ketukan mencegah rute terhapus karena tersenggol saat berkendara.
  */
 @Composable
@@ -764,7 +767,7 @@ internal fun EndNavPill(onStop: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Canvas(Modifier.size(16.dp)) { drawHudIcon(HudIcon.CLOSE, fg) }
-        Text(if (confirm) "Yakin?" else "Akhiri", color = fg, fontSize = HudType.Body, fontWeight = FontWeight.Bold,
+        Text(if (confirm) tr("Sure?", "Yakin?") else tr("End", "Akhiri"), color = fg, fontSize = HudType.Body, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 8.dp))
     }
 }
@@ -853,29 +856,29 @@ private fun MenuSheet(state: HudState, pal: HudPalette, actions: HudActions, onC
         Box(Modifier.align(Alignment.CenterHorizontally).size(width = 44.dp, height = 5.dp)
             .background(pal.dim.copy(alpha = 0.4f), RoundedCornerShape(3.dp)))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SheetTile("Simpan kejadian", "±10 s sebelum & sesudah", state.assist.recording, pal) { actions.onSaveEvent(); onClose() }
+            SheetTile(tr("Save event", "Simpan kejadian"), tr("±10 s before & after", "±10 s sebelum & sesudah"), state.assist.recording, pal) { actions.onSaveEvent(); onClose() }
             if (!driving || state.demoMode) {
-                SheetTile(if (state.demoMode) "DEMO aktif" else "DEMO", if (state.demoMode) "ketuk untuk mematikan" else "skenario 30 detik",
+                SheetTile(if (state.demoMode) tr("DEMO on", "DEMO aktif") else "DEMO", if (state.demoMode) tr("tap to turn off", "ketuk untuk mematikan") else tr("30-second scenario", "skenario 30 detik"),
                     state.demoMode, pal, actions.onToggleDemo)
             }
-            if (!driving) SheetTile("Pengaturan", "kalibrasi & opsi", false, pal) { onClose(); actions.onSettings() }
+            if (!driving) SheetTile(tr("Settings", "Pengaturan"), tr("calibration & options", "kalibrasi & opsi"), false, pal) { onClose(); actions.onSettings() }
         }
         if (driving) {
-            Text("Menu lengkap tersedia saat mobil berhenti", color = pal.dim, fontSize = HudType.Body)
+            Text(tr("Full menu is available when the car is stopped", "Menu lengkap tersedia saat mobil berhenti"), color = pal.dim, fontSize = HudType.Body)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillButton("YOLO", state.yoloEnabled, pal, actions.onToggleYolo)
                 PillButton("ADAS", state.adasEnabled, pal, actions.onToggleAdas)
-                PillButton("Peta", state.mapVisible, pal, actions.onToggleMap)
+                PillButton(tr("Map", "Peta"), state.mapVisible, pal, actions.onToggleMap)
             }
         }
         val a = state.assist
         if (a.tripKm >= 0f) Text(
-            String.format(Locale("id", "ID"), "Perjalanan ini: %.1f km · menyetir %d mnt", a.tripKm, a.tripMin),
+            fmt(tr("This trip: %.1f km · %d min driving", "Perjalanan ini: %.1f km · menyetir %d mnt"), a.tripKm, a.tripMin),
             color = pal.dim, fontSize = HudType.Body
         )
         if (!driving) {
-            Text(if (diag) "Sembunyikan diagnostik" else "Diagnostik ›", color = pal.text, fontSize = HudType.Body, fontWeight = FontWeight.SemiBold,
+            Text(if (diag) tr("Hide diagnostics", "Sembunyikan diagnostik") else tr("Diagnostics ›", "Diagnostik ›"), color = pal.text, fontSize = HudType.Body, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.pressable { diag = !diag }.padding(vertical = 6.dp))
             AnimatedVisibility(diag) { StatusPanel(state, Modifier) }
         }
@@ -918,19 +921,19 @@ private fun Splash(state: HudState, pal: HudPalette, onSkip: () -> Unit) {
             Canvas(Modifier.size(160.dp).graphicsLayer { rotationZ = rot }) { drawEgoTop(pal) }
             Text("Lajur", color = pal.text, fontSize = HudType.H2, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
             Text(splashStatus(state), color = pal.dim, fontSize = HudType.Title, modifier = Modifier.padding(top = 6.dp))
-            Text("Ketuk untuk lewati", color = pal.dim.copy(alpha = 0.7f), fontSize = HudType.Caption, modifier = Modifier.padding(top = 28.dp))
+            Text(tr("Tap to skip", "Ketuk untuk lewati"), color = pal.dim.copy(alpha = 0.7f), fontSize = HudType.Caption, modifier = Modifier.padding(top = 28.dp))
         }
     }
 }
 
 private fun splashStatus(s: HudState): String = when {
-    s.cameraStatus == FVisionCamera.Status.USB_PERMISSION -> "Izinkan akses USB dashcam"
-    s.cameraStatus == FVisionCamera.Status.NOT_FOUND -> "Dashcam tidak ditemukan — ketuk untuk lanjut"
-    s.cameraStatus == FVisionCamera.Status.OPEN_FAILED -> "Dashcam gagal dibuka — mencoba lagi…"
-    s.cameraStatus == FVisionCamera.Status.LIB_LOAD_FAILED -> "Pustaka kamera gagal dimuat"
-    s.yoloEnabled && s.yoloBackend == "NONE" -> "Menyiapkan deteksi objek (GPU)…"
-    s.adasState == AdasEngine.State.NOT_INITIALIZED -> "Menyiapkan ADAS…"
-    else -> "Menyiapkan kamera…"
+    s.cameraStatus == FVisionCamera.Status.USB_PERMISSION -> tr("Allow USB access to the dashcam", "Izinkan akses USB dashcam")
+    s.cameraStatus == FVisionCamera.Status.NOT_FOUND -> tr("Dashcam not found — tap to continue", "Dashcam tidak ditemukan — ketuk untuk lanjut")
+    s.cameraStatus == FVisionCamera.Status.OPEN_FAILED -> tr("Dashcam failed to open — retrying…", "Dashcam gagal dibuka — mencoba lagi…")
+    s.cameraStatus == FVisionCamera.Status.LIB_LOAD_FAILED -> tr("Camera library failed to load", "Pustaka kamera gagal dimuat")
+    s.yoloEnabled && s.yoloBackend == "NONE" -> tr("Preparing object detection (GPU)…", "Menyiapkan deteksi objek (GPU)…")
+    s.adasState == AdasEngine.State.NOT_INITIALIZED -> tr("Preparing ADAS…", "Menyiapkan ADAS…")
+    else -> tr("Preparing camera…", "Menyiapkan kamera…")
 }
 
 /** Mazda 2 putih tampak atas (sederhana) dengan bayangan lembut. */
@@ -958,26 +961,26 @@ private fun StatusPanel(state: HudState, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         val (licTxt, licColor) = when (state.adasState) {
-            AdasEngine.State.READY -> "LISENSI OK (verify=1)" to HudGreen
-            AdasEngine.State.UNLICENSED -> "LISENSI DITOLAK (verify=${state.verifyResult})" to HudRed
-            AdasEngine.State.NO_LICENSE_DATA -> "LISENSI BELUM DISET" to HudRed
-            AdasEngine.State.LIB_LOAD_FAILED -> "libAdasLib GAGAL LOAD" to HudRed
-            AdasEngine.State.INIT_FAILED -> "ADAS INIT GAGAL" to HudRed
-            AdasEngine.State.NOT_INITIALIZED -> "ADAS memulai…" to HudAmber
+            AdasEngine.State.READY -> tr("LICENSE OK (verify=1)", "LISENSI OK (verify=1)") to HudGreen
+            AdasEngine.State.UNLICENSED -> tr("LICENSE REJECTED", "LISENSI DITOLAK") + " (verify=${state.verifyResult})" to HudRed
+            AdasEngine.State.NO_LICENSE_DATA -> tr("LICENSE NOT SET", "LISENSI BELUM DISET") to HudRed
+            AdasEngine.State.LIB_LOAD_FAILED -> tr("libAdasLib FAILED TO LOAD", "libAdasLib GAGAL LOAD") to HudRed
+            AdasEngine.State.INIT_FAILED -> tr("ADAS INIT FAILED", "ADAS INIT GAGAL") to HudRed
+            AdasEngine.State.NOT_INITIALIZED -> tr("ADAS starting…", "ADAS memulai…") to HudAmber
         }
         StatusLine(licTxt, licColor)
 
         val (camTxt, camColor) = when (state.cameraStatus) {
-            FVisionCamera.Status.STREAMING -> String.format(Locale.US, "KAMERA %.0f fps", state.cameraFps) to HudGreen
-            FVisionCamera.Status.USB_PERMISSION -> "KAMERA: izinkan akses USB" to HudAmber
-            FVisionCamera.Status.SEARCHING, FVisionCamera.Status.IDLE -> "KAMERA mencari…" to HudAmber
-            FVisionCamera.Status.NOT_FOUND -> "KAMERA tidak ditemukan" to HudRed
-            FVisionCamera.Status.OPEN_FAILED -> "KAMERA gagal dibuka" to HudRed
-            FVisionCamera.Status.LIB_LOAD_FAILED -> "libuvccamera GAGAL LOAD" to HudRed
-            FVisionCamera.Status.STOPPED -> "KAMERA berhenti" to HudDim
+            FVisionCamera.Status.STREAMING -> tr("CAMERA", "KAMERA") + String.format(Locale.US, " %.0f fps", state.cameraFps) to HudGreen
+            FVisionCamera.Status.USB_PERMISSION -> tr("CAMERA: allow USB access", "KAMERA: izinkan akses USB") to HudAmber
+            FVisionCamera.Status.SEARCHING, FVisionCamera.Status.IDLE -> tr("CAMERA searching…", "KAMERA mencari…") to HudAmber
+            FVisionCamera.Status.NOT_FOUND -> tr("CAMERA not found", "KAMERA tidak ditemukan") to HudRed
+            FVisionCamera.Status.OPEN_FAILED -> tr("CAMERA failed to open", "KAMERA gagal dibuka") to HudRed
+            FVisionCamera.Status.LIB_LOAD_FAILED -> tr("libuvccamera FAILED TO LOAD", "libuvccamera GAGAL LOAD") to HudRed
+            FVisionCamera.Status.STOPPED -> tr("CAMERA stopped", "KAMERA berhenti") to HudDim
         }
         when {
-            state.demoMode -> StatusLine("KAMERA (demo)", HudBlue)
+            state.demoMode -> StatusLine(tr("CAMERA (demo)", "KAMERA (demo)"), HudBlue)
             state.replayInfo.isNotEmpty() -> StatusLine("REPLAY ${state.replayInfo}", HudBlue)
             else -> StatusLine(camTxt, camColor)
         }
@@ -997,14 +1000,14 @@ private fun StatusPanel(state: HudState, modifier: Modifier) {
             ThermalMonitor.Level.WARM -> HudAmber
             ThermalMonitor.Level.HOT, ThermalMonitor.Level.CRITICAL -> HudRed
         }
-        val tempTxt = if (state.tempC.isNaN()) "SUHU -" else String.format(Locale.US, "SUHU %.0f°C", state.tempC)
+        val tempTxt = tr("TEMP", "SUHU") + if (state.tempC.isNaN()) " -" else String.format(Locale.US, " %.0f°C", state.tempC)
         StatusLine("$tempTxt · ${state.thermalLevel}", tempColor)
         if (state.recCount >= 0) {
             if (state.recError.isNotEmpty()) StatusLine("● REC ${state.recError}", HudRed)
             else StatusLine("● REC ${state.recCount} frame", HudRed)
         }
         if (state.sessionFrames >= 0) {
-            StatusLine("● SESI ${state.sessionFrames} frame", HudRed)
+            StatusLine(tr("● SESSION ", "● SESI ") + "${state.sessionFrames} frame", HudRed)
         }
     }
 }

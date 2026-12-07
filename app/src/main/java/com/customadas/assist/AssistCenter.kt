@@ -1,5 +1,7 @@
 package com.customadas.assist
 
+import com.customadas.util.tr
+
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -133,7 +135,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
             val wasRecording = events.recording
             events.trigger(reason.tag)
             if (!wasRecording) trip.onEvent()
-            if (reason == EventTrigger.Reason.MANUAL) banner("Kejadian disimpan", AssistState.BANNER_EVENT, now, 2500L)
+            if (reason == EventTrigger.Reason.MANUAL) banner(tr("Event saved", "Kejadian disimpan"), AssistState.BANNER_EVENT, now, 2500L)
         }
 
         // ---- 5. istirahat ----

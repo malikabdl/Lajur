@@ -1,5 +1,7 @@
 package com.customadas.nav
 
+import com.customadas.util.tr
+
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -39,7 +41,7 @@ object NavMerge {
 
     /**
      * v1.5 (G1): langkah k, k+1, … (tanpa DEPART) maks [UPCOMING_MAX], jarak dari mobil = [distToStepM] + selisih
-     * jarak-sepanjang-rute. Langkah terakhir (ARRIVE) bertajuk "Tiba di tujuan".
+     * jarak-sepanjang-rute. Langkah terakhir (ARRIVE) bertajuk tr("Arrive at destination", "Tiba di tujuan").
      */
     fun upcoming(route: Route, k: Int, distToStepM: Float): List<UpcomingStep> {
         if (k < 0 || k >= route.steps.size) return emptyList()
@@ -51,7 +53,7 @@ object NavMerge {
             if (s.maneuver != Maneuver.DEPART) {
                 val d = distToStepM + (s.alongM - base).toFloat()
                 if (s.maneuver == Maneuver.ARRIVE) {
-                    out.add(UpcomingStep(s.maneuver, route.destName.ifEmpty { "Tujuan" }, "Tiba di tujuan", d))
+                    out.add(UpcomingStep(s.maneuver, route.destName.ifEmpty { tr("Destination", "Tujuan") }, tr("Arrive at destination", "Tiba di tujuan"), d))
                 } else {
                     out.add(UpcomingStep(s.maneuver, com.customadas.ui.NavText.title(s.instruction, s.name),
                         com.customadas.ui.NavText.subtitle(s.instruction, s.name), d))
@@ -70,7 +72,7 @@ object NavMerge {
         val s = route.steps[j]
         val after = (s.alongM - route.steps[k].alongM).toFloat()
         if (after < 0f || after > THEN_MAX_M) return null
-        val title = if (s.maneuver == Maneuver.ARRIVE) "tiba di tujuan" else com.customadas.ui.NavText.title(s.instruction, s.name)
+        val title = if (s.maneuver == Maneuver.ARRIVE) tr("arrive at destination", "tiba di tujuan") else com.customadas.ui.NavText.title(s.instruction, s.name)
         return NextStep(s.maneuver, title, after)
     }
 
@@ -181,7 +183,7 @@ class VoicePlanner {
         fun phrase(stage: Int, distM: Float, instruction: String): String {
             if (stage == STAGE_NOW) return instruction
             val m = ((distM / 50f).roundToInt() * 50).coerceAtLeast(50)
-            return "Dalam $m meter, " + instruction.replaceFirstChar { it.lowercase(Locale.ROOT) }
+            return tr("In $m meters, ", "Dalam $m meter, ") + instruction.replaceFirstChar { it.lowercase(Locale.ROOT) }
         }
     }
 }

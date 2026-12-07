@@ -1,5 +1,7 @@
 package com.customadas.map
 
+import com.customadas.util.tr
+
 import android.util.Log
 import com.customadas.assist.LimitSegments
 import java.io.File
@@ -69,7 +71,7 @@ class MapRoads(cacheRoot: File) {
         latest.set(mesh)
         limits.set(LimitBuilder.build(ways, lat, lon, LIMIT_RADIUS_M))
         status = "${ways.size} ruas · ${mesh.vertCount / 3} segitiga · terdekat ${mesh.nearestM.toInt()} m" +
-            if (missing > 0) " · $missing sel belum ada" else ""
+            if (missing > 0) tr(" · $missing cells missing", " · $missing sel belum ada") else ""
         Log.i(TAG, "mesh v$version: $status")
     }
 

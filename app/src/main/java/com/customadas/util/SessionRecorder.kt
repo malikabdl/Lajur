@@ -55,7 +55,7 @@ class SessionRecorder(
         if (running) return true
         val dir = File(rootDir, SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()))
         if (!dir.mkdirs() && !dir.isDirectory) {
-            lastError = "Tidak bisa membuat $dir (izin penyimpanan?)"
+            lastError = tr("Can't create $dir (storage permission?)", "Tidak bisa membuat $dir (izin penyimpanan?)")
             return false
         }
         currentDir = dir
@@ -86,7 +86,7 @@ class SessionRecorder(
                 if (seq >= 0 && seq != lastSeq) {
                     lastSeq = seq
                     if (frames % 50 == 0 && freeBytes(dir) < MIN_FREE_BYTES) {
-                        lastError = "Ruang < 500 MB — rekam sesi dihentikan"
+                        lastError = tr("Storage < 500 MB — session recording stopped", "Ruang < 500 MB — rekam sesi dihentikan")
                         break
                     }
                     val name = String.format(Locale.US, "%06d.jpg", frames + 1)
@@ -100,7 +100,7 @@ class SessionRecorder(
                     frames++
                     if (frames % 20 == 0) writer.flush()
                     if (frames >= MAX_FRAMES) {
-                        lastError = "Batas $MAX_FRAMES frame tercapai"
+                        lastError = tr("Limit of $MAX_FRAMES frames reached", "Batas $MAX_FRAMES frame tercapai")
                         break
                     }
                 }

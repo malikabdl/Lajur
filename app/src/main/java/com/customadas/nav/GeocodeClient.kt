@@ -1,5 +1,8 @@
 package com.customadas.nav
 
+import com.customadas.util.I18n
+import com.customadas.util.tr
+
 import org.json.JSONArray
 import java.net.URLEncoder
 import java.util.Locale
@@ -31,7 +34,7 @@ object GeocodeClient {
             anyOk = true
             if (r.places.isNotEmpty()) return r
         }
-        return if (anyOk) Result(emptyList()) else Result(null, lastErr.ifEmpty { "tanpa respon" })
+        return if (anyOk) Result(emptyList()) else Result(null, lastErr.ifEmpty { tr("no response", "tanpa respon") })
     }
 
     /** Lama (v1.0): null = gagal, list kosong = tidak ditemukan. */
@@ -45,7 +48,7 @@ object GeocodeClient {
         if (now - lastMs < 1100) Thread.sleep(1100 - (now - lastMs))
         lastMs = System.currentTimeMillis()
         val url = buildString {
-            append(ENDPOINT).append("?format=jsonv2&limit=8&countrycodes=id&accept-language=id&q=")
+            append(ENDPOINT).append("?format=jsonv2&limit=8&countrycodes=id&accept-language=" + (if (I18n.isId) "id" else "en,id") + "&q=")
             append(URLEncoder.encode(q, "UTF-8"))
             if (!nearLat.isNaN() && !nearLon.isNaN()) {
                 append(String.format(Locale.US, "&viewbox=%.3f,%.3f,%.3f,%.3f", nearLon - 0.5, nearLat + 0.5, nearLon + 0.5, nearLat - 0.5))
@@ -53,7 +56,7 @@ object GeocodeClient {
         }
         val resp = RouteClient.httpGetDetailed(url)
         val body = resp.body ?: return Result(null, resp.error)
-        return try { Result(parse(body), usedQuery = q) } catch (e: Exception) { Result(null, "respon tidak valid") }
+        return try { Result(parse(body), usedQuery = q) } catch (e: Exception) { Result(null, tr("invalid response", "respon tidak valid")) }
     }
 
     /** Parse array JSON Nominatim → tempat (nama = `name` atau bagian pertama `display_name`). */

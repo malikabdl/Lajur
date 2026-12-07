@@ -1,5 +1,7 @@
 package com.customadas
 
+import com.customadas.util.tr
+
 import android.Manifest
 import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
@@ -272,7 +274,7 @@ class MainActivity : ComponentActivity() {
                         if (streaming) {
                             AndroidView(factory = { CameraPreviewView(it) }, modifier = Modifier.fillMaxSize())
                         } else {
-                            Text("Kamera belum streaming", color = Color.White, fontSize = 18.sp)
+                            Text(tr("Camera not streaming yet", "Kamera belum streaming"), color = Color.White, fontSize = 18.sp)
                         }
                     }
                 }
@@ -319,8 +321,8 @@ class MainActivity : ComponentActivity() {
                         initialQuery = navQuery ?: "",
                         onStart = { place, external -> startNavigation(place, external) },
                         onStop = { app.nav.stopNavigation() },
-                        onSaveHome = { app.nav.places.setHome(Place("Rumah", "", app.speed.lat, app.speed.lon)); placesTick++ },
-                        onSaveWork = { app.nav.places.setWork(Place("Kantor", "", app.speed.lat, app.speed.lon)); placesTick++ },
+                        onSaveHome = { app.nav.places.setHome(Place(tr("Home", "Rumah"), "", app.speed.lat, app.speed.lon)); placesTick++ },
+                        onSaveWork = { app.nav.places.setWork(Place(tr("Work", "Kantor"), "", app.speed.lat, app.speed.lon)); placesTick++ },
                         onClose = { showNav = false; pendingNavQuery.value = null }
                     )
                 }
@@ -382,18 +384,18 @@ class MainActivity : ComponentActivity() {
                         trips = remember { app.assist.trips.list() },
                         eventsInfo = remember {
                             val n = SessionRecorder.listSessions(EventRecorder.defaultRoot()).size
-                            "Tersimpan: $n kejadian."
+                            tr("Saved: $n events.", "Tersimpan: $n kejadian.")
                         },
                         onClose = { showSettings = false },
                         day = dayTheme,
                         onDemo = { showSettings = false; pipeline.demoMode = true },
-                        licenseText = if (hud.verifyResult == 1) "ADAS lisensi valid" else ""
+                        licenseText = if (hud.verifyResult == 1) tr("ADAS license valid", "ADAS lisensi valid") else ""
                     )
                     }
                     if (settingsPaused) {
                         PausedPill(
-                            "Pengaturan dijeda saat berkendara",
-                            "Perubahan disimpan sementara — lanjutkan saat berhenti",
+                            tr("Settings paused while driving", "Pengaturan dijeda saat berkendara"),
+                            tr("Changes are kept — continue when stopped", "Perubahan disimpan sementara — lanjutkan saat berhenti"),
                             if (dayTheme) HudPalette.DAY else HudPalette.NIGHT,
                             Modifier.align(Alignment.BottomCenter).padding(bottom = 104.dp)
                         )
@@ -477,7 +479,7 @@ class MainActivity : ComponentActivity() {
             startActivity(i, opts.toBundle())
         } catch (e: Exception) {
             Log.w(TAG, "Buka layar penuh gagal: $e")
-            Toast.makeText(this, "Buka app dari menu aplikasi untuk layar penuh", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr("Open the app from the app menu for full screen", "Buka app dari menu aplikasi untuk layar penuh"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -497,14 +499,14 @@ class MainActivity : ComponentActivity() {
         }
         try {
             startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            Toast.makeText(this, "Kembali ke Lajur setelah navigasi ${if (waze) "Waze" else "Google Maps"} dimulai", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("Come back to Lajur after ${if (waze) "Waze" else "Google Maps"} navigation starts", "Kembali ke Lajur setelah navigasi ${if (waze) "Waze" else "Google Maps"} dimulai"), Toast.LENGTH_LONG).show()
             window.decorView.postDelayed({
                 try {
                     startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 } catch (e: Exception) { Log.w(TAG, "kembali ke depan gagal: $e") }
             }, 5000)
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, "${if (waze) "Waze" else "Google Maps"} tidak terpasang — navigasi OSM saja", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("${if (waze) "Waze" else "Google Maps"} is not installed — OSM navigation only", "${if (waze) "Waze" else "Google Maps"} tidak terpasang — navigasi OSM saja"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -523,7 +525,7 @@ class MainActivity : ComponentActivity() {
         try {
             startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, "${if (waze) "Waze" else "Google Maps"} tidak terpasang", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("${if (waze) "Waze" else "Google Maps"} is not installed", "${if (waze) "Waze" else "Google Maps"} tidak terpasang"), Toast.LENGTH_LONG).show()
         }
     }
 

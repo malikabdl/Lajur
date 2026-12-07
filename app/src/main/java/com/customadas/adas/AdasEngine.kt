@@ -1,5 +1,7 @@
 package com.customadas.adas
 
+import com.customadas.util.tr
+
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
@@ -57,7 +59,7 @@ class AdasEngine(
         val creds = provisioner.credentials()
         if (!provisioner.provision()) {
             state = State.NO_LICENSE_DATA
-            lastError = "license.properties / model .dat belum siap"
+            lastError = tr("license.properties / model .dat not ready", "license.properties / model .dat belum siap")
             return false
         }
         try {
@@ -94,7 +96,7 @@ class AdasEngine(
             applyConfig(AdasConfig())
             state = if (verifyResult == 1) State.READY else State.UNLICENSED
             if (state == State.UNLICENSED) {
-                lastError = "Lisensi ditolak (verifyResult=$verifyResult) — cek license.properties"
+                lastError = tr("License rejected (verifyResult=$verifyResult) — check license.properties", "Lisensi ditolak (verifyResult=$verifyResult) — cek license.properties")
             }
             return true
         } catch (t: LinkageError) {

@@ -1,5 +1,6 @@
 package com.customadas.util
 
+
 import android.content.Context
 import dalvik.system.BaseDexClassLoader
 
@@ -9,7 +10,7 @@ import dalvik.system.BaseDexClassLoader
  * (`AdasJniInterface`, `UvcCamera`) — static init yang gagal membuat akses berikutnya NoClassDefFoundError.
  */
 object VendorLibs {
-    const val MISSING_MSG = "Pustaka F-Vision tidak terpasang — pakai DEMO / replay"
+    val MISSING_MSG get() = tr("F-Vision libraries not installed — use DEMO / replay", "Pustaka F-Vision tidak terpasang — pakai DEMO / replay")
 
     fun adasAvailable(ctx: Context): Boolean = has(ctx, "crypto") && has(ctx, "AdasLib")
     fun cameraAvailable(ctx: Context): Boolean = has(ctx, "uvccamera-lib")

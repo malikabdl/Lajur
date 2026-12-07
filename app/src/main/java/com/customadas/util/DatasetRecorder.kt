@@ -100,7 +100,7 @@ class DatasetRecorder(
         lastSeq = seq
         if (freeBytes() < MIN_FREE_BYTES) {
             enabled = false
-            lastError = "Ruang penyimpanan < 500 MB — rekam dihentikan"
+            lastError = tr("Storage < 500 MB — recording stopped", "Ruang penyimpanan < 500 MB — rekam dihentikan")
             Log.w(TAG, lastError)
             return false
         }
@@ -108,7 +108,7 @@ class DatasetRecorder(
         val date = Date(now)
         val dayDir = File(rootDir, SimpleDateFormat("yyyyMMdd", Locale.US).format(date))
         if (!dayDir.exists() && !dayDir.mkdirs()) {
-            lastError = "Tidak bisa membuat $dayDir (izin penyimpanan?)"
+            lastError = tr("Can't create $dayDir (storage permission?)", "Tidak bisa membuat $dayDir (izin penyimpanan?)")
             return false
         }
         val name = SimpleDateFormat("HHmmss_SSS", Locale.US).format(date) + suffix + ".jpg"

@@ -1,5 +1,7 @@
 package com.customadas.service
 
+import com.customadas.util.tr
+
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -124,8 +126,8 @@ class AdasService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "ADAS aktif", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Status pemantauan ADAS (lajur & jarak depan)"
+                NotificationChannel(CHANNEL_ID, tr("ADAS active", "ADAS aktif"), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = tr("ADAS monitoring status (lane & distance ahead)", "Status pemantauan ADAS (lajur & jarak depan)")
                     setShowBadge(false)
                 }
             )
@@ -145,8 +147,8 @@ class AdasService : Service() {
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_adas)
-            .setContentTitle("Lajur aktif")
-            .setContentText("Memantau lajur & jarak kendaraan di depan")
+            .setContentTitle(tr("Lajur active", "Lajur aktif"))
+            .setContentText(tr("Watching the lane & distance to the vehicle ahead", "Memantau lajur & jarak kendaraan di depan"))
             .setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "HENTIKAN", stop).build())
             .setOngoing(true)

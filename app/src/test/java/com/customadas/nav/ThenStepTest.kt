@@ -7,6 +7,10 @@ import org.junit.Test
 /** v1.4 (F3): baris "lalu …" = langkah sesudah belokan berikutnya. */
 class ThenStepTest {
 
+    /** Ekspektasi di kelas ini ditulis dalam bahasa Indonesia (v1.8: default app = English). */
+    @org.junit.Before fun useIndonesian() { com.customadas.util.I18n.lang = com.customadas.util.AppLang.ID }
+    @org.junit.After fun resetLanguage() { com.customadas.util.I18n.lang = com.customadas.util.AppLang.EN }
+
     private fun route(vararg steps: RouteStep): Route {
         val lat = DoubleArray(10) { -6.2 + it * 0.001 }
         val lon = DoubleArray(10) { 106.8 }

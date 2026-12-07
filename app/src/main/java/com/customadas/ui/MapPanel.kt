@@ -1,5 +1,7 @@
 package com.customadas.ui
 
+import com.customadas.util.tr
+
 import android.content.Context
 import android.view.MotionEvent
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -98,7 +100,7 @@ fun MapPanel(
 ) {
     val ctx = LocalContext.current
     // v1.3.1: peta bisa digeser/dicubit HANYA saat berhenti; selama digeser tidak mengikuti mobil →
-    // tombol "Kembali ke posisi" (otomatis kembali setelah 20 s atau saat > 10 km/h)
+    // tombol tr("Back to position", "Kembali ke posisi") (otomatis kembali setelah 20 s atau saat > 10 km/h)
     var follow by remember { mutableStateOf(true) }
     val speedRef = remember { floatArrayOf(0f) }
     speedRef[0] = speedKmh
@@ -170,7 +172,7 @@ fun MapPanel(
             }
         } else {
             Text(
-                "Menunggu GPS…",
+                tr("Waiting for GPS…", "Menunggu GPS…"),
                 color = palette.text,
                 fontSize = HudType.Title,
                 modifier = Modifier.align(Alignment.Center)
@@ -198,7 +200,7 @@ fun MapPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Canvas(Modifier.size(18.dp)) { drawHudIcon(HudIcon.NAVIGATE, Color.White) }
-                Text("Kembali ke posisi", color = Color.White, fontSize = HudType.Body, fontWeight = FontWeight.Bold,
+                Text(tr("Back to position", "Kembali ke posisi"), color = Color.White, fontSize = HudType.Body, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 8.dp))
             }
         }
@@ -218,7 +220,7 @@ fun MapPanel(
                 val rot = if (northUp) 0f else -pose.bearingDeg
                 Canvas(Modifier.size(30.dp).graphicsLayer { rotationZ = rot }) { drawCompassNeedle(palette.dim) }
             }
-            Text(if (northUp) "Utara" else "Arah", color = palette.dim, fontSize = HudType.Small,
+            Text(if (northUp) tr("North", "Utara") else tr("Heading", "Arah"), color = palette.dim, fontSize = HudType.Small,
                 fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
             if (stopped) {
                 Column(
@@ -262,7 +264,7 @@ fun MapPanel(
 
 /**
  * v1.4 (F4, pola Figma "Destination Summary"): satu kartu — baris cari di atas, Rumah | Kantor di bawah.
- * Favorit belum diatur → "belum diatur", ketuk membuka lembar navigasi (tempat menyimpan favorit).
+ * Favorit belum diatur → tr("not set", "belum diatur"), ketuk membuka lembar navigasi (tempat menyimpan favorit).
  */
 @Composable
 private fun QuickDestCard(q: QuickDestUi, pose: MapPose, pal: HudPalette, modifier: Modifier) {
@@ -278,13 +280,13 @@ private fun QuickDestCard(q: QuickDestUi, pose: MapPose, pal: HudPalette, modifi
             verticalAlignment = Alignment.CenterVertically
         ) {
             Canvas(Modifier.size(22.dp)) { drawSearchIcon(pal.dim) }
-            Text("Mau ke mana?", color = pal.dim, fontSize = HudType.Title, modifier = Modifier.padding(start = 12.dp))
+            Text(tr("Where to?", "Mau ke mana?"), color = pal.dim, fontSize = HudType.Title, modifier = Modifier.padding(start = 12.dp))
         }
         Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(1.dp).background(pal.cardBorder))
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            QuickFav("Rumah", HudIcon.HOME, q.home, pose, pal, Modifier.weight(1f)) { p -> if (p != null) q.onGo(p) else q.onSearch() }
+            QuickFav(tr("Home", "Rumah"), HudIcon.HOME, q.home, pose, pal, Modifier.weight(1f)) { p -> if (p != null) q.onGo(p) else q.onSearch() }
             Box(Modifier.padding(vertical = 12.dp).width(1.dp).fillMaxHeight().background(pal.cardBorder))
-            QuickFav("Kantor", HudIcon.WORK, q.work, pose, pal, Modifier.weight(1f)) { p -> if (p != null) q.onGo(p) else q.onSearch() }
+            QuickFav(tr("Work", "Kantor"), HudIcon.WORK, q.work, pose, pal, Modifier.weight(1f)) { p -> if (p != null) q.onGo(p) else q.onSearch() }
         }
     }
 }
@@ -299,7 +301,7 @@ private fun QuickFav(label: String, icon: HudIcon, place: Place?, pose: MapPose,
         Canvas(Modifier.size(22.dp)) { drawHudIcon(icon, if (place != null) pal.text else pal.dim) }
         Column(Modifier.padding(start = 10.dp)) {
             Text(label, color = pal.text, fontSize = HudType.Body, fontWeight = FontWeight.Bold, maxLines = 1)
-            val sub = if (place == null) "belum diatur" else QuickDest.distanceLabel(pose.lat, pose.lon, place)
+            val sub = if (place == null) tr("not set", "belum diatur") else QuickDest.distanceLabel(pose.lat, pose.lon, place)
             if (sub.isNotEmpty()) Text(sub, color = pal.dim, fontSize = HudType.Small, maxLines = 1)
         }
     }

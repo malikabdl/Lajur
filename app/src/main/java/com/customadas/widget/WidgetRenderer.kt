@@ -1,5 +1,7 @@
 package com.customadas.widget
 
+import com.customadas.util.tr
+
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -26,6 +28,7 @@ object WidgetRenderer {
         if (!m.running) {
             v.setViewVisibility(R.id.w_content, View.GONE)
             v.setViewVisibility(R.id.w_off, View.VISIBLE)
+            v.setTextViewText(R.id.w_off, tr("ADAS off — tap to start", "ADAS mati — ketuk untuk mulai"))
             v.setTextColor(R.id.w_off, text)
             v.setInt(R.id.w_band, "setColorFilter", GREY)
             return v

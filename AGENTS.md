@@ -27,7 +27,7 @@ Rules that hold for every job, in brief:
 **Project**: Lajur — ADAS buatan sendiri dengan YOLOv8 + tampilan 3D bird's-eye  
 **Target Hardware**: Topway TS10s (Unisoc UIS7862, Android 12, API 31, 32-bit armeabi-v7a)  
 **Dashcam**: F-Vision UVC 1280x720 dengan lisensi ADAS per perangkat (`license.properties`, gitignored)  
-**Status**: v1.7.0 — lampu mobil menyala di 3D (otomatis malam/terowongan) + efek cuaca layar (hujan, gerimis, kabut, mendung, badai petir, salju) dari Open-Meteo; 205 unit test di atas v1.6.1 — model 3D bersudut tumpul (badan membulat, ban silinder, kepala bulat, kaca depan miring) + LOD jarak (> 27 m kotak); 189 unit test di atas v1.5.0 — perbaikan cari alamat (variasi alamat Indonesia, keyboard, pesan galat) + 5 pola kit Figma kedua (daftar belokan, kompas/zoom peta, jam, Pengaturan dijeda saat berkendara, stepper) + banner FCW di atas kartu belokan, di atas v1.4.0 — 6 pola dari kit Figma (skala huruf tetap, kartu belokan netral + "lalu …", tujuan cepat di peta, tombol Akhiri, Pengaturan 8 grup + cari) di atas v1.3.1 — 18 perbaikan UX (gestur, tepi peringatan, menu terkunci saat jalan, tema halus, layar pembuka) di atas UI modern v1.3.0 (langit gradien, bayangan ego, karpet memudar, sorot + tag mobil depan, HUD melayang & dock ikon) di atas asisten pintar v1.2 & mode kartu v1.1; v1.2.1 diuji di TS10s saat parkir (§10.16); v1.2.2–v1.7 belum diuji di perangkat
+**Status**: v1.8.0 — app dua bahasa (English bawaan, Indonesia di Pengaturan → Tampilan: layar, suara, petunjuk belok); 212 unit test di atas v1.7.0 — lampu mobil menyala di 3D (otomatis malam/terowongan) + efek cuaca layar (hujan, gerimis, kabut, mendung, badai petir, salju) dari Open-Meteo; 205 unit test di atas v1.6.1 — model 3D bersudut tumpul (badan membulat, ban silinder, kepala bulat, kaca depan miring) + LOD jarak (> 27 m kotak); 189 unit test di atas v1.5.0 — perbaikan cari alamat (variasi alamat Indonesia, keyboard, pesan galat) + 5 pola kit Figma kedua (daftar belokan, kompas/zoom peta, jam, Pengaturan dijeda saat berkendara, stepper) + banner FCW di atas kartu belokan, di atas v1.4.0 — 6 pola dari kit Figma (skala huruf tetap, kartu belokan netral + "lalu …", tujuan cepat di peta, tombol Akhiri, Pengaturan 8 grup + cari) di atas v1.3.1 — 18 perbaikan UX (gestur, tepi peringatan, menu terkunci saat jalan, tema halus, layar pembuka) di atas UI modern v1.3.0 (langit gradien, bayangan ego, karpet memudar, sorot + tag mobil depan, HUD melayang & dock ikon) di atas asisten pintar v1.2 & mode kartu v1.1; v1.2.1 diuji di TS10s saat parkir (§10.16); v1.2.2–v1.7 belum diuji di perangkat
 
 ---
 
@@ -850,3 +850,17 @@ Permintaan pengguna: "bila lampu mobil nyala maka tampilannya lampu jg menyala" 
 - **Privasi**: permintaan jaringan baru (disetujui pengguna) — Open-Meteo menerima koordinat yang **dibulatkan ke 0,1° (±11 km)**, maks tiap 10 menit, User-Agent generik, tanpa kunci API; matikan lewat sakelar (efek tetap bisa dipilih manual).
 - **Ikon app baru** (konsep A dari 4 usulan, dipilih pengguna): jalan perspektif + garis lajur biru bercahaya (lapisan alpha, vector tanpa blur) + mobil dari belakang dengan lampu rem merah; latar gradien `#101E3E → #05080F` (`drawable/ic_launcher_background.xml`, `aapt:attr`). Pratinjau `docs/preview/v17_ikon.png`.
 - Prefs baru: `headlightMode`, `weatherMode`, `weatherEnabled`. versionCode 22, `1.7.0-ui`; 205 unit test. Shader lulus `glslc` (belum dikompilasi driver Mali).
+
+### 10.24 Dua bahasa v1.8.0 (2026-12-07) — belum diuji di perangkat
+Permintaan pengguna: bahasa Inggris di app, bisa diganti lewat Pengaturan, **default English**.
+
+| Bagian | File | Catatan |
+|---|---|---|
+| Sistem bahasa | `util/I18n.kt` | `AppLang` EN/ID; `I18n.lang` = snapshot state Compose → composable yang memanggil `tr()` tersusun ulang sendiri saat bahasa diganti (tanpa recreate activity / surface GL); `fmt()` = `String.format` dengan locale bahasa (1.5 / 1,5); `clockPattern` HH:mm / HH.mm |
+| Pengaturan | `AppSettings` (`language`, kunci `"language"`, default `LANG_EN`), `SettingsScreen` (Tampilan, paling atas: "Language / Bahasa"), `SettingsCatalog` (judul & kata kunci dua bahasa) | diterapkan di `AppSettings` init + `update` (setelah Simpan) |
+| Suara | `util/Voice.kt` | `setLanguage` mengikuti `I18n.lang` sebelum tiap ucapan (`languageOk` = paket suara tersedia); `AlertPhrases` EN/ID |
+| Navigasi | `RouteClient.instructionEn/instructionId`, `NavMerge`, `NavigationManager`, `GeocodeClient` (`accept-language` en,id / id) | instruksi dibuat saat rute diunduh → ganti bahasa berlaku di rute berikutnya; `NavText`/`ExternalNav` tetap membaca kata sambung & belokan Google Maps/Waze dalam KEDUA bahasa |
+| Lainnya | HUD, menu, layar pembuka, NavSheet, NavCard, MapPanel, cuaca, widget, notifikasi service, status kamera/ADAS/YOLO/perekam | nama jalan, folder `/sdcard/CustomAdas/…`, tag log, kunci JSON tidak diterjemahkan |
+
+- **Aturan**: setiap teks yang dilihat pengemudi ditulis dua bahasa di tempat dipakai: `tr("English", "Indonesia")`. `val` tingkat atas/objek yang memakai `tr()` WAJIB `get()` (bukan `const`/nilai sekali hitung). Tes JVM yang mengharapkan teks Indonesia memasang `I18n.lang = AppLang.ID` di `@Before` dan mengembalikan EN di `@After`; `I18nTest` menjaga sisi English.
+- versionCode 23, `1.8.0-ui`; 212 unit test.

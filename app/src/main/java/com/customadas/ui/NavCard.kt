@@ -1,5 +1,8 @@
 package com.customadas.ui
 
+import com.customadas.util.I18n
+import com.customadas.util.tr
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
@@ -143,7 +146,7 @@ fun StepList(nav: NavState, pal: HudPalette, onClose: () -> Unit, onStop: () -> 
             Modifier.fillMaxWidth().height(52.dp).pressable(onClose).padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Belokan berikutnya", color = pal.dim, fontSize = HudType.Caption, fontWeight = FontWeight.SemiBold,
+            Text(tr("Next turns", "Belokan berikutnya"), color = pal.dim, fontSize = HudType.Caption, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f))
             Canvas(Modifier.size(18.dp)) {
                 val w = size.width; val h = size.height
@@ -182,10 +185,10 @@ fun StepList(nav: NavState, pal: HudPalette, onClose: () -> Unit, onStop: () -> 
         ) {
             EndNavPill(onStop)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                if (nav.etaEpochMs > 0L) Text("tiba ${formatEta(nav.etaEpochMs)}", color = pal.text, fontSize = HudType.Body,
+                if (nav.etaEpochMs > 0L) Text(tr("arrive ${formatEta(nav.etaEpochMs)}", "tiba ${formatEta(nav.etaEpochMs)}"), color = pal.text, fontSize = HudType.Body,
                     fontWeight = FontWeight.Bold, style = HudNumberStyle)
                 val min = if (nav.etaEpochMs > 0L) ((nav.etaEpochMs - System.currentTimeMillis()) / 60_000L).coerceAtLeast(0L) else -1L
-                Text(formatDistance(nav.remainingM) + if (min >= 0) " · $min mnt" else "", color = pal.dim, fontSize = HudType.Caption)
+                Text(formatDistance(nav.remainingM) + if (min >= 0) tr(" · $min min", " · $min mnt") else "", color = pal.dim, fontSize = HudType.Caption)
             }
         }
     }
@@ -201,7 +204,7 @@ private fun ThenRow(then: NextStep, pal: HudPalette) {
         Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(26.dp)) { drawManeuver(then.maneuver, pal.dim) }
         }
-        Text("lalu", color = pal.dim, fontSize = HudType.Caption, modifier = Modifier.padding(start = 14.dp, end = 6.dp))
+        Text(tr("then", "lalu"), color = pal.dim, fontSize = HudType.Caption, modifier = Modifier.padding(start = 14.dp, end = 6.dp))
         Text(then.title, color = pal.text, fontSize = HudType.Body, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(formatDistance(then.afterM), color = pal.dim, fontSize = HudType.Body, style = HudNumberStyle,
@@ -215,7 +218,7 @@ private fun NavCardContent(nav: NavState, mini: Boolean, arrowScale: Float, fg: 
     val src = when (nav.source) { NavSource.GMAPS -> "Google Maps"; NavSource.WAZE -> "Waze"; NavSource.OSM -> "" }
     val extra = when {
         nav.status.isNotEmpty() -> nav.status
-        nav.diverged -> "rute berbeda dari garis OSM"
+        nav.diverged -> tr("route differs from the OSM line", "rute berbeda dari garis OSM")
         else -> ""
     }
     val sub = listOf(NavText.subtitle(nav.instruction, nav.roadName), extra, src).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -256,17 +259,17 @@ object NavCardLayout {
     fun maxWidthDp(areaW: Float): Float = (areaW / 2f - SPEED_HALF - START_PAD).coerceIn(MIN_W, MAX_W)
 }
 
-/** "350 m", "1,2 km", "Tiba". */
+/** "350 m", "1,2 km", tr("Arrived", "Tiba"). */
 fun formatDistance(m: Float, arrived: Boolean = false): String = when {
-    arrived -> "Tiba"
+    arrived -> tr("Arrived", "Tiba")
     m.isNaN() -> "–"
     m < 1000f -> "${((m / 10f).roundToInt() * 10).coerceAtLeast(0)} m"
-    else -> String.format(Locale("id", "ID"), "%.1f km", m / 1000f)
+    else -> String.format(I18n.locale, "%.1f km", m / 1000f)
 }
 
 /** Jam tiba "10.45". */
 fun formatEta(epochMs: Long): String =
-    if (epochMs <= 0L) "–" else SimpleDateFormat("HH.mm", Locale("id", "ID")).format(Date(epochMs))
+    if (epochMs <= 0L) "–" else SimpleDateFormat(I18n.clockPattern, I18n.locale).format(Date(epochMs))
 
 private fun DrawScope.drawManeuver(m: Maneuver, color: Color) {
     val w = size.width; val h = size.height

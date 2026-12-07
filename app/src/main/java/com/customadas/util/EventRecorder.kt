@@ -140,10 +140,10 @@ class EventRecorder(
     private var frames = 0
 
     private fun beginEvent(reason: String, nowMs: Long) {
-        if (freeBytes() < MIN_FREE_BYTES) { lastError = "Ruang < 500 MB — kejadian tidak disimpan"; return }
+        if (freeBytes() < MIN_FREE_BYTES) { lastError = tr("Storage < 500 MB — event not saved", "Ruang < 500 MB — kejadian tidak disimpan"); return }
         val name = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + "_" + reason
         val d = File(rootDir, name)
-        if (!d.mkdirs()) { lastError = "Tidak bisa membuat $d (izin penyimpanan?)"; return }
+        if (!d.mkdirs()) { lastError = tr("Can't create $d (storage permission?)", "Tidak bisa membuat $d (izin penyimpanan?)"); return }
         dir = d; frames = 0
         writer = FileOutputStream(File(d, SessionLog.RESULTS_FILE)).bufferedWriter()
         recording = true

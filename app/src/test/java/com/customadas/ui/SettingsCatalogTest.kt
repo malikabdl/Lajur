@@ -7,8 +7,9 @@ import org.junit.Test
 class SettingsCatalogTest {
     @Test fun eightGroupsInSidebarOrder() {
         assertEquals(8, SettingsCatalog.GROUPS.size)
-        assertEquals("Peringatan", SettingsCatalog.GROUPS[SettingsCatalog.ALERTS].title)
-        assertEquals("Sistem", SettingsCatalog.GROUPS[SettingsCatalog.SYSTEM].title)
+        assertEquals("Peringatan", SettingsCatalog.GROUPS[SettingsCatalog.ALERTS].titleId)
+        assertEquals("Warnings", SettingsCatalog.GROUPS[SettingsCatalog.ALERTS].titleEn)
+        assertEquals("Sistem", SettingsCatalog.GROUPS[SettingsCatalog.SYSTEM].titleId)
     }
 
     @Test fun emptyQueryShowsAll() {
@@ -20,6 +21,13 @@ class SettingsCatalogTest {
         assertEquals(listOf(SettingsCatalog.SYSTEM), SettingsCatalog.filter("YOLO"))
         assertTrue(SettingsCatalog.CALIB in SettingsCatalog.filter("horizon"))
         assertTrue(SettingsCatalog.DISPLAY in SettingsCatalog.filter("gelap"))
+    }
+
+    @Test fun bothLanguagesSearchable() {
+        assertEquals(listOf(SettingsCatalog.DISPLAY), SettingsCatalog.filter("language"))
+        assertEquals(listOf(SettingsCatalog.DISPLAY), SettingsCatalog.filter("bahasa"))
+        assertTrue(SettingsCatalog.CALIB in SettingsCatalog.filter("checkerboard"))
+        assertEquals(listOf(SettingsCatalog.ASSIST), SettingsCatalog.filter("speed limit tolerance"))
     }
 
     @Test fun punctuationAndCaseIgnored() {

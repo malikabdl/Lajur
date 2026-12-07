@@ -1,5 +1,7 @@
 package com.customadas.widget
 
+import com.customadas.util.tr
+
 import android.graphics.Bitmap
 import com.customadas.nav.Maneuver
 import com.customadas.nav.NavState
@@ -34,8 +36,8 @@ data class WidgetModel(
         /** Jarak depan dibulatkan 5 m (< 50 m) / 10 m — derau jarak tidak memicu update tiap detik. */
         fun leadText(distM: Float): String = when {
             distM.isNaN() || distM <= 0f || distM > 150f -> ""
-            distM < 50f -> "Depan ${((distM / 5f).roundToInt() * 5).coerceAtLeast(5)} m"
-            else -> "Depan ${(distM / 10f).roundToInt() * 10} m"
+            distM < 50f -> tr("Ahead ${((distM / 5f).roundToInt() * 5).coerceAtLeast(5)} m", "Depan ${((distM / 5f).roundToInt() * 5).coerceAtLeast(5)} m")
+            else -> tr("Ahead ${(distM / 10f).roundToInt() * 10} m", "Depan ${(distM / 10f).roundToInt() * 10} m")
         }
 
         fun alertOf(fcwState: Int, ldwState: Int): Int = when {

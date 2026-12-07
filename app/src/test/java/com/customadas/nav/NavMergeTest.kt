@@ -8,6 +8,10 @@ import org.junit.Test
 
 class NavMergeTest {
 
+    /** Ekspektasi di kelas ini ditulis dalam bahasa Indonesia (v1.8: default app = English). */
+    @org.junit.Before fun useIndonesian() { com.customadas.util.I18n.lang = com.customadas.util.AppLang.ID }
+    @org.junit.After fun resetLanguage() { com.customadas.util.I18n.lang = com.customadas.util.AppLang.EN }
+
     private val internal = InternalNav(Maneuver.RIGHT, 250f, "Belok kanan ke Jl. Thamrin", "Jl. Thamrin", 123L, 5200f,
         offRoute = true, arrived = false, destination = "Monas", status = "")
     private fun ext(ms: Long = 0) = ExternalNav(NavSource.GMAPS, 300f, "Belok kiri", "Jl. Sudirman", Maneuver.LEFT,

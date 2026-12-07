@@ -1,5 +1,7 @@
 package com.customadas.weather
 
+import com.customadas.util.tr
+
 import kotlin.math.round
 
 /**
@@ -32,12 +34,12 @@ data class WeatherFx(
     /** Teks singkat untuk HUD ("" bila cerah / berawan tipis). */
     val label: String get() = when (sky) {
         Sky.CLEAR -> ""
-        Sky.CLOUDY -> if (cloud >= 0.7f) "Mendung" else ""
-        Sky.FOG -> if (fog >= 0.6f) "Kabut" else "Berkabut"
-        Sky.DRIZZLE -> "Gerimis"
-        Sky.RAIN -> when { rain < 0.5f -> "Hujan ringan"; rain < 0.9f -> "Hujan"; else -> "Hujan lebat" }
-        Sky.STORM -> "Badai petir"
-        Sky.SNOW -> "Salju"
+        Sky.CLOUDY -> if (cloud >= 0.7f) tr("Overcast", "Mendung") else ""
+        Sky.FOG -> if (fog >= 0.6f) tr("Fog", "Kabut") else tr("Misty", "Berkabut")
+        Sky.DRIZZLE -> tr("Drizzle", "Gerimis")
+        Sky.RAIN -> when { rain < 0.5f -> tr("Light rain", "Hujan ringan"); rain < 0.9f -> tr("Rain", "Hujan"); else -> tr("Heavy rain", "Hujan lebat") }
+        Sky.STORM -> tr("Thunderstorm", "Badai petir")
+        Sky.SNOW -> tr("Snow", "Salju")
     }
 
     companion object { val NONE = WeatherFx() }

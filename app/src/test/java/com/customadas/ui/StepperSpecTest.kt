@@ -24,6 +24,12 @@ class ClockFormatTest {
         val tz = java.util.TimeZone.getTimeZone("GMT+07:00")
         // 2026-12-06 07:08 UTC = 14.08 WIB
         val ms = java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC")).apply { clear(); set(2026, 11, 6, 7, 8) }.timeInMillis
-        assertEquals("14.08", ClockText.format(ms, tz))
+        com.customadas.util.I18n.lang = com.customadas.util.AppLang.ID
+        try {
+            assertEquals("14.08", ClockText.format(ms, tz))
+        } finally {
+            com.customadas.util.I18n.lang = com.customadas.util.AppLang.EN
+        }
+        assertEquals("14:08", ClockText.format(ms, tz))
     }
 }

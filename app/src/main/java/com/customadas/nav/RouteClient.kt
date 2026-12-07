@@ -1,5 +1,8 @@
 package com.customadas.nav
 
+import com.customadas.util.I18n
+import com.customadas.util.tr
+
 import android.util.Log
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -55,11 +58,11 @@ object RouteClient {
 
     /** Pesan galat jaringan untuk pengguna (tanpa URL/isi permintaan). */
     fun errorText(e: Exception): String = when (e) {
-        is java.net.UnknownHostException -> "tidak ada internet / DNS"
-        is java.net.SocketTimeoutException -> "waktu habis — sinyal lemah"
-        is javax.net.ssl.SSLException -> "SSL gagal — cek jam & tanggal head unit"
-        is java.security.cert.CertificateException -> "sertifikat ditolak — cek jam & tanggal head unit"
-        is java.net.ConnectException -> "tidak bisa terhubung"
+        is java.net.UnknownHostException -> tr("no internet / DNS", "tidak ada internet / DNS")
+        is java.net.SocketTimeoutException -> tr("timed out — weak signal", "waktu habis — sinyal lemah")
+        is javax.net.ssl.SSLException -> tr("SSL failed — check the head unit's date & time", "SSL gagal — cek jam & tanggal head unit")
+        is java.security.cert.CertificateException -> tr("certificate rejected — check the head unit's date & time", "sertifikat ditolak — cek jam & tanggal head unit")
+        is java.net.ConnectException -> tr("can't connect", "tidak bisa terhubung")
         else -> e.javaClass.simpleName
     }
 
@@ -123,8 +126,36 @@ object RouteClient {
         }
     }
 
+    /** Kalimat petunjuk dalam bahasa aktif (v1.8). Dibuat saat rute diunduh; ganti bahasa berlaku di rute berikutnya. */
+    fun instruction(type: String, mod: String, name: String, exit: Int): String =
+        if (I18n.isId) instructionId(type, mod, name, exit) else instructionEn(type, mod, name, exit)
+
+    fun instructionEn(type: String, mod: String, name: String, exit: Int): String {
+        val onto = if (name.isNotEmpty()) " onto $name" else ""
+        return when (type) {
+            "depart" -> if (name.isNotEmpty()) "Head out on $name" else "Head out"
+            "arrive" -> "Arrive at destination"
+            "roundabout", "rotary", "roundabout turn" ->
+                (if (exit > 0) "At the roundabout, take exit $exit" else "Enter the roundabout") + onto
+            "fork" -> (if (mod.contains("left")) "Keep left" else if (mod.contains("right")) "Keep right" else "Continue straight") + onto
+            "merge" -> "Merge$onto"
+            "on ramp" -> "Take the ramp$onto"
+            "off ramp" -> "Take the exit" + (if (mod.contains("left")) " on the left" else if (mod.contains("right")) " on the right" else "") + onto
+            else -> when (mod) {
+                "uturn" -> "Make a U-turn$onto"
+                "sharp right" -> "Turn sharp right$onto"
+                "right" -> "Turn right$onto"
+                "slight right" -> "Bear right$onto"
+                "sharp left" -> "Turn sharp left$onto"
+                "left" -> "Turn left$onto"
+                "slight left" -> "Bear left$onto"
+                else -> "Continue straight$onto"
+            }
+        }
+    }
+
     /** Kalimat petunjuk bahasa Indonesia. */
-    fun instruction(type: String, mod: String, name: String, exit: Int): String {
+    fun instructionId(type: String, mod: String, name: String, exit: Int): String {
         val ke = if (name.isNotEmpty()) " ke $name" else ""
         return when (type) {
             "depart" -> if (name.isNotEmpty()) "Berangkat melalui $name" else "Berangkat"

@@ -1,5 +1,7 @@
 package com.customadas.camera
 
+import com.customadas.util.tr
+
 import android.content.Context
 import android.util.Log
 import com.serenegiant.usb.IEventCallback
@@ -34,7 +36,7 @@ class FVisionCamera(private val ring: FrameRingBuffer, private val context: Cont
     private val eventCallback = IEventCallback { ev ->
         Log.w(TAG, "Event kamera native: $ev — reconnect")
         status = Status.OPEN_FAILED
-        message = "Event kamera $ev (reconnect)"
+        message = tr("Camera event $ev (reconnect)", "Event kamera $ev (reconnect)")
     }
 
     @Volatile var status: Status = Status.IDLE
@@ -93,7 +95,7 @@ class FVisionCamera(private val ring: FrameRingBuffer, private val context: Cont
         val found = FVisionDeviceLocator.locate(lastKnownPath)
         if (found == null) {
             status = Status.NOT_FOUND
-            message = "Kamera (VSFILE) tidak ditemukan di mount USB"
+            message = tr("Camera (VSFILE) not found on the USB mount", "Kamera (VSFILE) tidak ditemukan di mount USB")
             return false
         }
         devicePath = found.previewPath
@@ -113,7 +115,7 @@ class FVisionCamera(private val ring: FrameRingBuffer, private val context: Cont
         val fd = cam.openByPath(found.previewPath)
         if (fd <= 0) {
             status = Status.OPEN_FAILED
-            message = "initUvcCamera gagal: ${cam.fdMessage}"
+            message = tr("initUvcCamera failed: ${cam.fdMessage}", "initUvcCamera gagal: ${cam.fdMessage}")
             return false
         }
 
@@ -129,12 +131,12 @@ class FVisionCamera(private val ring: FrameRingBuffer, private val context: Cont
         return if (ret >= 0) {
             status = Status.STREAMING
             protocol = "NOR"
-            message = "Streaming dari ${found.previewPath}"
+            message = tr("Streaming from ${found.previewPath}", "Streaming dari ${found.previewPath}")
             Log.i(TAG, message)
             true
         } else {
             status = Status.OPEN_FAILED
-            message = "startPreview gagal ($ret)"
+            message = tr("startPreview failed ($ret)", "startPreview gagal ($ret)")
             false
         }
     }
@@ -143,8 +145,8 @@ class FVisionCamera(private val ring: FrameRingBuffer, private val context: Cont
         if (!usbLink.hasPermission(dev)) {
             usbLink.requestPermission(dev)
             status = Status.USB_PERMISSION
-            message = if (usbLink.permissionDenied) "Izin USB kamera DITOLAK — cabut-colok kamera lalu izinkan"
-            else "Izinkan akses USB kamera di layar (centang 'selalu')"
+            message = if (usbLink.permissionDenied) tr("Camera USB permission DENIED — unplug and replug the camera, then allow", "Izin USB kamera DITOLAK — cabut-colok kamera lalu izinkan")
+            else tr("Allow camera USB access on screen (tick 'always')", "Izinkan akses USB kamera di layar (centang 'selalu')")
             return false
         }
         val cam = try {
@@ -161,14 +163,14 @@ class FVisionCamera(private val ring: FrameRingBuffer, private val context: Cont
         val fd = usbLink.open(dev)
         if (fd <= 0) {
             status = Status.OPEN_FAILED
-            message = "openDevice USB gagal (kamera dipakai app lain? tutup F-Vision)"
+            message = tr("USB openDevice failed (camera used by another app? close F-Vision)", "openDevice USB gagal (kamera dipakai app lain? tutup F-Vision)")
             usbLink.close()
             return false
         }
         val handle = cam.initEndPoint(fd, eventCallback)
         if (!usbLink.claim()) {
             status = Status.OPEN_FAILED
-            message = "claimInterface gagal (handle=$handle) — kamera dipakai app lain?"
+            message = tr("claimInterface failed (handle=$handle) — camera used by another app?", "claimInterface gagal (handle=$handle) — kamera dipakai app lain?")
             stop()
             status = Status.OPEN_FAILED
             return false
@@ -187,7 +189,7 @@ class FVisionCamera(private val ring: FrameRingBuffer, private val context: Cont
         } else {
             stop()
             status = Status.OPEN_FAILED
-            message = "startPreview endpoint gagal ($ret, handle=$handle)"
+            message = tr("startPreview endpoint failed ($ret, handle=$handle)", "startPreview endpoint gagal ($ret, handle=$handle)")
             false
         }
     }

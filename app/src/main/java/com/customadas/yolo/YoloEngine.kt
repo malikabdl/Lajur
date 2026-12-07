@@ -1,5 +1,7 @@
 package com.customadas.yolo
 
+import com.customadas.util.tr
+
 import android.content.Context
 import android.util.Log
 import org.tensorflow.lite.DataType
@@ -87,14 +89,14 @@ class YoloEngine(private val context: Context) {
         val model = preferredModel?.takeIf { it in MODEL_CANDIDATES && assetExists(it) }
             ?: MODEL_CANDIDATES.firstOrNull { assetExists(it) }
         if (model == null) {
-            error = "Model YOLO tidak ada di assets (jalankan scripts/export_yolo.py)"
+            error = tr("YOLO model missing from assets (run scripts/export_yolo.py)", "Model YOLO tidak ada di assets (jalankan scripts/export_yolo.py)")
             Log.w(TAG, error)
             return false
         }
         val buffer = try {
             loadModel(model)
         } catch (e: Exception) {
-            error = "Gagal memuat $model: ${e.message}"
+            error = tr("Failed to load $model: ${e.message}", "Gagal memuat $model: ${e.message}")
             Log.e(TAG, error, e)
             return false
         }
@@ -176,7 +178,7 @@ class YoloEngine(private val context: Context) {
             backend = Backend.CPU_XNNPACK
             Interpreter(model, opts)
         } catch (t: Throwable) {
-            error = "Interpreter gagal: $t"
+            error = tr("Interpreter failed: $t", "Interpreter gagal: $t")
             Log.e(TAG, error, t)
             backend = Backend.NONE
             null

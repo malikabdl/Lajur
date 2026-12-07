@@ -1,5 +1,9 @@
 package com.customadas.ui
 
+import com.customadas.util.I18n
+import com.customadas.util.fmt
+import com.customadas.util.tr
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -71,7 +75,7 @@ import kotlin.math.roundToInt
  *  1. Intrinsik  : HFOV manual ATAU kalibrasi papan catur OpenCV (fx -> HFOV, distorsi k1/k2).
  *  2. Ekstrinsik : tinggi kamera, garis horizon (=> pitch), titik hilang X, offset lateral.
  *  3. Jarak      : parkir di belakang mobil pada jarak yang diketahui → distanceScale dikoreksi.
- *  4. Lebar lajur: berkendara lurus di tengah lajur, tekan "Ambil" -> lebar lajur dari ADAS.
+ *  4. Lebar lajur: berkendara lurus di tengah lajur, tekan tr("Capture", "Ambil") -> lebar lajur dari ADAS.
  *
  * Semua perubahan disimpan ke draft; baru diterapkan saat SIMPAN.
  */
@@ -99,7 +103,7 @@ fun SettingsScreen(
     eventsInfo: String = "",
     /** v1.4: tema layar Pengaturan mengikuti HUD. */
     day: Boolean = false,
-    /** v1.4: "Uji peringatan (DEMO)" — tutup Pengaturan & nyalakan skenario DEMO. */
+    /** v1.4: tr("Test warnings (DEMO)", "Uji peringatan (DEMO)") — tutup Pengaturan & nyalakan skenario DEMO. */
     onDemo: () -> Unit = {},
     /** v1.4: teks status lisensi di kaki sidebar. */
     licenseText: String = ""
@@ -121,14 +125,14 @@ fun SettingsScreen(
         Row(Modifier.fillMaxSize().background(c.bg)) {
             // ---- sidebar ----
             Column(Modifier.width(300.dp).fillMaxHeight().background(c.side).padding(vertical = 24.dp)) {
-                Text("Pengaturan", color = c.text, fontSize = HudType.H3, fontWeight = FontWeight.Bold,
+                Text(tr("Settings", "Pengaturan"), color = c.text, fontSize = HudType.H3, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 28.dp, bottom = 20.dp))
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     SettingsCatalog.GROUPS.forEachIndexed { i, g ->
                         val visible = i in matches
                         if (visible) SideItem(i, g.title, i == shown) { group = i; info = "" }
                     }
-                    if (matches.isEmpty()) Text("Tidak ada yang cocok", color = c.dim, fontSize = HudType.Caption,
+                    if (matches.isEmpty()) Text(tr("No matches", "Tidak ada yang cocok"), color = c.dim, fontSize = HudType.Caption,
                         modifier = Modifier.padding(start = 28.dp, top = 8.dp))
                 }
                 Text("Lajur ${BuildConfig.VERSION_NAME}" + if (licenseText.isNotEmpty()) " · $licenseText" else "",
@@ -140,19 +144,19 @@ fun SettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SearchField(query, { query = it }, Modifier.weight(1f))
                     Spacer(Modifier.width(16.dp))
-                    PillButton2("Tutup", primary = false, onClick = onClose)
+                    PillButton2(tr("Close", "Tutup"), primary = false, onClick = onClose)
                     Spacer(Modifier.width(10.dp))
-                    PillButton2("Simpan", primary = true, onClick = {
+                    PillButton2(tr("Save", "Simpan"), primary = true, onClick = {
                         onSave(draft.copy(isCalibrated = true), adas, prefs)
                         dirty = false
-                        info = "Tersimpan."
+                        info = tr("Saved.", "Tersimpan.")
                     })
                 }
                 Spacer(Modifier.height(20.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(SettingsCatalog.GROUPS[shown].title.uppercase(Locale("id", "ID")), color = c.dim,
+                    Text(SettingsCatalog.GROUPS[shown].title.uppercase(I18n.locale), color = c.dim,
                         fontSize = HudType.Caption, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (shown == SettingsCatalog.ALERTS) LinkText("Uji peringatan (DEMO)", onDemo)
+                    if (shown == SettingsCatalog.ALERTS) LinkText(tr("Test warnings (DEMO)", "Uji peringatan (DEMO)"), onDemo)
                 }
                 Spacer(Modifier.height(8.dp))
                 Column(
@@ -175,10 +179,10 @@ fun SettingsScreen(
                                 autoHorizon, autoHorizonSamples, liveLeadDistanceM, liveLaneWidthM
                             ) { info = it }
                             Spacer(Modifier.height(8.dp))
-                            PillButton2("Kembalikan kalibrasi default", primary = false, onClick = {
+                            PillButton2(tr("Reset calibration to default", "Kembalikan kalibrasi default"), primary = false, onClick = {
                                 onReset()
                                 draft = Calibration()
-                                info = "Kalibrasi dikembalikan ke default."
+                                info = tr("Calibration reset to default.", "Kalibrasi dikembalikan ke default.")
                             })
                         }
                         else -> SystemGroup(prefs, setPrefs)
@@ -187,7 +191,7 @@ fun SettingsScreen(
                 }
                 if (info.isNotEmpty()) Text(info, color = c.accent, fontSize = HudType.Body, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 8.dp))
-                else if (dirty) Text("Ada perubahan belum disimpan", color = c.dim, fontSize = HudType.Caption,
+                else if (dirty) Text(tr("Unsaved changes", "Ada perubahan belum disimpan"), color = c.dim, fontSize = HudType.Caption,
                     modifier = Modifier.padding(top = 8.dp))
             }
         }
@@ -199,59 +203,59 @@ fun SettingsScreen(
 
 @Composable
 private fun AlertsGroup(adas: AdasConfig, prefs: AppPrefs, onAdas: (AdasConfig) -> Unit, onPrefs: (AppPrefs) -> Unit) {
-    ToggleRow("Peringatan tabrakan depan (FCW)", "Nada + suara \"Awas, rem!\" bila jarak ke mobil depan berbahaya",
+    ToggleRow(tr("Forward collision warning (FCW)", "Peringatan tabrakan depan (FCW)"), tr("Tone + spoken \"Brake!\" when the gap to the car ahead is dangerous", "Nada + suara \"Awas, rem!\" bila jarak ke mobil depan berbahaya"),
         adas.isFcwEnable == 1) { onAdas(adas.copy(isFcwEnable = if (it) 1 else 0)) }
-    ToggleRow("Peringatan keluar lajur (LDW)", "Sisi lajur berkedip merah + suara \"Keluar lajur kiri/kanan\"",
+    ToggleRow(tr("Lane departure warning (LDW)", "Peringatan keluar lajur (LDW)"), tr("Lane edge flashes red + spoken \"Drifting left/right\"", "Sisi lajur berkedip merah + suara \"Keluar lajur kiri/kanan\""),
         adas.isLdwEnable == 1) { onAdas(adas.copy(isLdwEnable = if (it) 1 else 0)) }
-    ToggleRow("Stop & Go engine ADAS", "Deteksi mobil depan mulai jalan dari pustaka ADAS",
+    ToggleRow(tr("ADAS engine Stop & Go", "Stop & Go engine ADAS"), tr("Lead-car pull-away detection from the ADAS library", "Deteksi mobil depan mulai jalan dari pustaka ADAS"),
         adas.isStopgoEnable == 1) { onAdas(adas.copy(isStopgoEnable = if (it) 1 else 0)) }
-    ToggleRow("Bunyi peringatan", "Nada FCW / LDW lewat speaker head unit", prefs.alertSound) { onPrefs(prefs.copy(alertSound = it)) }
-    ToggleRow("Suara peringatan", "Diucapkan dalam bahasa Indonesia; mati = hanya nada", prefs.alertVoice) {
+    ToggleRow(tr("Warning tones", "Bunyi peringatan"), tr("FCW / LDW tones through the head unit speaker", "Nada FCW / LDW lewat speaker head unit"), prefs.alertSound) { onPrefs(prefs.copy(alertSound = it)) }
+    ToggleRow(tr("Spoken warnings", "Suara peringatan"), tr("Spoken in the app language; off = tones only", "Diucapkan dalam bahasa Indonesia; mati = hanya nada"), prefs.alertVoice) {
         onPrefs(prefs.copy(alertVoice = it))
     }
     Divider()
-    Segmented("Sensitivitas FCW", SENS, adas.fcwSensitivity.coerceIn(0, 2), "Tinggi = peringatan lebih awal, lebih sering") {
+    Segmented(tr("FCW sensitivity", "Sensitivitas FCW"), SENS, adas.fcwSensitivity.coerceIn(0, 2), tr("High = earlier, more frequent warnings", "Tinggi = peringatan lebih awal, lebih sering")) {
         onAdas(adas.copy(fcwSensitivity = it))
     }
-    Segmented("Sensitivitas LDW", SENS, adas.ldwSensitivity.coerceIn(0, 2), null) { onAdas(adas.copy(ldwSensitivity = it)) }
-    Segmented("FCW aktif mulai", MIN_SPEED_LABELS, SettingsCatalog.nearestIndex(SettingsCatalog.MIN_SPEEDS, adas.fcwMinVelocity),
-        "km/h — di bawah ini peringatan tabrakan diam") { onAdas(adas.copy(fcwMinVelocity = SettingsCatalog.MIN_SPEEDS[it])) }
-    Segmented("LDW aktif mulai", MIN_SPEED_LABELS, SettingsCatalog.nearestIndex(SettingsCatalog.MIN_SPEEDS, adas.ldwMinVelocity),
-        "km/h — di bawah ini peringatan lajur diam (macet, gang)") { onAdas(adas.copy(ldwMinVelocity = SettingsCatalog.MIN_SPEEDS[it])) }
+    Segmented(tr("LDW sensitivity", "Sensitivitas LDW"), SENS, adas.ldwSensitivity.coerceIn(0, 2), null) { onAdas(adas.copy(ldwSensitivity = it)) }
+    Segmented(tr("FCW active from", "FCW aktif mulai"), MIN_SPEED_LABELS, SettingsCatalog.nearestIndex(SettingsCatalog.MIN_SPEEDS, adas.fcwMinVelocity),
+        tr("km/h — no collision warnings below this", "km/h — di bawah ini peringatan tabrakan diam")) { onAdas(adas.copy(fcwMinVelocity = SettingsCatalog.MIN_SPEEDS[it])) }
+    Segmented(tr("LDW active from", "LDW aktif mulai"), MIN_SPEED_LABELS, SettingsCatalog.nearestIndex(SettingsCatalog.MIN_SPEEDS, adas.ldwMinVelocity),
+        tr("km/h — no lane warnings below this (traffic jams, alleys)", "km/h — di bawah ini peringatan lajur diam (macet, gang)")) { onAdas(adas.copy(ldwMinVelocity = SettingsCatalog.MIN_SPEEDS[it])) }
     Divider()
-    ToggleRow("Tetap jalan di latar belakang", "Peringatan tetap berbunyi walau app lain dibuka layar penuh", prefs.backgroundMode) {
+    ToggleRow(tr("Keep running in the background", "Tetap jalan di latar belakang"), tr("Warnings keep sounding while another app is full screen", "Peringatan tetap berbunyi walau app lain dibuka layar penuh"), prefs.backgroundMode) {
         onPrefs(prefs.copy(backgroundMode = it))
     }
-    if (prefs.compactSeen) Hint("Dinyalakan otomatis saat app dipakai sebagai kartu homescreen. Selama app tampil di kartu, ADAS tetap jalan.")
+    if (prefs.compactSeen) Hint(tr("Turned on automatically when the app is used as a home-screen card. While the card shows, ADAS keeps running.", "Dinyalakan otomatis saat app dipakai sebagai kartu homescreen. Selama app tampil di kartu, ADAS tetap jalan."))
 }
 
 @Composable
 private fun AssistGroup(prefs: AppPrefs, trips: List<Trip>, onChange: (AppPrefs) -> Unit) {
-    ToggleRow("Batas kecepatan dari OSM", "Rambu di samping kecepatan; peringatan bila lewat batas + toleransi", prefs.speedLimit) {
+    ToggleRow(tr("Speed limits from OSM", "Batas kecepatan dari OSM"), tr("Sign next to the speed; warning above the limit + tolerance", "Rambu di samping kecepatan; peringatan bila lewat batas + toleransi"), prefs.speedLimit) {
         onChange(prefs.copy(speedLimit = it))
     }
     if (prefs.speedLimit) {
-        Stepper("Toleransi lewat batas", "km/h di atas batas sebelum peringatan", prefs.speedTolerance,
+        Stepper(tr("Over-limit tolerance", "Toleransi lewat batas"), tr("km/h above the limit before warning", "km/h di atas batas sebelum peringatan"), prefs.speedTolerance,
             StepperSpec.TOLERANCE) { onChange(prefs.copy(speedTolerance = it)) }
-        Hint("Hanya di jalan yang batasnya tercatat di OpenStreetMap (di Indonesia belum semua). Rambu di jalan tetap yang utama.")
+        Hint(tr("Only on roads whose limit is in OpenStreetMap (not all yet). Road signs always come first.", "Hanya di jalan yang batasnya tercatat di OpenStreetMap (di Indonesia belum semua). Rambu di jalan tetap yang utama."))
     }
-    ToggleRow("\"Mobil depan sudah jalan\"", "Saat berhenti di belakang mobil lain", prefs.leadDeparture) {
+    ToggleRow(tr("\"Car ahead is moving\"", "\"Mobil depan sudah jalan\""), tr("When stopped behind another car", "Saat berhenti di belakang mobil lain"), prefs.leadDeparture) {
         onChange(prefs.copy(leadDeparture = it))
     }
-    ToggleRow("Pengingat istirahat", "Setelah 2 jam menyetir atau sering keluar lajur", prefs.restReminder) {
+    ToggleRow(tr("Rest reminder", "Pengingat istirahat"), tr("After 2 hours of driving or frequent lane drifting", "Setelah 2 jam menyetir atau sering keluar lajur"), prefs.restReminder) {
         onChange(prefs.copy(restReminder = it))
     }
     Divider()
-    SectionTitle("Perjalanan")
+    SectionTitle(tr("Trips", "Perjalanan"))
     val c = LocalSet.current
-    if (trips.isEmpty()) Hint("Belum ada perjalanan tercatat (mulai otomatis di atas 10 km/h, selesai setelah diam 10 menit).")
-    val df = java.text.SimpleDateFormat("EEE d MMM HH.mm", Locale("id", "ID"))
+    if (trips.isEmpty()) Hint(tr("No trips yet (start automatically above 10 km/h, end after 10 minutes stopped).", "Belum ada perjalanan tercatat (mulai otomatis di atas 10 km/h, selesai setelah diam 10 menit)."))
+    val df = java.text.SimpleDateFormat(if (I18n.isId) "EEE d MMM HH.mm" else "EEE d MMM HH:mm", I18n.locale)
     trips.take(30).forEach { t ->
         Column(Modifier.fillMaxWidth().background(c.card, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(String.format(Locale("id", "ID"), "%s · %.1f km · %d mnt", df.format(java.util.Date(t.startEpochMs)),
+            Text(fmt(tr("%s · %.1f km · %d min", "%s · %.1f km · %d mnt"), df.format(java.util.Date(t.startEpochMs)),
                 t.distanceM / 1000f, t.durationS / 60), color = c.text, fontSize = HudType.Body, fontWeight = FontWeight.SemiBold)
-            Text(String.format(Locale("id", "ID"),
-                "rata-rata %.0f km/h · maks %.0f · FCW kritis %d · waspada %d · keluar lajur %d · lewat batas %d s · kejadian %d · istirahat %d",
+            Text(fmt(tr("average %.0f km/h · max %.0f · FCW critical %d · caution %d · lane drift %d · over limit %d s · incidents %d · rests %d",
+                "rata-rata %.0f km/h · maks %.0f · FCW kritis %d · waspada %d · keluar lajur %d · lewat batas %d s · kejadian %d · istirahat %d"),
                 t.avgKmh, t.maxKmh, t.fcwCritical, t.fcwCaution, t.ldw, t.overspeedS, t.events, t.rests),
                 color = c.dim, fontSize = HudType.Caption)
         }
@@ -260,34 +264,42 @@ private fun AssistGroup(prefs: AppPrefs, trips: List<Trip>, onChange: (AppPrefs)
 
 @Composable
 private fun DisplayGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
+    // v1.8: bahasa (judul selalu dua bahasa supaya bisa ditemukan apa pun bahasa aktifnya)
+    val langs = listOf(AppPrefs.LANG_EN, AppPrefs.LANG_ID)
+    Segmented("Language / Bahasa", listOf("English", "Bahasa Indonesia"), langs.indexOf(prefs.language).coerceAtLeast(0),
+        tr("Screens, spoken warnings and turn instructions. Applies after Save.",
+            "Layar, suara peringatan, dan petunjuk belok. Berlaku setelah Simpan.")) {
+        onChange(prefs.copy(language = langs[it]))
+    }
+    Divider()
     val modes = listOf(AppPrefs.THEME_AUTO, AppPrefs.THEME_DAY, AppPrefs.THEME_NIGHT)
-    Segmented("Tema", listOf("Otomatis", "Terang", "Gelap"), modes.indexOf(prefs.themeMode).coerceAtLeast(0),
-        "Otomatis = terang saat siang, gelap setelah matahari terbenam (dari GPS; tanpa GPS 06.00–18.00)") {
+    Segmented(tr("Theme", "Tema"), listOf(tr("Auto", "Otomatis"), tr("Light", "Terang"), tr("Dark", "Gelap")), modes.indexOf(prefs.themeMode).coerceAtLeast(0),
+        tr("Auto = light by day, dark after sunset (from GPS; without GPS 06:00–18:00)", "Otomatis = terang saat siang, gelap setelah matahari terbenam (dari GPS; tanpa GPS 06.00–18.00)")) {
         onChange(prefs.copy(themeMode = modes[it]))
     }
     Divider()
     // v1.7: lampu mobil & hujan di tampilan 3D
-    Segmented("Lampu mobil di layar", listOf("Otomatis", "Nyala", "Mati"), prefs.headlightMode.coerceIn(0, 2),
-        "Otomatis = menyala saat malam atau gambar kamera gelap (terowongan, parkiran). Head unit tidak membaca saklar lampu mobil") {
+    Segmented(tr("Car lights on screen", "Lampu mobil di layar"), listOf(tr("Auto", "Otomatis"), tr("On", "Nyala"), tr("Off", "Mati")), prefs.headlightMode.coerceIn(0, 2),
+        tr("Auto = on at night or when the camera image is dark (tunnels, car parks). The head unit cannot read the car\'s light switch", "Otomatis = menyala saat malam atau gambar kamera gelap (terowongan, parkiran). Head unit tidak membaca saklar lampu mobil")) {
         onChange(prefs.copy(headlightMode = it))
     }
-    Segmented("Efek cuaca", listOf("Otomatis", "Cerah", "Mendung", "Kabut", "Hujan", "Badai"), prefs.weatherMode.coerceIn(0, 5),
-        "Otomatis = mengikuti cuaca internet di sekitar mobil: mendung, kabut/asap, gerimis, hujan, badai petir (kilat), salju. " +
-            "Cerah = tanpa efek") {
+    Segmented(tr("Weather effects", "Efek cuaca"), listOf(tr("Auto", "Otomatis"), tr("Clear", "Cerah"), tr("Cloudy", "Mendung"), tr("Fog", "Kabut"), tr("Rain", "Hujan"), tr("Storm", "Badai")), prefs.weatherMode.coerceIn(0, 5),
+        tr("Auto = follows the online weather around the car: cloud, fog/haze, drizzle, rain, thunderstorm (lightning), snow. ", "Otomatis = mengikuti cuaca internet di sekitar mobil: mendung, kabut/asap, gerimis, hujan, badai petir (kilat), salju. ") +
+            tr("Clear = no effect", "Cerah = tanpa efek")) {
         onChange(prefs.copy(weatherMode = it))
     }
-    ToggleRow("Cuaca internet (Open-Meteo)",
-        "Posisi dibulatkan ±11 km, dikirim tiap 10 menit untuk mengetahui cuaca sekitar", prefs.weatherEnabled) {
+    ToggleRow(tr("Online weather (Open-Meteo)", "Cuaca internet (Open-Meteo)"),
+        tr("Position rounded to ±11 km, sent every 10 minutes to get the local weather", "Posisi dibulatkan ±11 km, dikirim tiap 10 menit untuk mengetahui cuaca sekitar"), prefs.weatherEnabled) {
         onChange(prefs.copy(weatherEnabled = it))
     }
-    Hint("Data cuaca: Open-Meteo.com (CC BY 4.0)")
+    Hint(tr("Weather data: Open-Meteo.com (CC BY 4.0)", "Data cuaca: Open-Meteo.com (CC BY 4.0)"))
     Divider()
-    Hint("Tampak belakang / atas dan lebar panel peta diatur langsung di layar utama (dock, ketuk ganda, seret tepi peta).")
+    Hint(tr("Rear / top view and the map panel width are set on the main screen (dock, double-tap, drag the map edge).", "Tampak belakang / atas dan lebar panel peta diatur langsung di layar utama (dock, ketuk ganda, seret tepi peta)."))
 }
 
 @Composable
 private fun MapNavGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
-    ToggleRow("Peta OSM", "Panel peta di kiri + jalan dari peta di 3D. Posisi GPS terkirim ke server OpenStreetMap saat mengambil peta",
+    ToggleRow(tr("OSM map", "Peta OSM"), tr("Map panel on the left + map roads in 3D. Your GPS position is sent to OpenStreetMap servers when fetching the map", "Panel peta di kiri + jalan dari peta di 3D. Posisi GPS terkirim ke server OpenStreetMap saat mengambil peta"),
         prefs.mapEnabled) { onChange(prefs.copy(mapEnabled = it)) }
     Divider()
     NavSettings(prefs, onChange)
@@ -295,64 +307,65 @@ private fun MapNavGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
 
 @Composable
 private fun SpeedGroup(prefs: AppPrefs, obdDevices: List<Pair<String, String>>, obdStatus: String, onChange: (AppPrefs) -> Unit) {
-    ToggleRow("Kecepatan dari OBD-II (ELM327)", "Lebih akurat dari GPS (terowongan, kecepatan rendah)", prefs.obdEnabled) {
+    ToggleRow(tr("Speed from OBD-II (ELM327)", "Kecepatan dari OBD-II (ELM327)"), tr("More accurate than GPS (tunnels, low speed)", "Lebih akurat dari GPS (terowongan, kecepatan rendah)"), prefs.obdEnabled) {
         onChange(prefs.copy(obdEnabled = it))
     }
     Value("Status", obdStatus.ifEmpty { "-" })
     if (prefs.obdEnabled) {
-        val opts = listOf("Otomatis" to "") + obdDevices.take(4).map { (name, mac) -> name.take(14) to mac }
-        Segmented("Adaptor", opts.map { it.first }, opts.indexOfFirst { it.second == prefs.obdAddress }.coerceAtLeast(0), null) {
+        val opts = listOf(tr("Auto", "Otomatis") to "") + obdDevices.take(4).map { (name, mac) -> name.take(14) to mac }
+        Segmented(tr("Adapter", "Adaptor"), opts.map { it.first }, opts.indexOfFirst { it.second == prefs.obdAddress }.coerceAtLeast(0), null) {
             onChange(prefs.copy(obdAddress = opts[it].second))
         }
     }
-    Hint("Pair adaptor ELM327 Bluetooth di Pengaturan Bluetooth head unit (PIN 1234/0000), lalu aktifkan. " +
-        "Tanpa OBD kecepatan diambil dari GPS.")
+    Hint(tr("Pair the ELM327 Bluetooth adapter in the head unit\'s Bluetooth settings (PIN 1234/0000), then turn this on. ", "Pair adaptor ELM327 Bluetooth di Pengaturan Bluetooth head unit (PIN 1234/0000), lalu aktifkan. ") +
+        tr("Without OBD the speed comes from GPS.", "Tanpa OBD kecepatan diambil dari GPS."))
 }
 
 @Composable
 private fun RecordGroup(prefs: AppPrefs, session: SessionUi, eventsInfo: String, onToggleSessionRec: () -> Unit,
                         onReplay: (String?) -> Unit, onChange: (AppPrefs) -> Unit) {
-    ToggleRow("Rekam kejadian otomatis", "FCW kritis, rem mendadak, atau tahan layar 3D: 10 s sebelum + 10 s sesudah",
+    ToggleRow(tr("Record incidents automatically", "Rekam kejadian otomatis"), tr("Critical FCW, hard braking, or long-press the 3D view: 10 s before + 10 s after", "FCW kritis, rem mendadak, atau tahan layar 3D: 10 s sebelum + 10 s sesudah"),
         prefs.eventRec) { onChange(prefs.copy(eventRec = it)) }
     if (prefs.eventRec) {
-        Stepper("Simpan kejadian terakhir", "Yang tertua dihapus otomatis (±6 MB per kejadian)", prefs.eventKeep,
+        Stepper(tr("Keep latest incidents", "Simpan kejadian terakhir"), tr("Oldest are deleted automatically (±6 MB each)", "Yang tertua dihapus otomatis (±6 MB per kejadian)"), prefs.eventKeep,
             StepperSpec.EVENT_KEEP) { onChange(prefs.copy(eventKeep = it)) }
-        Hint("Di /sdcard/CustomAdas/events (yang tertua dihapus otomatis). $eventsInfo")
+        Hint(tr("In /sdcard/CustomAdas/events (oldest deleted automatically). $eventsInfo", "Di /sdcard/CustomAdas/events (yang tertua dihapus otomatis). $eventsInfo"))
     }
     Divider()
-    ToggleRow("Rekam dataset", "Foto dashcam untuk fine-tune YOLO jalan Indonesia (±200 KB per foto)", prefs.recordDataset) {
+    ToggleRow(tr("Record dataset", "Rekam dataset"), tr("Dashcam photos for fine-tuning YOLO on local roads (±200 KB each)", "Foto dashcam untuk fine-tune YOLO jalan Indonesia (±200 KB per foto)"), prefs.recordDataset) {
         onChange(prefs.copy(recordDataset = it))
     }
     if (prefs.recordDataset) {
-        LabeledSlider("Interval rekam", prefs.recordIntervalS, 0.5f..10f, "%.1f s") { onChange(prefs.copy(recordIntervalS = it)) }
-        LabeledSlider("Rekam hanya di atas", prefs.recordMinSpeedKmh, 0f..60f, "%.0f km/h", steps = 11) {
+        LabeledSlider(tr("Recording interval", "Interval rekam"), prefs.recordIntervalS, 0.5f..10f, "%.1f s") { onChange(prefs.copy(recordIntervalS = it)) }
+        LabeledSlider(tr("Record only above", "Rekam hanya di atas"), prefs.recordMinSpeedKmh, 0f..60f, "%.0f km/h", steps = 11) {
             onChange(prefs.copy(recordMinSpeedKmh = it))
         }
-        ToggleRow("Dataset pintar", "Tambahan frame sulit: motor padat, deteksi ragu, FCW waspada (akhiran _h)", prefs.datasetSmart) {
+        ToggleRow(tr("Smart dataset", "Dataset pintar"), tr("Extra hard frames: dense motorbikes, uncertain detections, FCW caution (suffix _h)", "Tambahan frame sulit: motor padat, deteksi ragu, FCW waspada (akhiran _h)"), prefs.datasetSmart) {
             onChange(prefs.copy(datasetSmart = it))
         }
     }
     Divider()
-    SectionTitle("Sesi & putar ulang")
-    Hint("Rekam sesi: frame ±10 fps + hasil ADAS/YOLO ke /sdcard/CustomAdas/sessions (±1 MB/detik). " +
-        "Putar ulang di sini atau jadikan video di PC: scripts/session_view.py.")
+    SectionTitle(tr("Sessions & replay", "Sesi & putar ulang"))
+    Hint(tr("Session recording: frames at ±10 fps + ADAS/YOLO results to /sdcard/CustomAdas/sessions (±1 MB/s). ", "Rekam sesi: frame ±10 fps + hasil ADAS/YOLO ke /sdcard/CustomAdas/sessions (±1 MB/detik). ") +
+        tr("Replay here, or turn into a video on a PC: scripts/session_view.py.", "Putar ulang di sini atau jadikan video di PC: scripts/session_view.py."))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PillButton2(if (session.recording) "Stop rekam sesi (${session.frames})" else "Mulai rekam sesi",
+        PillButton2(if (session.recording) tr("Stop session recording (${session.frames})", "Stop rekam sesi (${session.frames})") else tr("Start session recording", "Mulai rekam sesi"),
             primary = session.recording, onClick = onToggleSessionRec)
-        if (session.replaying != null) PillButton2("Stop replay", primary = true, onClick = { onReplay(null) })
+        if (session.replaying != null) PillButton2(tr("Stop replay", "Stop replay"), primary = true, onClick = { onReplay(null) })
     }
-    if (session.error.isNotEmpty()) Value("Sesi", session.error)
+    if (session.error.isNotEmpty()) Value(tr("Session", "Sesi"), session.error)
     if (session.replaying != null) Value("Replay", "${session.replaying}  ${session.replayPos}/${session.replayTotal}")
     session.sessions.take(8).forEach { name ->
-        ListRow(name, if (session.replaying == name) "sedang diputar" else "putar", active = session.replaying == name) { onReplay(name) }
+        ListRow(name, if (session.replaying == name) tr("playing", "sedang diputar") else tr("play", "putar"), active = session.replaying == name) { onReplay(name) }
     }
 }
 
 @Composable
 private fun SystemGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
-    SectionTitle("Model YOLO")
-    Hint("Berlaku setelah Simpan. Otomatis = YOLOv8n 416. 256×416 lebih cepat, sedikit kurang akurat; 384×640 seakurat 640 " +
-        "dan lebih cepat. YOLO11n sedikit lebih akurat tapi lebih lambat — bandingkan 'YOLO … ms' di Diagnostik.")
+    SectionTitle(tr("YOLO model", "Model YOLO"))
+    Hint(tr("Applies after Save. Auto = YOLOv8n 416. 256×416 is faster, slightly less accurate; 384×640 is as accurate as 640 ", "Berlaku setelah Simpan. Otomatis = YOLOv8n 416. 256×416 lebih cepat, sedikit kurang akurat; 384×640 seakurat 640 ") +
+        tr("and faster. YOLO11n is slightly more accurate but slower — compare 'YOLO … ms' in Diagnostics.",
+        "dan lebih cepat. YOLO11n sedikit lebih akurat tapi lebih lambat — bandingkan 'YOLO … ms' di Diagnostik."))
     YOLO_CHOICES.chunked(3).forEach { row ->
         Segmented(null, row.map { it.first }, row.indexOfFirst { it.second == prefs.yoloModel }, null) {
             onChange(prefs.copy(yoloModel = row[it].second))
@@ -385,26 +398,26 @@ private fun CalibrationStep(
 
     when (step) {
         0 -> {
-            Hint("Cara cepat: atur HFOV manual (F-Vision umumnya 100–110°). Cara akurat: kalibrasi papan catur — cetak papan " +
-                "catur, tempel di papan RATA, tunjukkan ke dashcam dari ${CheckerboardCalibrator.MIN_VIEWS}+ posisi berbeda " +
-                "(tengah, keempat pojok, miring), tekan Ambil tiap posisi, lalu Hitung.")
+            Hint(tr("Quick: set the HFOV by hand (F-Vision is usually 100–110°). Accurate: checkerboard calibration — print a ", "Cara cepat: atur HFOV manual (F-Vision umumnya 100–110°). Cara akurat: kalibrasi papan catur — cetak papan ") +
+                tr("checkerboard, stick it on a FLAT board, show it to the dashcam from ${CheckerboardCalibrator.MIN_VIEWS}+ different positions ", "catur, tempel di papan RATA, tunjukkan ke dashcam dari ${CheckerboardCalibrator.MIN_VIEWS}+ posisi berbeda ") +
+                tr("(centre, all four corners, tilted), press Capture at each, then Compute.", "(tengah, keempat pojok, miring), tekan Ambil tiap posisi, lalu Hitung."))
             LabeledSlider("HFOV", draft.hfovDeg, 60f..140f, "%.1f°") { setDraft(draft.copy(hfovDeg = it)) }
             Value("Focal length", String.format(Locale.US, "%.0f px", draft.focalPx))
             Value(
-                "Distorsi k1 / k2",
+                tr("Distortion k1 / k2", "Distorsi k1 / k2"),
                 String.format(Locale.US, "%+.3f / %+.3f", draft.k1, draft.k2) +
                     if (draft.intrinsicRmsPx >= 0f) String.format(Locale.US, "  (RMS %.2f px)", draft.intrinsicRmsPx) else ""
             )
-            LabeledSlider("Papan: sudut dalam horizontal", boardCols.toFloat(), 4f..12f, "%.0f", steps = 7) { boardCols = it.toInt() }
-            LabeledSlider("Papan: sudut dalam vertikal", boardRows.toFloat(), 3f..10f, "%.0f", steps = 6) { boardRows = it.toInt() }
-            LabeledSlider("Sisi kotak", squareMm, 10f..100f, "%.0f mm") { squareMm = it }
-            Value("Gambar diambil", "$views / min ${CheckerboardCalibrator.MIN_VIEWS}")
+            LabeledSlider(tr("Board: inner corners across", "Papan: sudut dalam horizontal"), boardCols.toFloat(), 4f..12f, "%.0f", steps = 7) { boardCols = it.toInt() }
+            LabeledSlider(tr("Board: inner corners down", "Papan: sudut dalam vertikal"), boardRows.toFloat(), 3f..10f, "%.0f", steps = 6) { boardRows = it.toInt() }
+            LabeledSlider(tr("Square size", "Sisi kotak"), squareMm, 10f..100f, "%.0f mm") { squareMm = it }
+            Value(tr("Images captured", "Gambar diambil"), "$views / min ${CheckerboardCalibrator.MIN_VIEWS}")
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PillButton2(if (busy) "Memproses…" else "Ambil", primary = false, onClick = {
+                PillButton2(if (busy) tr("Processing…", "Memproses…") else tr("Capture", "Ambil"), primary = false, onClick = {
                     if (busy) {
                         // abaikan
                     } else if (!cameraStreaming) {
-                        setInfo("Kamera belum streaming.")
+                        setInfo(tr("Camera is not streaming yet.", "Kamera belum streaming."))
                     } else {
                         busy = true
                         scope.launch {
@@ -412,27 +425,27 @@ private fun CalibrationStep(
                             val r = intrinsic.capture()
                             views = intrinsic.viewCount
                             setInfo(when (r) {
-                                CheckerboardCalibrator.AddResult.OK -> "Papan terdeteksi ($views gambar)."
-                                CheckerboardCalibrator.AddResult.NOT_FOUND -> "Papan tidak terdeteksi — pastikan seluruh papan terlihat & tidak blur."
-                                CheckerboardCalibrator.AddResult.TOO_SIMILAR -> "Terlalu mirip gambar sebelumnya — pindahkan/miringkan papan."
-                                CheckerboardCalibrator.AddResult.NO_FRAME -> "Belum ada frame baru dari kamera."
-                                CheckerboardCalibrator.AddResult.OPENCV_MISSING -> "OpenCV gagal dimuat."
+                                CheckerboardCalibrator.AddResult.OK -> tr("Board found ($views images).", "Papan terdeteksi ($views gambar).")
+                                CheckerboardCalibrator.AddResult.NOT_FOUND -> tr("Board not found — make sure the whole board is visible and sharp.", "Papan tidak terdeteksi — pastikan seluruh papan terlihat & tidak blur.")
+                                CheckerboardCalibrator.AddResult.TOO_SIMILAR -> tr("Too similar to an earlier image — move or tilt the board.", "Terlalu mirip gambar sebelumnya — pindahkan/miringkan papan.")
+                                CheckerboardCalibrator.AddResult.NO_FRAME -> tr("No new camera frame yet.", "Belum ada frame baru dari kamera.")
+                                CheckerboardCalibrator.AddResult.OPENCV_MISSING -> tr("OpenCV failed to load.", "OpenCV gagal dimuat.")
                             })
                             busy = false
                         }
                     }
                 })
-                PillButton2("Hitung", primary = false, onClick = {
+                PillButton2(tr("Compute", "Hitung"), primary = false, onClick = {
                     if (busy) {
                         // abaikan
                     } else if (views < CheckerboardCalibrator.MIN_VIEWS) {
-                        setInfo("Butuh minimal ${CheckerboardCalibrator.MIN_VIEWS} gambar.")
+                        setInfo(tr("Needs at least ${CheckerboardCalibrator.MIN_VIEWS} images.", "Butuh minimal ${CheckerboardCalibrator.MIN_VIEWS} gambar."))
                     } else {
                         busy = true
                         scope.launch {
                             val r = intrinsic.calibrate()
                             if (r == null) {
-                                setInfo("Kalibrasi gagal.")
+                                setInfo(tr("Calibration failed.", "Kalibrasi gagal."))
                             } else {
                                 setDraft(draft.copy(
                                     hfovDeg = r.hfovDeg.toFloat().coerceIn(60f, 140f),
@@ -444,91 +457,91 @@ private fun CalibrationStep(
                                 setInfo(String.format(
                                     Locale.US, "fx=%.0f fy=%.0f cx=%.0f cy=%.0f HFOV=%.1f° k1=%+.3f k2=%+.3f RMS=%.2f px%s",
                                     r.fx, r.fy, r.cx, r.cy, r.hfovDeg, r.k1, r.k2, r.rmsPx,
-                                    if (r.rmsPx > CheckerboardCalibrator.GOOD_RMS_PX) " — RMS tinggi, ulangi dgn papan lebih rata" else " — tekan Simpan"
+                                    if (r.rmsPx > CheckerboardCalibrator.GOOD_RMS_PX) tr(" — high RMS, repeat with a flatter board", " — RMS tinggi, ulangi dgn papan lebih rata") else tr(" — press Save", " — tekan Simpan")
                                 ))
                             }
                             busy = false
                         }
                     }
                 })
-                PillButton2("Hapus", primary = false, onClick = {
-                    if (!busy) scope.launch { intrinsic.clear(); views = 0; setInfo("Gambar dihapus.") }
+                PillButton2(tr("Clear", "Hapus"), primary = false, onClick = {
+                    if (!busy) scope.launch { intrinsic.clear(); views = 0; setInfo(tr("Images cleared.", "Gambar dihapus.")) }
                 })
-                PillButton2("Tanpa distorsi", primary = false, onClick = {
+                PillButton2(tr("No distortion", "Tanpa distorsi"), primary = false, onClick = {
                     setDraft(draft.copy(k1 = 0f, k2 = 0f, intrinsicRmsPx = -1f, principalX = 0.5f, principalY = 0.5f))
-                    setInfo("Distorsi direset (model pinhole).")
+                    setInfo(tr("Distortion reset (pinhole model).", "Distorsi direset (model pinhole)."))
                 })
             }
         }
         1 -> {
-            Hint("Ukur tinggi lensa dari tanah. Geser garis horizon sampai sama dengan titik hilang jalan lurus pada " +
-                "pratinjau kamera (tombol Kamera di dock).")
-            LabeledSlider("Tinggi kamera", draft.cameraHeightM, 0.8f..2.2f, "%.2f m") { setDraft(draft.copy(cameraHeightM = it)) }
-            LabeledSlider("Horizon (Y, 0 = atas)", draft.horizonY, 0.30f..0.70f, "%.3f") { setDraft(draft.copy(horizonY = it)) }
+            Hint(tr("Measure the lens height above the ground. Move the horizon line onto the vanishing point of a straight road in the ", "Ukur tinggi lensa dari tanah. Geser garis horizon sampai sama dengan titik hilang jalan lurus pada ") +
+                tr("camera preview (Camera button in the dock).", "pratinjau kamera (tombol Kamera di dock)."))
+            LabeledSlider(tr("Camera height", "Tinggi kamera"), draft.cameraHeightM, 0.8f..2.2f, "%.2f m") { setDraft(draft.copy(cameraHeightM = it)) }
+            LabeledSlider(tr("Horizon (Y, 0 = top)", "Horizon (Y, 0 = atas)"), draft.horizonY, 0.30f..0.70f, "%.3f") { setDraft(draft.copy(horizonY = it)) }
             Value(
-                "Horizon otomatis (dari lajur)",
+                tr("Automatic horizon (from lanes)", "Horizon otomatis (dari lajur)"),
                 if (autoHorizon != null) String.format(
-                    Locale.US, "X %.3f  Y %.3f  (%d sampel)", autoHorizon.u, autoHorizon.v, autoHorizon.samples
-                ) else "mengumpulkan… $autoHorizonSamples sampel (jalan lurus ≥ 40 km/h)"
+                    Locale.US, tr("X %.3f  Y %.3f  (%d samples)", "X %.3f  Y %.3f  (%d sampel)"), autoHorizon.u, autoHorizon.v, autoHorizon.samples
+                ) else tr("collecting… $autoHorizonSamples samples (straight road ≥ 40 km/h)", "mengumpulkan… $autoHorizonSamples sampel (jalan lurus ≥ 40 km/h)")
             )
-            PillButton2("Pakai horizon otomatis", primary = false, onClick = {
+            PillButton2(tr("Use automatic horizon", "Pakai horizon otomatis"), primary = false, onClick = {
                 if (autoHorizon == null) {
-                    setInfo("Belum ada estimasi stabil — berkendara lurus di jalan datar beberapa menit.")
+                    setInfo(tr("No stable estimate yet — drive straight on a flat road for a few minutes.", "Belum ada estimasi stabil — berkendara lurus di jalan datar beberapa menit."))
                 } else {
                     val nd = draft.copy(
                         horizonX = autoHorizon.u.coerceIn(0.35f, 0.65f),
                         horizonY = autoHorizon.v.coerceIn(0.30f, 0.70f)
                     )
                     setDraft(nd)
-                    setInfo(String.format(Locale.US, "Horizon -> X %.3f Y %.3f (tekan Simpan)", nd.horizonX, nd.horizonY))
+                    setInfo(String.format(Locale.US, tr("Horizon -> X %.3f Y %.3f (press Save)", "Horizon -> X %.3f Y %.3f (tekan Simpan)"), nd.horizonX, nd.horizonY))
                 }
             })
-            ToggleRow("Terapkan horizon otomatis", "Bila estimasi menyimpang > 1,5% selama 5 menit", prefs.autoHorizonApply) {
+            ToggleRow(tr("Apply automatic horizon", "Terapkan horizon otomatis"), tr("When the estimate differs by > 1.5% for 5 minutes", "Bila estimasi menyimpang > 1,5% selama 5 menit"), prefs.autoHorizonApply) {
                 setPrefs(prefs.copy(autoHorizonApply = it))
             }
-            Value("Pitch kamera", String.format(Locale.US, "%.1f°", Math.toDegrees(draft.pitchRad.toDouble())))
-            LabeledSlider("Titik hilang (X)", draft.horizonX, 0.35f..0.65f, "%.3f") { setDraft(draft.copy(horizonX = it)) }
-            LabeledSlider("Offset lateral kamera", draft.lateralOffsetM, -1f..1f, "%+.2f m") { setDraft(draft.copy(lateralOffsetM = it)) }
-            LabeledSlider("Lebar kendaraan", draft.vehicleWidthM, 1.4f..2.2f, "%.2f m") { setDraft(draft.copy(vehicleWidthM = it)) }
+            Value(tr("Camera pitch", "Pitch kamera"), String.format(Locale.US, "%.1f°", Math.toDegrees(draft.pitchRad.toDouble())))
+            LabeledSlider(tr("Vanishing point (X)", "Titik hilang (X)"), draft.horizonX, 0.35f..0.65f, "%.3f") { setDraft(draft.copy(horizonX = it)) }
+            LabeledSlider(tr("Camera lateral offset", "Offset lateral kamera"), draft.lateralOffsetM, -1f..1f, "%+.2f m") { setDraft(draft.copy(lateralOffsetM = it)) }
+            LabeledSlider(tr("Vehicle width", "Lebar kendaraan"), draft.vehicleWidthM, 1.4f..2.2f, "%.2f m") { setDraft(draft.copy(vehicleWidthM = it)) }
         }
         2 -> {
-            Hint("Parkir lurus di belakang mobil. Ukur jarak sebenarnya (meteran), pilih di slider, lalu tekan Hitung. " +
-                "Ulangi di 5, 10, 20, 30 m — skala dirata-rata otomatis.")
-            Value("Jarak terukur sekarang",
-                if (liveLeadDistanceM > 0f) String.format(Locale.US, "%.1f m", liveLeadDistanceM) else "tidak ada objek")
-            LabeledSlider("Jarak sebenarnya", trueDistance, 5f..30f, "%.0f m", steps = 4) { trueDistance = it }
-            Value("Skala jarak", String.format(Locale.US, "%.3f", draft.distanceScale))
+            Hint(tr("Park straight behind a car. Measure the real distance (tape), set it on the slider, then press Compute. ", "Parkir lurus di belakang mobil. Ukur jarak sebenarnya (meteran), pilih di slider, lalu tekan Hitung. ") +
+                tr("Repeat at 5, 10, 20, 30 m — the scale is averaged automatically.", "Ulangi di 5, 10, 20, 30 m — skala dirata-rata otomatis."))
+            Value(tr("Measured distance now", "Jarak terukur sekarang"),
+                if (liveLeadDistanceM > 0f) String.format(Locale.US, "%.1f m", liveLeadDistanceM) else tr("no object", "tidak ada objek"))
+            LabeledSlider(tr("Real distance", "Jarak sebenarnya"), trueDistance, 5f..30f, "%.0f m", steps = 4) { trueDistance = it }
+            Value(tr("Distance scale", "Skala jarak"), String.format(Locale.US, "%.3f", draft.distanceScale))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PillButton2("Hitung", primary = false, onClick = {
+                PillButton2(tr("Compute", "Hitung"), primary = false, onClick = {
                     if (liveLeadDistanceM > 0.5f) {
                         val ratio = trueDistance / liveLeadDistanceM
                         // rata-rata eksponensial supaya beberapa titik ukur saling melengkapi
                         val target = (draft.distanceScale * ratio).coerceIn(0.5f, 2f)
                         val blended = if (draft.isCalibrated) (draft.distanceScale + target) / 2f else target
                         setDraft(draft.copy(distanceScale = blended, isCalibrated = true))
-                        setInfo(String.format(Locale.US, "Skala -> %.3f (rasio %.2f)", blended, ratio))
+                        setInfo(String.format(Locale.US, tr("Scale -> %.3f (ratio %.2f)", "Skala -> %.3f (rasio %.2f)"), blended, ratio))
                     } else {
-                        setInfo("Belum ada objek terdeteksi di depan.")
+                        setInfo(tr("No object detected ahead yet.", "Belum ada objek terdeteksi di depan."))
                     }
                 })
-                PillButton2("Skala = 1", primary = false, onClick = {
+                PillButton2(tr("Scale = 1", "Skala = 1"), primary = false, onClick = {
                     setDraft(draft.copy(distanceScale = 1f))
-                    setInfo("Skala direset.")
+                    setInfo(tr("Scale reset.", "Skala direset."))
                 })
             }
         }
         else -> {
-            Hint("Berkendara lurus di tengah lajur dengan ADAS aktif, lalu tekan Ambil. " +
-                "Atau atur manual (tol Indonesia ±3,6 m, jalan kota ±3,0 m).")
-            Value("Lebar lajur terdeteksi",
-                if (liveLaneWidthM > 0f) String.format(Locale.US, "%.2f m", liveLaneWidthM) else "belum terdeteksi")
-            LabeledSlider("Lebar lajur", draft.laneWidthM, 2.5f..4.5f, "%.2f m") { setDraft(draft.copy(laneWidthM = it)) }
-            PillButton2("Ambil", primary = false, onClick = {
+            Hint(tr("Drive straight in the middle of the lane with ADAS on, then press Capture. ", "Berkendara lurus di tengah lajur dengan ADAS aktif, lalu tekan Ambil. ") +
+                tr("Or set it by hand (motorways ±3.6 m, city roads ±3.0 m).", "Atau atur manual (tol Indonesia ±3,6 m, jalan kota ±3,0 m)."))
+            Value(tr("Detected lane width", "Lebar lajur terdeteksi"),
+                if (liveLaneWidthM > 0f) String.format(Locale.US, "%.2f m", liveLaneWidthM) else tr("not detected yet", "belum terdeteksi"))
+            LabeledSlider(tr("Lane width", "Lebar lajur"), draft.laneWidthM, 2.5f..4.5f, "%.2f m") { setDraft(draft.copy(laneWidthM = it)) }
+            PillButton2(tr("Capture", "Ambil"), primary = false, onClick = {
                 if (liveLaneWidthM in 2.3f..4.8f) {
                     setDraft(draft.copy(laneWidthM = liveLaneWidthM))
-                    setInfo(String.format(Locale.US, "Lebar lajur -> %.2f m", liveLaneWidthM))
+                    setInfo(String.format(Locale.US, tr("Lane width -> %.2f m", "Lebar lajur -> %.2f m"), liveLaneWidthM))
                 } else {
-                    setInfo("Lebar lajur belum valid (dua garis lajur harus terdeteksi).")
+                    setInfo(tr("Lane width not valid yet (both lane lines must be detected).", "Lebar lajur belum valid (dua garis lajur harus terdeteksi)."))
                 }
             })
         }
@@ -543,31 +556,31 @@ private fun NavSettings(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
         android.provider.Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners")
             ?.contains(ctx.packageName) == true
     }
-    ToggleRow("Suara navigasi", "Petunjuk belokan diucapkan (500 / 200 / 50 m)", prefs.navVoice) { onChange(prefs.copy(navVoice = it)) }
-    ToggleRow("Petunjuk dari Google Maps / Waze", "Kartu belokan memakai petunjuk app navigasi yang sedang memandu",
+    ToggleRow(tr("Navigation voice", "Suara navigasi"), tr("Turn instructions are spoken (500 / 200 / 50 m)", "Petunjuk belokan diucapkan (500 / 200 / 50 m)"), prefs.navVoice) { onChange(prefs.copy(navVoice = it)) }
+    ToggleRow(tr("Directions from Google Maps / Waze", "Petunjuk dari Google Maps / Waze"), tr("The turn card uses the directions of the navigation app that is guiding", "Kartu belokan memakai petunjuk app navigasi yang sedang memandu"),
         prefs.navExternal) { onChange(prefs.copy(navExternal = it)) }
     val apps = listOf(AppPrefs.NAV_APP_GMAPS, AppPrefs.NAV_APP_WAZE)
-    Segmented("App untuk \"Mulai + …\"", listOf("Google Maps", "Waze"), apps.indexOf(prefs.navApp).coerceAtLeast(0), null) {
+    Segmented(tr("App for \"Start + …\"", "App untuk \"Mulai + …\""), listOf("Google Maps", "Waze"), apps.indexOf(prefs.navApp).coerceAtLeast(0), null) {
         onChange(prefs.copy(navApp = apps[it]))
     }
-    Value("Akses notifikasi", if (listenerOn) "aktif" else "belum aktif")
+    Value(tr("Notification access", "Akses notifikasi"), if (listenerOn) tr("on", "aktif") else tr("off", "belum aktif"))
     if (!listenerOn) {
-        Hint("Tanpa akses notifikasi petunjuk Google Maps/Waze tidak terbaca. Bila layarnya tidak ada di head unit: " +
+        Hint(tr("Without notification access, Google Maps/Waze directions cannot be read. If the head unit has no such screen: ", "Tanpa akses notifikasi petunjuk Google Maps/Waze tidak terbaca. Bila layarnya tidak ada di head unit: ") +
             "adb shell cmd notification allow_listener com.customadas.teslakw/com.customadas.nav.NavNotificationListener")
-        PillButton2("Buka akses notifikasi", primary = false, onClick = {
+        PillButton2(tr("Open notification access", "Buka akses notifikasi"), primary = false, onClick = {
             try {
                 ctx.startActivity(android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (e: Exception) {
-                android.widget.Toast.makeText(ctx, "Layar akses notifikasi tidak tersedia — pakai perintah adb", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(ctx, tr("Notification access screen not available — use the adb command", "Layar akses notifikasi tidak tersedia — pakai perintah adb"), android.widget.Toast.LENGTH_LONG).show()
             }
         })
     }
-    Hint("Teks pencarian, posisi, dan tujuan dikirim ke server OpenStreetMap (Nominatim/OSRM). Garis rute tanpa info macet.")
+    Hint(tr("Search text, position and destination are sent to OpenStreetMap servers (Nominatim/OSRM). The route line has no traffic info.", "Teks pencarian, posisi, dan tujuan dikirim ke server OpenStreetMap (Nominatim/OSRM). Garis rute tanpa info macet."))
 }
 
-private val YOLO_CHOICES = listOf(
-    "Otomatis" to AppPrefs.YOLO_AUTO,
+private val YOLO_CHOICES get() = listOf(
+    tr("Auto", "Otomatis") to AppPrefs.YOLO_AUTO,
     "v8n 416" to "yolov8n_int8_416.tflite",
     "v8n 256×416" to "yolov8n_int8_256x416.tflite",
     "v8n 640" to "yolov8n_int8_640.tflite",
@@ -575,9 +588,9 @@ private val YOLO_CHOICES = listOf(
     "YOLO11n 416" to "yolo11n_int8_416.tflite"
 )
 
-private val CAL_STEPS = listOf("1 Intrinsik", "2 Ekstrinsik", "3 Jarak", "4 Lebar lajur")
-private val SENS = listOf("Rendah", "Sedang", "Tinggi")
-private val MIN_SPEED_LABELS = SettingsCatalog.MIN_SPEEDS.map { if (it == 0) "Selalu" else "$it" }
+private val CAL_STEPS get() = listOf(tr("1 Intrinsics", "1 Intrinsik"), tr("2 Extrinsics", "2 Ekstrinsik"), tr("3 Distance", "3 Jarak"), tr("4 Lane width", "4 Lebar lajur"))
+private val SENS get() = listOf(tr("Low", "Rendah"), tr("Medium", "Sedang"), tr("High", "Tinggi"))
+private val MIN_SPEED_LABELS get() = SettingsCatalog.MIN_SPEEDS.map { if (it == 0) tr("Always", "Selalu") else "$it" }
 
 /** Status rekam/replay sesi untuk grup Rekaman. */
 data class SessionUi(
@@ -638,7 +651,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
     ) {
         Canvas(Modifier.size(22.dp)) { drawSearch(c.dim) }
         Box(Modifier.weight(1f).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) Text("Cari pengaturan", color = c.dim, fontSize = HudType.Body)
+            if (value.isEmpty()) Text(tr("Search settings", "Cari pengaturan"), color = c.dim, fontSize = HudType.Body)
             BasicTextField(
                 value = value, onValueChange = onChange, singleLine = true,
                 textStyle = TextStyle(color = c.text, fontSize = HudType.Body),

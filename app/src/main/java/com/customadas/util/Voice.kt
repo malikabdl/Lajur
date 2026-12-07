@@ -8,10 +8,9 @@ import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
-import java.util.Locale
 
 /**
- * Suara Indonesia bersama (v1.0 navigasi → v1.2 juga peringatan) lewat TextToSpeech Android.
+ * Suara bersama (bahasa mengikuti [I18n.lang]; v1.8) (v1.0 navigasi → v1.2 juga peringatan) lewat TextToSpeech Android.
  * Audio focus TRANSIENT_MAY_DUCK (musik dikecilkan). Dibuat sekali oleh AdasService (main thread).
  *  - [speakUrgent]: peringatan keselamatan — memotong apa pun yang sedang diucapkan.
  *  - [speak]: navigasi/info — dilewati selama [URGENT_HOLD_MS] setelah peringatan agar tidak menimpanya.
@@ -28,9 +27,10 @@ class Voice(context: Context) {
 
     @Volatile var ready = false
         private set
-    /** false = paket suara Indonesia tidak ada di perangkat (tetap bicara dengan suara bawaan). */
-    @Volatile var indonesian = false
+    /** false = paket suara bahasa aktif tidak ada di perangkat (tetap bicara dengan suara bawaan). */
+    @Volatile var languageOk = false
         private set
+    private var appliedLang: AppLang? = null
 
     private var tts: TextToSpeech? = null
 
@@ -38,9 +38,7 @@ class Voice(context: Context) {
         tts = TextToSpeech(context.applicationContext) { status ->
             val t = tts ?: return@TextToSpeech
             if (status != TextToSpeech.SUCCESS) { Log.w(TAG, "TTS gagal init ($status)"); return@TextToSpeech }
-            val r = t.setLanguage(Locale("id", "ID"))
-            indonesian = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
-            if (!indonesian) Log.w(TAG, "Suara bahasa Indonesia tidak tersedia; pakai suara bawaan")
+            applyLanguage(t)
             t.setAudioAttributes(attrs)
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) = Unit
@@ -54,10 +52,22 @@ class Voice(context: Context) {
 
     @Volatile private var urgentUntil = 0L
 
+    /** Ganti suara TTS bila bahasa app berubah sejak ucapan terakhir. */
+    @Synchronized
+    private fun applyLanguage(t: TextToSpeech) {
+        val l = I18n.lang
+        if (l == appliedLang) return
+        val r = t.setLanguage(l.locale)
+        languageOk = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
+        if (!languageOk) Log.w(TAG, "Suara ${l.tag} tidak tersedia; pakai suara bawaan")
+        appliedLang = l
+    }
+
     fun speak(text: String) {
         val t = tts ?: return
         if (!ready || text.isEmpty()) return
         if (SystemClock.elapsedRealtime() < urgentUntil) return
+        applyLanguage(t)
         am.requestAudioFocus(focus)
         t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav")
     }
@@ -67,6 +77,7 @@ class Voice(context: Context) {
         val t = tts ?: return false
         if (!ready || text.isEmpty()) return false
         urgentUntil = SystemClock.elapsedRealtime() + URGENT_HOLD_MS
+        applyLanguage(t)
         am.requestAudioFocus(focus)
         t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "alert")
         return true

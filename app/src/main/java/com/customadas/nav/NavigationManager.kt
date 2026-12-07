@@ -1,5 +1,7 @@
 package com.customadas.nav
 
+import com.customadas.util.tr
+
 import com.customadas.util.Voice
 import android.content.Context
 import android.os.SystemClock
@@ -93,7 +95,7 @@ class NavigationManager(context: Context, private val speed: SpeedProvider) {
             planner.reset(); divergence.reset()
             arrivedAtMs = -1; waitGpsSinceMs = -1
             lastRouteReqMs = 0
-            requestRoute("Menghitung rute…")
+            requestRoute(tr("Calculating route…", "Menghitung rute…"))
         }
     }
 
@@ -104,7 +106,7 @@ class NavigationManager(context: Context, private val speed: SpeedProvider) {
     /** Dipanggil saat FCW kritis berbunyi (thread apa saja). */
     fun silence() { voice?.stop() }
 
-    val voiceIndonesian get() = voice?.indonesian ?: true
+    val voiceLanguageOk get() = voice?.languageOk ?: true
 
     private fun clearRoute() {
         dest = null; tracker = null
@@ -143,10 +145,10 @@ class NavigationManager(context: Context, private val speed: SpeedProvider) {
             if (dest !== d) return                     // dibatalkan / tujuan diganti
             if (r == null) {
                 if (restoring && tracker == null) {          // head unit baru nyala: internet belum siap → coba lagi
-                    setTransient("Melanjutkan navigasi — menunggu internet…", REROUTE_MIN_MS)
+                    setTransient(tr("Resuming navigation — waiting for internet…", "Melanjutkan navigasi — menunggu internet…"), REROUTE_MIN_MS)
                     return
                 }
-                setTransient(if (tracker == null) "Gagal menghitung rute (cek internet)" else "Tidak bisa hitung ulang rute", 8000)
+                setTransient(if (tracker == null) tr("Route calculation failed (check internet)", "Gagal menghitung rute (cek internet)") else tr("Can't recalculate route", "Tidak bisa hitung ulang rute"), 8000)
                 if (tracker == null) { dest = null; runCatching { activeFile.delete() } }
                 return
             }
@@ -195,13 +197,13 @@ class NavigationManager(context: Context, private val speed: SpeedProvider) {
             if (speed.hasLocation) {
                 // pemulihan yang gagal diunduh: coba lagi maks 1/20 s (permintaan pertama langsung)
                 if (!restoring || lastRouteReqMs == 0L || now - lastRouteReqMs > REROUTE_MIN_MS) {
-                    if (!restoring || allowNetwork) requestRoute(if (restoring) "Melanjutkan navigasi…" else "Menghitung rute…")
+                    if (!restoring || allowNetwork) requestRoute(if (restoring) tr("Resuming navigation…", "Melanjutkan navigasi…") else tr("Calculating route…", "Menghitung rute…"))
                 }
             } else {
                 if (waitGpsSinceMs < 0) waitGpsSinceMs = now
-                setTransient(if (restoring) "Melanjutkan navigasi — menunggu GPS…" else "Menunggu GPS…", 1000)
+                setTransient(if (restoring) tr("Resuming navigation — waiting for GPS…", "Melanjutkan navigasi — menunggu GPS…") else tr("Waiting for GPS…", "Menunggu GPS…"), 1000)
                 val maxWait = if (restoring) RESTORE_GPS_WAIT_MS else GPS_WAIT_MS
-                if (now - waitGpsSinceMs > maxWait) { clearRoute(); setTransient("GPS tidak tersedia", 8000) }
+                if (now - waitGpsSinceMs > maxWait) { clearRoute(); setTransient(tr("GPS not available", "GPS tidak tersedia"), 8000) }
             }
         }
         publish()
@@ -228,13 +230,13 @@ class NavigationManager(context: Context, private val speed: SpeedProvider) {
 
             if (p.offRoute && !fetching) {
                 if (allowNetwork && now - lastRouteReqMs > REROUTE_MIN_MS) {
-                    voiceSay(ext, "Menghitung ulang rute")
-                    requestRoute("Menghitung ulang rute…")
-                } else if (!allowNetwork) setTransient("Tidak bisa hitung ulang rute", 3000)
+                    voiceSay(ext, tr("Recalculating route", "Menghitung ulang rute"))
+                    requestRoute(tr("Recalculating route…", "Menghitung ulang rute…"))
+                } else if (!allowNetwork) setTransient(tr("Can't recalculate route", "Tidak bisa hitung ulang rute"), 3000)
             }
             if (p.arrived && arrivedAtMs < 0) {
                 arrivedAtMs = now
-                voiceSay(ext, "Anda telah tiba di tujuan")
+                voiceSay(ext, tr("You have arrived at your destination", "Anda telah tiba di tujuan"))
             }
             if (arrivedAtMs >= 0 && now - arrivedAtMs > ARRIVED_HOLD_MS) { clearRoute(); state.set(null); return }
 
@@ -242,14 +244,14 @@ class NavigationManager(context: Context, private val speed: SpeedProvider) {
             internal = InternalNav(
                 maneuver = if (p.arrived) Maneuver.ARRIVE else step?.maneuver ?: Maneuver.STRAIGHT,
                 distToManeuverM = if (p.arrived) 0f else p.distToStepM.toFloat(),
-                instruction = if (p.arrived) "Tiba di tujuan" else step?.instruction ?: "Ikuti rute",
+                instruction = if (p.arrived) tr("Arrived at destination", "Tiba di tujuan") else step?.instruction ?: tr("Follow the route", "Ikuti rute"),
                 roadName = step?.name.orEmpty(),
                 etaEpochMs = etaMs,
                 remainingM = p.remainingM.toFloat(),
                 offRoute = p.offRoute,
                 arrived = p.arrived,
                 destination = d.name,
-                status = transientStatus.ifEmpty { if (p.offRoute) "Keluar rute" else "" },
+                status = transientStatus.ifEmpty { if (p.offRoute) tr("Off route", "Keluar rute") else "" },
                 then = if (p.arrived) null else NavMerge.thenStep(r, p.nextStep),
                 upcoming = if (p.arrived) emptyList() else NavMerge.upcoming(r, p.nextStep, p.distToStepM.toFloat())
             )
@@ -261,7 +263,7 @@ class NavigationManager(context: Context, private val speed: SpeedProvider) {
             dimRoute = divergence.update(step?.name, ext?.roadName, now)
         } else if (d != null) {
             // tujuan ada tapi rute belum siap (menghitung / menunggu GPS)
-            internal = InternalNav(Maneuver.UNKNOWN, Float.NaN, transientStatus.ifEmpty { "Menghitung rute…" }, "", 0L,
+            internal = InternalNav(Maneuver.UNKNOWN, Float.NaN, transientStatus.ifEmpty { tr("Calculating route…", "Menghitung rute…") }, "", 0L,
                 Float.NaN, false, false, d.name, transientStatus)
             dimRoute = false
         } else {

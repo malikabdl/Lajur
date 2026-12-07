@@ -1,5 +1,6 @@
 package com.customadas.ui
 
+import com.customadas.util.tr
 import java.text.Normalizer
 import java.util.Locale
 
@@ -17,19 +18,30 @@ object SettingsCatalog {
     const val CALIB = 6
     const val SYSTEM = 7
 
-    data class Group(val title: String, val keywords: List<String>)
+    /** v1.8: judul dua bahasa; pencarian cocok dengan judul & kata kunci dari KEDUA bahasa. */
+    data class Group(val titleEn: String, val titleId: String, val keywords: List<String>) {
+        val title: String get() = tr(titleEn, titleId)
+    }
 
     val GROUPS = listOf(
-        Group("Peringatan", listOf("fcw", "ldw", "tabrakan", "lajur", "stop go", "bunyi", "nada", "suara", "sensitivitas",
-            "kecepatan minimum", "latar belakang", "demo")),
-        Group("Asisten", listOf("batas kecepatan", "toleransi", "rambu", "mobil depan", "istirahat", "lelah", "perjalanan", "trip")),
-        Group("Tampilan", listOf("tema", "terang", "gelap", "siang", "malam", "otomatis", "lampu", "hujan", "cuaca", "open-meteo", "kabut", "mendung", "badai", "petir", "salju", "gerimis")),
-        Group("Peta & navigasi", listOf("peta", "osm", "rute", "google maps", "waze", "notifikasi", "suara navigasi")),
-        Group("Kecepatan (OBD)", listOf("obd", "elm327", "bluetooth", "gps", "kecepatan")),
-        Group("Rekaman & data", listOf("rekam", "kejadian", "dataset", "sesi", "replay", "putar ulang", "fine-tune")),
-        Group("Kalibrasi kamera", listOf("kalibrasi", "hfov", "papan catur", "distorsi", "horizon", "tinggi kamera",
-            "jarak", "skala", "lebar lajur", "intrinsik", "ekstrinsik", "pitch")),
-        Group("Sistem", listOf("yolo", "model", "versi", "lisensi"))
+        Group("Warnings", "Peringatan", listOf("fcw", "ldw", "tabrakan", "lajur", "stop go", "bunyi", "nada", "suara", "sensitivitas",
+            "kecepatan minimum", "latar belakang", "demo",
+            "collision", "lane", "tone", "sound", "voice", "sensitivity", "minimum speed", "background")),
+        Group("Assistant", "Asisten", listOf("batas kecepatan", "toleransi", "rambu", "mobil depan", "istirahat", "lelah", "perjalanan", "trip",
+            "speed limit", "tolerance", "sign", "car ahead", "rest", "fatigue", "journey")),
+        Group("Display", "Tampilan", listOf("tema", "terang", "gelap", "siang", "malam", "otomatis", "lampu", "hujan", "cuaca", "open-meteo",
+            "kabut", "mendung", "badai", "petir", "salju", "gerimis", "bahasa",
+            "theme", "light", "dark", "day", "night", "auto", "headlights", "rain", "weather", "fog", "cloud", "storm",
+            "thunder", "snow", "drizzle", "language", "english", "indonesia")),
+        Group("Map & navigation", "Peta & navigasi", listOf("peta", "osm", "rute", "google maps", "waze", "notifikasi", "suara navigasi",
+            "map", "route", "notification", "navigation voice", "directions")),
+        Group("Speed (OBD)", "Kecepatan (OBD)", listOf("obd", "elm327", "bluetooth", "gps", "kecepatan", "speed")),
+        Group("Recording & data", "Rekaman & data", listOf("rekam", "kejadian", "dataset", "sesi", "replay", "putar ulang", "fine-tune",
+            "record", "incident", "session", "playback")),
+        Group("Camera calibration", "Kalibrasi kamera", listOf("kalibrasi", "hfov", "papan catur", "distorsi", "horizon", "tinggi kamera",
+            "jarak", "skala", "lebar lajur", "intrinsik", "ekstrinsik", "pitch",
+            "calibration", "checkerboard", "distortion", "camera height", "distance", "scale", "lane width", "intrinsics", "extrinsics")),
+        Group("System", "Sistem", listOf("yolo", "model", "versi", "lisensi", "version", "license"))
     )
 
     /** Indeks grup yang cocok dengan [query] (judul atau kata kunci, tanpa beda huruf besar/diakritik); kosong = semua. */
@@ -39,7 +51,7 @@ object SettingsCatalog {
         val words = q.split(' ').filter { it.isNotEmpty() }
         return GROUPS.indices.filter { i ->
             val g = GROUPS[i]
-            val hay = norm(g.title) + " " + g.keywords.joinToString(" ") { norm(it) }
+            val hay = norm(g.titleEn) + " " + norm(g.titleId) + " " + g.keywords.joinToString(" ") { norm(it) }
             words.all { hay.contains(it) }
         }
     }

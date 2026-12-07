@@ -49,8 +49,11 @@ These come from `AGENTS.md` §2–3:
 5. **Never commit vendor files or credentials.** No `libAdasLib.so`,
    `libuvccamera-lib.so`, vendor `libcrypto.so`, ADAS `.dat` files, or
    `license.properties`. CI fails if the APK contains vendor libraries.
-6. **UI text is in Indonesian.** Strings the driver sees (HUD, settings, voice
-   prompts) are written in Bahasa Indonesia. Code comments may be Indonesian or
+6. **UI text is in English and Indonesian.** Every string the driver sees (HUD,
+   settings, voice prompts, turn instructions, notifications) is written in both
+   languages at the place it is used: `tr("English", "Indonesia")` from
+   `util/I18n.kt`. Numbers go through `fmt(...)` so the decimal separator follows
+   the language. English is the default. Code comments may be Indonesian or
    English; docs for contributors are English.
 
 ## Pull requests

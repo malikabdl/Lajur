@@ -6,6 +6,10 @@ import org.junit.Test
 
 class RouteClientTest {
 
+    /** Ekspektasi di kelas ini ditulis dalam bahasa Indonesia (v1.8: default app = English). */
+    @org.junit.Before fun useIndonesian() { com.customadas.util.I18n.lang = com.customadas.util.AppLang.ID }
+    @org.junit.After fun resetLanguage() { com.customadas.util.I18n.lang = com.customadas.util.AppLang.EN }
+
     @Test
     fun polyline_officialVector() {
         // vektor resmi Google (presisi 1e5); didekode dengan presisi 1e6 → nilai / 10
