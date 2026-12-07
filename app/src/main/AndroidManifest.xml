@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      Kamera F-Vision (protokol NOR) TIDAK diakses lewat USB-host/UVC Android,
+      melainkan lewat file khusus "VSFILE" di mount USB-storage kamera.
+      Karena itu yang dibutuhkan adalah izin storage (legacy), bukan CAMERA.
+    -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- Kecepatan ego-vehicle dari GPS (dipakai ADAS min-velocity & HUD) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Fase 2: ADAS tetap jalan saat navigasi di depan (AdasService) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Fase 4: kecepatan dari adaptor OBD-II ELM327 (SPP). targetSdk 29 -> izin lama (normal) -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <!-- Izin implisit dari AAR tanpa targetSdk (OpenCV) — tidak dipakai, buang -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove" />
+    <!--
+      v0.9: INTERNET hanya untuk peta OSM (tile panel peta osmdroid + ruas jalan Overpass untuk 3D).
+      v1.0: + navigasi (cari tempat Nominatim, rute OSRM openstreetmap.de).
+      Lisensi ADAS tetap diverifikasi lokal oleh libAdasLib (tanpa jaringan).
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Protokol ENDPOINT: kamera dibuka lewat USB host (UsbManager), tanpa izin CAMERA -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
+    <!-- v1.0: membuka Google Maps / Waze ke tujuan yang sama (package visibility, API 30+) -->
+    <queries>
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.waze" />
+    </queries>
+
+    <application
+        android:name=".CustomAdasApplication"
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:largeHeap="true"
+        android:requestLegacyExternalStorage="true"
+        android:theme="@style/Theme.CustomAdas">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|density"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="false"
+            android:windowSoftInputMode="adjustResize">
+            <!-- v1.1: tanpa screenOrientation tetap — orientasi tetap membuat Android 12 menolak/letterbox jendela kecil
+                 (kartu homescreen launcher, multi-window). Layar TS10s memang landscape. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- v1.1: terdaftar sebagai app peta/navigasi → bisa dipilih untuk kartu peta di homescreen launcher -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.APP_MAPS" />
+            </intent-filter>
+            <!-- v1.1: tautan lokasi geo: (WhatsApp, kontak, browser) → navigasi -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="geo" />
+            </intent-filter>
+            <!-- Dashcam F-Vision dicolok: sistem menawarkan app ini + "selalu gunakan" (izin USB permanen) -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/fvision_usb_filter" />
+        </activity>
+
+        <service
+            android:name=".service.AdasService"
+            android:exported="false" />
+
+        <!-- v1.0: membaca petunjuk notifikasi Google Maps / Waze (hanya di memori). Izin: Akses notifikasi, atau
+             adb shell cmd notification allow_listener com.customadas.teslakw/com.customadas.nav.NavNotificationListener -->
+        <service
+            android:name=".nav.NavNotificationListener"
+            android:exported="true"
+            android:label="Lajur navigasi"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- v1.1: widget homescreen 4×2 (cadangan kartu launcher) -->
+        <receiver
+            android:name="com.customadas.widget.AdasWidgetProvider"
+            android:exported="true"
+            android:label="Lajur">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_adas_info" />
+        </receiver>
+    </application>
+
+</manifest>

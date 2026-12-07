@@ -1,0 +1,11 @@
+# Salin file ini menjadi `license.properties` (di folder root proyek) lalu isi
+# dengan kredensial ADAS kamera F-Vision kamu. File license.properties sudah
+# masuk .gitignore — JANGAN di-commit atau dibagikan.
+#
+# Sumber nilai: log F-Vision (AdasUtils / AdasOSS) saat verifyResult = 1.
+#   adas.deviceCode -> "imei=" pada log AdasOSS (deviceCode kamera)
+#   adas.secretKey  -> "get local secretKey is : <key>,<systime>"  (isi lengkap dengan koma)
+#   adas.uuid       -> "uuid=" pada log AdasOSS
+adas.deviceCode=
+adas.secretKey=
+adas.uuid=

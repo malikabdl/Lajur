@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1d3d"/><stop offset="1" stop-color="#05080f"/></linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3550" stop-opacity="0"/><stop offset="1" stop-color="#2a3550"/></linearGradient>
+    <radialGradient id="hz" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#5ac8ff" stop-opacity="0.55"/><stop offset="1" stop-color="#5ac8ff" stop-opacity="0"/></radialGradient>
+    <filter id="g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+  </defs>
+  <rect width="1200" height="300" rx="24" fill="url(#bg)"/>
+  <ellipse cx="900" cy="118" rx="260" ry="40" fill="url(#hz)"/>
+  <polygon points="888,118 912,118 1130,300 670,300" fill="url(#road)"/>
+  <g filter="url(#g)" opacity="0.9">
+    <polygon points="886,118 890,118 700,300 676,300" fill="#3e8bff"/>
+    <polygon points="910,118 914,118 1124,300 1100,300" fill="#3e8bff"/>
+  </g>
+  <polygon points="886,118 890,118 700,300 676,300" fill="#3e8bff"/>
+  <polygon points="910,118 914,118 1124,300 1100,300" fill="#3e8bff"/>
+  <line x1="740" y1="118" x2="1060" y2="118" stroke="#9fe0ff" stroke-width="2"/>
+  <g fill="#ffffff" opacity="0.75">
+    <polygon points="899,140 901,140 902,156 898,156"/><polygon points="898,180 902,180 903,204 897,204"/><polygon points="896,236 904,236 906,270 894,270"/>
+  </g>
+  <text x="80" y="160" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="104" font-weight="700" fill="#ffffff" letter-spacing="2">Lajur</text>
+  <text x="84" y="212" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="30" fill="#9fb4d8">Asisten mengemudi 3D untuk head unit Android</text>
+</svg>

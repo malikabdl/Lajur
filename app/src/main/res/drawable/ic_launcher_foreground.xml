@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon Lajur (v1.7, konsep A): jalan perspektif + garis lajur biru bercahaya + mobil sendiri dari belakang.
+     Dibuat skrip pratinjau; zona aman adaptive icon = lingkaran r 33 di tengah (54,54). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#2A3242"
+        android:pathData="M47,24 L61,24 L96.82,108 L11.18,108 Z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.6"
+        android:pathData="M53.68,24.42 L54.32,24.42 L54.42,27.86 L53.58,27.86 Z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.6"
+        android:pathData="M53.49,31.67 L54.51,31.67 L54.6,36.8 L53.4,36.8 Z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.6"
+        android:pathData="M53.31,41.59 L54.69,41.59 L54.79,47.62 L53.21,47.62 Z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.6"
+        android:pathData="M53.13,53.06 L54.87,53.06 L54.97,59.76 L53.03,59.76 Z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.6"
+        android:pathData="M52.94,65.71 L55.06,65.71 L55.15,72.96 L52.85,72.96 Z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.6"
+        android:pathData="M52.76,79.33 L55.24,79.33 L55.34,87.03 L52.66,87.03 Z" />
+    <path android:fillColor="#3E8BFF" android:fillAlpha="0.1"
+        android:pathData="M45.04,24 L48.96,24 L19.08,108 L5.74,108 Z" />
+    <path android:fillColor="#3E8BFF" android:fillAlpha="0.1"
+        android:pathData="M59.04,24 L62.96,24 L102.26,108 L88.92,108 Z" />
+    <path android:fillColor="#3E8BFF" android:fillAlpha="0.22"
+        android:pathData="M45.52,24 L48.48,24 L17.48,108 L7.34,108 Z" />
+    <path android:fillColor="#3E8BFF" android:fillAlpha="0.22"
+        android:pathData="M59.52,24 L62.48,24 L100.66,108 L90.52,108 Z" />
+    <path android:fillColor="#3E8BFF"
+        android:pathData="M46,24 L48,24 L15.88,108 L8.94,108 Z" />
+    <path android:fillColor="#3E8BFF"
+        android:pathData="M60,24 L62,24 L99.06,108 L92.12,108 Z" />
+    <path android:fillColor="#000000" android:fillAlpha="0.35"
+        android:pathData="M39,81 A15,5 0 1 1 69,81 A15,5 0 1 1 39,81 Z" />
+    <path android:fillColor="#000000" android:fillAlpha="0.3"
+        android:pathData="M42,81 A12,3.6 0 1 1 66,81 A12,3.6 0 1 1 42,81 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M45.84,59.12 H62.16 A3.84,3.84 0 0 1 66,62.96 V78.16 A3.84,3.84 0 0 1 62.16,82 H45.84 A3.84,3.84 0 0 1 42,78.16 V62.96 A3.84,3.84 0 0 1 45.84,59.12 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M45.84,56 L62.16,56 L63.6,66.92 L44.4,66.92 Z" />
+    <path android:fillColor="#141C2C"
+        android:pathData="M47.76,58.08 L60.24,58.08 L61.2,65.36 L46.8,65.36 Z" />
+    <path android:fillColor="#FF3B3B"
+        android:pathData="M44.16,70.3 H48 A1.2,1.2 0 0 1 49.2,71.5 V72.48 A1.2,1.2 0 0 1 48,73.68 H44.16 A1.2,1.2 0 0 1 42.96,72.48 V71.5 A1.2,1.2 0 0 1 44.16,70.3 Z" />
+    <path android:fillColor="#FF3B3B"
+        android:pathData="M60,70.3 H63.84 A1.2,1.2 0 0 1 65.04,71.5 V72.48 A1.2,1.2 0 0 1 63.84,73.68 H60 A1.2,1.2 0 0 1 58.8,72.48 V71.5 A1.2,1.2 0 0 1 60,70.3 Z" />
+    <path android:fillColor="#1E2430"
+        android:pathData="M45.12,78.36 H62.88 A1.2,1.2 0 0 1 64.08,79.56 V80.28 A1.2,1.2 0 0 1 62.88,81.48 H45.12 A1.2,1.2 0 0 1 43.92,80.28 V79.56 A1.2,1.2 0 0 1 45.12,78.36 Z" />
+</vector>

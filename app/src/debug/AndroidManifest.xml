@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- HANYA build debug: benchmark backend YOLO di perangkat.
+             adb shell am start -n com.customadas.teslakw/com.customadas.YoloBenchActivity
+             (tutup app utama dulu agar GPU/CPU tidak dipakai pipeline). Hasil: logcat tag YoloBench. -->
+        <activity
+            android:name="com.customadas.YoloBenchActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape" />
+    </application>
+</manifest>

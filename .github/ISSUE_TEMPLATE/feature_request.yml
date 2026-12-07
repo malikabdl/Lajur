@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest an idea or improvement for Lajur.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should it work for the driver? UI text in the app is Indonesian.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: input
+    id: device
+    attributes:
+      label: Device / head unit (if relevant)
+      placeholder: Topway TS10s, Android 12
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraints
+      options:
+        - label: The idea works on 32-bit armeabi-v7a devices and does not need the driver to look away from the road for long.

@@ -1,0 +1,53 @@
+<resources>
+    <string name="app_name">Lajur</string>
+    <string name="app_name_short">ADAS KW</string>
+    
+    <!-- Camera permissions -->
+    <string name="permission_camera_rationale">This app needs camera access to capture video from the dashcam for ADAS processing.</string>
+    <string name="permission_usb_rationale">This app needs USB permission to communicate with the dashcam.</string>
+    <string name="permission_location_rationale">This app needs location access for speed data used in ADAS calculations.</string>
+    
+    <!-- UI Strings -->
+    <string name="adas_status_connected">ADAS Connected</string>
+    <string name="adas_status_disconnected">ADAS Disconnected</string>
+    <string name="adas_status_verifying">Verifying License…</string>
+    <string name="adas_status_verified">License Verified</string>
+    <string name="adas_status_failed">License Failed</string>
+    
+    <string name="ldw_status_normal">LDW: Normal</string>
+    <string name="ldw_status_left_warn">LDW: Left Departure</string>
+    <string name="ldw_status_right_warn">LDW: Right Departure</string>
+    <string name="ldw_status_both_warn">LDW: Both Sides</string>
+    
+    <string name="fcw_status_safe">FCW: Safe</string>
+    <string name="fcw_status_caution">FCW: Caution</string>
+    <string name="fcw_status_critical">FCW: CRITICAL</string>
+    
+    <string name="fps_label">FPS: %d</string>
+    <string name="speed_label">Speed: %.1f km/h</string>
+    <string name="objects_label">Objects: %d</string>
+    <string name="thermal_label">Thermal: %s</string>
+    
+    <string name="btn_calibrate">Calibrate</string>
+    <string name="btn_settings">Settings</string>
+    <string name="btn_toggle_adas">Toggle ADAS</string>
+    <string name="btn_toggle_yolo">Toggle YOLO</string>
+    <string name="btn_toggle_render">Toggle 3D</string>
+    
+    <!-- Calibration -->
+    <string name="calib_step_intrinsics">Step 1: Camera Intrinsics</string>
+    <string name="calib_step_extrinsics">Step 2: Camera Extrinsics</string>
+    <string name="calib_step_distance">Step 3: Distance Calibration</string>
+    <string name="calib_step_lane_width">Step 4: Lane Width</string>
+    <string name="calib_instruction_intrinsics">Point camera at checkerboard pattern. Capture 10+ images from different angles.</string>
+    <string name="calib_instruction_extrinsics">Enter camera height (meters) and pitch angle (degrees).</string>
+    <string name="calib_instruction_distance">Place object at 5m, 10m, 20m, 30m. Tap to record each distance.</string>
+    <string name="calib_instruction_lane">Drive straight on marked lane. System will auto-detect lane width.</string>
+    
+    <!-- Errors -->
+    <string name="error_camera_init">Failed to initialize camera</string>
+    <string name="error_adas_init">Failed to initialize ADAS engine</string>
+    <string name="error_license">License verification failed</string>
+    <string name="error_usb_permission">USB permission denied</string>
+    <string name="error_native_lib">Native library load failed</string>
+</resources>

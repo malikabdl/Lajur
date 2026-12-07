@@ -1,0 +1,287 @@
+<a id="top"></a>
+
+<div align="center">
+
+<img src="docs/readme/banner.svg" alt="Lajur" width="100%">
+
+**English** · [Bahasa Indonesia](README.id.md)
+
+[Features](#-features) · [Demo](#-demo) · [Quick start](#-quick-start) · [Architecture](#%EF%B8%8F-architecture) · [Roadmap](#%EF%B8%8F-roadmap) · [FAQ](#-faq)
+
+![Version](https://img.shields.io/badge/version-1.7.0-2f7bff?style=flat-square)
+![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white)
+![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-555?style=flat-square)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white)
+![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white)
+![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white)
+![Tests](https://img.shields.io/badge/unit%20tests-205%20passing-success?style=flat-square)
+![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)
+
+**Turn an ordinary dashcam and an Android head unit into a live 3D driver assistant —<br>
+object detection, collision & lane warnings, navigation, and a co-driver that speaks Indonesian.**
+
+</div>
+
+<br>
+
+<div align="center">
+  <img src="docs/readme/demo.gif" alt="Lajur demo: navigation, collision and lane warnings, speed limit, rain, storm, fog, card mode" width="800">
+  <br><sub>PC preview renders at the head unit's 2000×1200 resolution — not device recordings.</sub>
+</div>
+
+## 📑 Contents
+
+- [Why Lajur?](#-why-lajur)
+- [Features](#-features)
+- [Demo](#-demo)
+- [Hardware](#-hardware)
+- [Quick start](#-quick-start)
+- [Architecture](#%EF%B8%8F-architecture)
+- [Tooling](#-tooling)
+- [Privacy](#-privacy)
+- [Roadmap](#%EF%B8%8F-roadmap)
+- [FAQ](#-faq)
+- [Credits](#-credits)
+- [License](#-license)
+
+## 💡 Why Lajur?
+
+Aftermarket Android head units are everywhere in Indonesia, and many ship with a USB dashcam that comes with an
+**ADAS license** — yet the stock app only draws a few lines over the camera feed. Lajur (*Indonesian for "lane"*)
+takes that same camera and builds a full **3D picture of the road**: who is ahead, how fast you're closing in,
+where your lane is, where you're going, and what the weather is doing — all on-device, tuned for a modest 32-bit chip.
+
+## ✨ Features
+
+| | | |
+|:---:|---|---|
+| 🚗 | **3D road view** | Cars, trucks, buses, motorbikes, pedestrians, and traffic lights on real OpenStreetMap roads. Chase or top-down camera, rounded models with distance LOD. |
+| 🎯 | **On-device detection** | YOLOv8n INT8 on the Mali-G52 GPU, Kalman tracking, distance and relative speed from one camera. |
+| ⚠️ | **Collision & lane warnings** | FCW and LDW with spoken alerts, red/orange screen edges, and a big "REM!" (brake!) banner. |
+| 🧭 | **Navigation** | Address search, routing, turn cards with a "then …" preview, voice guidance; can mirror Google Maps / Waze. |
+| 🚦 | **Smart co-driver** | OSM speed limits, "the car ahead has moved off", rest reminders, automatic incident clips, trip summaries. |
+| 🌧️ | **Live weather & lights** | Rain, drizzle, fog, overcast, thunderstorms, and snow on screen; headlights switch on at night or in tunnels. |
+| 🌓 | **Day / night** | Theme fades with the real sun position. |
+| 🪟 | **Card & widget** | Lives in the head unit's home-screen map card, plus a 4×2 widget. |
+| 🌡️ | **Thermal-aware** | Frame rate, detection rate, and 3D detail scale down as the unit heats up. |
+| 🎞️ | **Record & replay** | Record sessions or datasets, replay them in-app, export annotated MP4 on a PC. |
+
+<p align="right"><a href="#top">back to top ↑</a></p>
+
+## 🎬 Demo
+
+<table>
+<tr>
+<td width="50%"><img src="docs/preview/v131_fcw_kritis_malam.png" alt="Collision warning"><br><sub><b>Forward-collision warning</b> — edge glow, banner, dashed distance tail</sub></td>
+<td width="50%"><img src="docs/preview/v131_ldw_kiri_siang_label.png" alt="Lane departure"><br><sub><b>Lane departure</b> — the crossed line pulses red</sub></td>
+</tr>
+<tr>
+<td><img src="docs/preview/v17_hujan_malam.png" alt="Rain at night"><br><sub><b>Heavy rain at night</b> — headlight beams, glowing tail lights</sub></td>
+<td><img src="docs/preview/v12_night_over.png" alt="Speed limit"><br><sub><b>Over the limit</b> — sign from OpenStreetMap, speed turns red</sub></td>
+</tr>
+</table>
+
+<details>
+<summary><b>More screenshots</b> (weather, settings, card mode, 3D models)</summary>
+<br>
+
+| | |
+|---|---|
+| <img src="docs/preview/v17_cuaca_semua.png" alt="All weather"> | <img src="docs/preview/v14_pengaturan_siang.png" alt="Settings"> |
+| All weather effects | Settings — 8 groups + search |
+| <img src="docs/preview/v13_card_night.png" alt="Card mode"> | <img src="docs/preview/v16_ego_siang.png" alt="3D models"> |
+| Home-screen card mode | 3D models: boxes vs rounded |
+| <img src="docs/preview/v15_g1_daftar_belokan_malam.png" alt="Turn list"> | <img src="docs/preview/v11_widget.png" alt="Widget"> |
+| Upcoming turns list | Home-screen widget |
+
+Full gallery: [`docs/preview/galeri_ui.html`](docs/preview/galeri_ui.html) (open in a browser).
+
+</details>
+
+## 🔧 Hardware
+
+| Part | Used here |
+|---|---|
+| Head unit | Topway TS10s · Unisoc UIS7862 · Android 12 · 2000×1200 · **32-bit only** |
+| Camera | F-Vision USB dashcam, 1280×720, with its own ADAS license |
+| Optional | ELM327 Bluetooth OBD-II adapter for precise speed |
+
+> [!IMPORTANT]
+> Lajur currently targets the **TS10s + F-Vision dashcam** only: camera access and lane detection use F-Vision's
+> per-device-licensed native libraries. Other dashcams are not supported yet. **DEMO mode** runs without any camera.
+
+## 🚀 Quick start
+
+```powershell
+# 1. Toolchain: JDK 17, Android SDK, NDK
+powershell -ExecutionPolicy Bypass -File scripts\setup_toolchain.ps1
+
+# 2. YOLO model (.tflite files are not stored in Git)
+python scripts\export_yolo.py --sizes 416
+
+# 3. Test + build — runs in DEMO / replay mode without the vendor files below
+.\gradlew.bat testDebugUnitTest assembleDebug
+
+# 4. Install over wireless ADB
+powershell -File scripts\install.ps1 -Device 192.168.1.10:44867
+```
+
+### Live camera & ADAS (F-Vision owners only)
+
+The F-Vision / adasplus native libraries and models are **not included** — they belong to their owners. Install them
+from your own copy of the F-Vision app, then add your dashcam's ADAS license:
+
+```powershell
+python -I scripts\setup_vendor.py --source path\to\fvision.apk --source path\to\adas_files
+Copy-Item license.properties.example license.properties   # then fill in your own license
+```
+
+`setup_vendor.py` finds the files by name inside APKs, zips, or folders and checks their SHA-256 against the tested versions.
+Without them the app shows "Pustaka F-Vision tidak terpasang" and runs in DEMO / replay mode.
+
+> [!TIP]
+> Force-stop the stock F-Vision app first — two apps reading the dashcam at once stall the camera.
+
+<details>
+<summary><b>Expected log on first start</b></summary>
+
+```
+AdasEngine  : verifyResult = 1
+AdasPipeline: ADAS init=true state=READY
+AdasPipeline: YOLO init=true backend=GPU
+BirdEyeRenderer: Renderer siap: Mali-G52 ...
+CustomAdas  : STATS render=20.0 pipe=15.0 ...
+```
+
+Full device test steps: [`docs/STATUS.md`](docs/STATUS.md).
+</details>
+
+<p align="right"><a href="#top">back to top ↑</a></p>
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    CAM[F-Vision dashcam<br/>USB · I420 1280×720] --> RB[(Ring buffer<br/>3 slots · zero-alloc)]
+    RB --> ADAS[libAdasLib<br/>lanes + FCW]
+    RB --> YOLO[YOLOv8n INT8<br/>GPU delegate]
+    ADAS --> FUS[PerceptionFusion<br/>homography + Kalman]
+    YOLO --> FUS
+    GPS[GPS / OBD-II] --> FUS
+    FUS --> WS{{WorldState<br/>immutable}}
+    WS --> R3D[BirdEyeRenderer<br/>OpenGL ES 3.0]
+    WS --> HUD[Compose HUD]
+    WS --> AST[AssistCenter<br/>voice · limits · incidents]
+    NET[OSM · OSRM · Open-Meteo] --> R3D
+    NET --> HUD
+```
+
+<details>
+<summary><b>Package map</b></summary>
+
+| Package | Responsibility |
+|---|---|
+| `camera/` | Frame sources (dashcam ENDPOINT/NOR, session replay), ring buffer |
+| `adas/` | JNI wrapper for libAdasLib, local license provisioning |
+| `yolo/` | TFLite engine, NEON preprocessing, adaptive scheduler |
+| `fusion/` | Ground projection, Kalman tracking, automatic horizon |
+| `render/` | 3D renderer, GLSL shaders, object shapes, palettes |
+| `ui/` | HUD, map panel, turn cards, Settings |
+| `nav/` | Geocoding, routing, map matching, voice |
+| `assist/` | Speed limits, lead-car departure, rest, trips, headlights |
+| `weather/` | Open-Meteo → screen effects |
+| `map/` | Roads + speed limits from Overpass (cached) |
+
+</details>
+
+**Design rules:** 32-bit only · zero allocation in the frame and draw paths · immutable `WorldState` between
+perception and rendering. Contracts and per-version engineering notes live in [`AGENTS.md`](AGENTS.md) (Indonesian).
+
+## 🧰 Tooling
+
+| Script | What it does |
+|---|---|
+| `install` · `logcat_jni` · `benchmark` · `thermal_monitor` (`.ps1` / `.sh`) | Install, watch logs, measure FPS/CPU, log temperature |
+| `export_yolo.py` · `compare_models.py` | Export YOLOv8 → TFLite INT8, A/B models (P/R/F1, latency) |
+| `autolabel.py` · `dataset_report.py` · `finetune_yolo.py` · `colab_finetune.ipynb` | Indonesian road dataset → fine-tuning |
+| `session_view.py` | Recorded session → annotated MP4 |
+| `verify_jni_contract.py` | Check JNI signatures against the native libraries |
+
+## 🔒 Privacy
+
+Camera frames never leave the head unit. The only outbound requests:
+
+| Service | Sends | When | Off switch |
+|---|---|---|---|
+| OpenStreetMap tiles / Overpass | Map area around the car | Fetching maps | Settings → OSM map |
+| Nominatim / OSRM | Search text, start, destination | Searching / routing | Don't navigate |
+| Open-Meteo | Coordinates rounded to ±11 km | ≤ every 10 min | Settings → Internet weather |
+
+No accounts, generic User-Agent. Trips, incidents, and recordings are stored on the device only.
+
+<p align="right"><a href="#top">back to top ↑</a></p>
+
+## 🗺️ Roadmap
+
+- [x] 3D bird's-eye view, YOLO + Kalman fusion, FCW / LDW
+- [x] Navigation with OSM, Google Maps / Waze mirroring
+- [x] Smart co-driver: speed limits, lead-car departure, rest, incidents, trips
+- [x] Modern UI, home-screen card & widget
+- [x] Rounded 3D models, weather effects, automatic headlights
+- [ ] Road test of v1.2.2 – v1.7.0 on the TS10s
+- [ ] YOLO fine-tuned on Indonesian roads (motorbike-dense traffic, angkot)
+- [ ] Generic build: any USB/phone camera, own lane detection, 64-bit
+- [ ] English UI option
+
+## ❓ FAQ
+
+<details>
+<summary><b>Does it work with my dashcam / head unit?</b></summary>
+
+Not yet, unless it's an F-Vision dashcam on a 32-bit Android head unit. A generic build is on the roadmap. You can
+still explore everything in DEMO mode.
+</details>
+
+<details>
+<summary><b>Do I need an account for maps or weather?</b></summary>
+
+No. OpenStreetMap, OSRM, Nominatim, and Open-Meteo are used without accounts or API keys (non-commercial use).
+</details>
+
+<details>
+<summary><b>How fast is it on the TS10s?</b></summary>
+
+Measured while parked (v1.2.1): camera 15 fps, ADAS 10 fps, YOLO 7–8 fps (65–122 ms on GPU), 3D render 18–20 fps,
+55–59 °C.
+</details>
+
+<details>
+<summary><b>Is this a safety system?</b></summary>
+
+No — see the warning below.
+</details>
+
+## 🙏 Credits
+
+[Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) (AGPL-3.0) ·
+[TensorFlow Lite](https://www.tensorflow.org/lite) ·
+[OpenCV](https://opencv.org/) ·
+[osmdroid](https://github.com/osmdroid/osmdroid) ·
+map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ·
+routing [OSRM / FOSSGIS](https://routing.openstreetmap.de/) ·
+search [Nominatim](https://nominatim.org/) ·
+weather by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0)
+
+README structure inspired by [awesome-readme](https://github.com/matiassingers/awesome-readme).
+
+## 📄 License
+
+Copyright (C) 2026 malikabdl. Lajur is licensed under the [GNU AGPL-3.0](LICENSE). Third-party components and data are listed in
+[`THIRD_PARTY.md`](THIRD_PARTY.md). The F-Vision / adasplus native libraries are **not** part of this project.
+
+> [!WARNING]
+> Lajur is a personal project and **not a certified safety system**. Keep your eyes on the road —
+> warnings can be late, wrong, or missing.
+
+---
+

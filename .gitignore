@@ -1,0 +1,46 @@
+# Build
+.gradle/
+build/
+app/build/
+*.apk
+*.aab
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# RAHASIA — kredensial lisensi ADAS kamera
+license.properties
+
+# Model besar hasil export (opsional di-commit pakai LFS)
+app/src/main/assets/*.tflite
+
+# Log benchmark/thermal
+scripts/logs/
+
+# Toolchain lokal (scripts/setup_toolchain.ps1)
+tools/
+
+.venv-yolo/
+yolo-export/
+
+# Kunci tanda tangan
+*.jks
+*.keystore
+
+# File vendor F-Vision/adasplus — milik pemegang haknya, TIDAK ikut repo publik.
+# Pasang dengan: python -I scripts/setup_vendor.py --source <APK/folder F-Vision>
+# (di repo dev file ini sudah dilacak sebelumnya dan tetap dilacak)
+app/src/main/jniLibs/armeabi-v7a/libAdasLib.so
+app/src/main/jniLibs/armeabi-v7a/libcrypto.so
+app/src/main/jniLibs/armeabi-v7a/libuvccamera-lib.so
+app/src/main/assets/adas/*.dat
+
+# Dataset contoh (diunduh otomatis oleh ultralytics)
+datasets/
+
+# Cache Python
+__pycache__/
+*.pyc

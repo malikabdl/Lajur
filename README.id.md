@@ -1,0 +1,287 @@
+<a id="top"></a>
+
+<div align="center">
+
+<img src="docs/readme/banner_id.svg" alt="Lajur" width="100%">
+
+[English](README.md) · **Bahasa Indonesia**
+
+[Fitur](#-fitur) · [Demo](#-demo) · [Mulai cepat](#-mulai-cepat) · [Arsitektur](#%EF%B8%8F-arsitektur) · [Rencana](#%EF%B8%8F-rencana) · [Tanya jawab](#-tanya-jawab)
+
+![Versi](https://img.shields.io/badge/versi-1.7.0-2f7bff?style=flat-square)
+![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white)
+![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-555?style=flat-square)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white)
+![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white)
+![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white)
+![Test](https://img.shields.io/badge/unit%20test-205%20lulus-success?style=flat-square)
+![License](https://img.shields.io/badge/lisensi-AGPL--3.0-blue?style=flat-square)
+
+**Ubah dashcam biasa dan head unit Android menjadi asisten mengemudi 3D —<br>
+deteksi objek, peringatan tabrakan & keluar lajur, navigasi, dan asisten yang berbicara bahasa Indonesia.**
+
+</div>
+
+<br>
+
+<div align="center">
+  <img src="docs/readme/demo.gif" alt="Demo Lajur: navigasi, peringatan tabrakan dan lajur, batas kecepatan, hujan, badai, kabut, mode kartu" width="800">
+  <br><sub>Render pratinjau PC pada resolusi head unit 2000×1200 — bukan rekaman perangkat.</sub>
+</div>
+
+## 📑 Daftar isi
+
+- [Kenapa Lajur?](#-kenapa-lajur)
+- [Fitur](#-fitur)
+- [Demo](#-demo)
+- [Perangkat keras](#-perangkat-keras)
+- [Mulai cepat](#-mulai-cepat)
+- [Arsitektur](#%EF%B8%8F-arsitektur)
+- [Alat bantu](#-alat-bantu)
+- [Privasi](#-privasi)
+- [Rencana](#%EF%B8%8F-rencana)
+- [Tanya jawab](#-tanya-jawab)
+- [Terima kasih](#-terima-kasih)
+- [Lisensi](#-lisensi)
+
+## 💡 Kenapa Lajur?
+
+Head unit Android aftermarket ada di mana-mana di Indonesia, dan banyak yang dijual bersama dashcam USB berlisensi
+**ADAS** — tapi app bawaannya hanya menggambar beberapa garis di atas gambar kamera. Lajur memakai kamera yang sama
+untuk membangun **gambaran jalan 3D** utuh: siapa di depan, seberapa cepat Anda mendekat, di mana lajur Anda, ke mana
+tujuan Anda, dan bagaimana cuacanya — semuanya diproses di perangkat, disetel untuk chip 32-bit yang sederhana.
+
+## ✨ Fitur
+
+| | | |
+|:---:|---|---|
+| 🚗 | **Tampilan jalan 3D** | Mobil, truk, bus, motor, orang, dan lampu lalu lintas di jalan OpenStreetMap asli. Kamera tampak belakang atau atas, model sudut tumpul dengan LOD jarak. |
+| 🎯 | **Deteksi di perangkat** | YOLOv8n INT8 di GPU Mali-G52, tracking Kalman, jarak & kecepatan relatif dari satu kamera. |
+| ⚠️ | **Peringatan tabrakan & lajur** | FCW dan LDW dengan suara, tepi layar merah/oranye, dan banner besar "REM!". |
+| 🧭 | **Navigasi** | Cari alamat, rute, kartu belokan dengan "lalu …", suara petunjuk; bisa mengikuti Google Maps / Waze. |
+| 🚦 | **Asisten pintar** | Batas kecepatan OSM, "mobil depan sudah jalan", pengingat istirahat, rekam kejadian otomatis, ringkasan perjalanan. |
+| 🌧️ | **Cuaca & lampu langsung** | Hujan, gerimis, kabut, mendung, badai petir, dan salju di layar; lampu menyala saat malam atau di terowongan. |
+| 🌓 | **Siang / malam** | Tema berganti halus mengikuti posisi matahari. |
+| 🪟 | **Kartu & widget** | Tampil di kartu peta homescreen head unit, plus widget 4×2. |
+| 🌡️ | **Sadar suhu** | FPS, laju deteksi, dan detail 3D turun otomatis saat head unit panas. |
+| 🎞️ | **Rekam & putar ulang** | Rekam sesi atau dataset, putar ulang di app, ekspor MP4 beranotasi di PC. |
+
+<p align="right"><a href="#top">kembali ke atas ↑</a></p>
+
+## 🎬 Demo
+
+<table>
+<tr>
+<td width="50%"><img src="docs/preview/v131_fcw_kritis_malam.png" alt="Peringatan tabrakan"><br><sub><b>Peringatan tabrakan depan</b> — tepi menyala, banner, ekor jarak putus-putus</sub></td>
+<td width="50%"><img src="docs/preview/v131_ldw_kiri_siang_label.png" alt="Keluar lajur"><br><sub><b>Keluar lajur</b> — garis yang dilewati berkedip merah</sub></td>
+</tr>
+<tr>
+<td><img src="docs/preview/v17_hujan_malam.png" alt="Hujan malam"><br><sub><b>Hujan lebat malam</b> — sorot lampu depan, lampu belakang menyala</sub></td>
+<td><img src="docs/preview/v12_night_over.png" alt="Batas kecepatan"><br><sub><b>Lewat batas</b> — rambu dari OpenStreetMap, angka kecepatan merah</sub></td>
+</tr>
+</table>
+
+<details>
+<summary><b>Gambar lainnya</b> (cuaca, pengaturan, mode kartu, model 3D)</summary>
+<br>
+
+| | |
+|---|---|
+| <img src="docs/preview/v17_cuaca_semua.png" alt="Semua cuaca"> | <img src="docs/preview/v14_pengaturan_siang.png" alt="Pengaturan"> |
+| Semua efek cuaca | Pengaturan — 8 grup + pencarian |
+| <img src="docs/preview/v13_card_night.png" alt="Mode kartu"> | <img src="docs/preview/v16_ego_siang.png" alt="Model 3D"> |
+| Mode kartu homescreen | Model 3D: kotak vs sudut tumpul |
+| <img src="docs/preview/v15_g1_daftar_belokan_malam.png" alt="Daftar belokan"> | <img src="docs/preview/v11_widget.png" alt="Widget"> |
+| Daftar belokan berikutnya | Widget homescreen |
+
+Galeri lengkap: [`docs/preview/galeri_ui.html`](docs/preview/galeri_ui.html) (buka di browser).
+
+</details>
+
+## 🔧 Perangkat keras
+
+| Komponen | Yang dipakai |
+|---|---|
+| Head unit | Topway TS10s · Unisoc UIS7862 · Android 12 · 2000×1200 · **hanya 32-bit** |
+| Kamera | Dashcam USB F-Vision, 1280×720, dengan lisensi ADAS sendiri |
+| Opsional | Adaptor OBD-II ELM327 Bluetooth untuk kecepatan yang lebih tepat |
+
+> [!IMPORTANT]
+> Saat ini Lajur hanya untuk **TS10s + dashcam F-Vision**: akses kamera dan deteksi lajur memakai pustaka native
+> F-Vision berlisensi per perangkat. Dashcam lain belum didukung. **Mode DEMO** berjalan tanpa kamera.
+
+## 🚀 Mulai cepat
+
+```powershell
+# 1. Toolchain: JDK 17, Android SDK, NDK
+powershell -ExecutionPolicy Bypass -File scripts\setup_toolchain.ps1
+
+# 2. Model YOLO (file .tflite tidak disimpan di Git)
+python scripts\export_yolo.py --sizes 416
+
+# 3. Uji + build — tanpa file vendor di bawah, app jalan dalam mode DEMO / replay
+.\gradlew.bat testDebugUnitTest assembleDebug
+
+# 4. Pasang lewat ADB wireless
+powershell -File scripts\install.ps1 -Device 192.168.1.10:44867
+```
+
+### Kamera & ADAS langsung (khusus pemilik F-Vision)
+
+Pustaka native dan model F-Vision / adasplus **tidak disertakan** — milik pemegang haknya. Pasang dari salinan app
+F-Vision milik Anda sendiri, lalu isi lisensi ADAS dashcam Anda:
+
+```powershell
+python -I scripts\setup_vendor.py --source path\to\fvision.apk --source path\to\file_adas
+Copy-Item license.properties.example license.properties   # lalu isi dengan lisensi Anda
+```
+
+`setup_vendor.py` mencari file menurut nama di dalam APK, zip, atau folder, lalu mencocokkan SHA-256 dengan versi yang sudah diuji.
+Tanpa file ini app menampilkan "Pustaka F-Vision tidak terpasang" dan berjalan dalam mode DEMO / replay.
+
+> [!TIP]
+> Tutup paksa app F-Vision bawaan dulu — dua app yang membaca dashcam bersamaan membuat kamera macet.
+
+<details>
+<summary><b>Log yang diharapkan saat pertama jalan</b></summary>
+
+```
+AdasEngine  : verifyResult = 1
+AdasPipeline: ADAS init=true state=READY
+AdasPipeline: YOLO init=true backend=GPU
+BirdEyeRenderer: Renderer siap: Mali-G52 ...
+CustomAdas  : STATS render=20.0 pipe=15.0 ...
+```
+
+Langkah uji lengkap di perangkat: [`docs/STATUS.md`](docs/STATUS.md).
+</details>
+
+<p align="right"><a href="#top">kembali ke atas ↑</a></p>
+
+## 🏗️ Arsitektur
+
+```mermaid
+flowchart LR
+    CAM[Dashcam F-Vision<br/>USB · I420 1280×720] --> RB[(Ring buffer<br/>3 slot · tanpa alokasi)]
+    RB --> ADAS[libAdasLib<br/>lajur + FCW]
+    RB --> YOLO[YOLOv8n INT8<br/>GPU delegate]
+    ADAS --> FUS[PerceptionFusion<br/>homografi + Kalman]
+    YOLO --> FUS
+    GPS[GPS / OBD-II] --> FUS
+    FUS --> WS{{WorldState<br/>immutable}}
+    WS --> R3D[BirdEyeRenderer<br/>OpenGL ES 3.0]
+    WS --> HUD[HUD Compose]
+    WS --> AST[AssistCenter<br/>suara · batas · kejadian]
+    NET[OSM · OSRM · Open-Meteo] --> R3D
+    NET --> HUD
+```
+
+<details>
+<summary><b>Peta paket</b></summary>
+
+| Paket | Tugas |
+|---|---|
+| `camera/` | Sumber frame (dashcam ENDPOINT/NOR, replay sesi), ring buffer |
+| `adas/` | Pembungkus JNI libAdasLib, penyiapan lisensi lokal |
+| `yolo/` | Mesin TFLite, preprocess NEON, penjadwal adaptif |
+| `fusion/` | Proyeksi ke tanah, tracking Kalman, horizon otomatis |
+| `render/` | Renderer 3D, shader GLSL, bentuk objek, palet |
+| `ui/` | HUD, panel peta, kartu belokan, Pengaturan |
+| `nav/` | Cari alamat, rute, pencocokan posisi, suara |
+| `assist/` | Batas kecepatan, mobil depan jalan, istirahat, perjalanan, lampu |
+| `weather/` | Open-Meteo → efek layar |
+| `map/` | Jalan + batas kecepatan dari Overpass (dengan cache) |
+
+</details>
+
+**Aturan desain:** hanya 32-bit · tanpa alokasi di jalur frame dan gambar · `WorldState` immutable antara persepsi
+dan render. Kontrak dan catatan teknis per versi ada di [`AGENTS.md`](AGENTS.md).
+
+## 🧰 Alat bantu
+
+| Skrip | Fungsi |
+|---|---|
+| `install` · `logcat_jni` · `benchmark` · `thermal_monitor` (`.ps1` / `.sh`) | Pasang, pantau log, ukur FPS/CPU, catat suhu |
+| `export_yolo.py` · `compare_models.py` | Ekspor YOLOv8 → TFLite INT8, A/B model (P/R/F1, latensi) |
+| `autolabel.py` · `dataset_report.py` · `finetune_yolo.py` · `colab_finetune.ipynb` | Dataset jalan Indonesia → fine-tune |
+| `session_view.py` | Rekaman sesi → MP4 beranotasi |
+| `verify_jni_contract.py` | Cek tanda tangan JNI terhadap pustaka native |
+
+## 🔒 Privasi
+
+Gambar kamera tidak pernah keluar dari head unit. Permintaan keluar hanya:
+
+| Layanan | Yang dikirim | Kapan | Cara mematikan |
+|---|---|---|---|
+| Tile OpenStreetMap / Overpass | Area peta di sekitar mobil | Saat mengambil peta | Pengaturan → Peta OSM |
+| Nominatim / OSRM | Teks pencarian, posisi awal, tujuan | Saat mencari / membuat rute | Tidak memakai navigasi |
+| Open-Meteo | Koordinat dibulatkan ±11 km | Paling sering tiap 10 menit | Pengaturan → Cuaca internet |
+
+Tanpa akun, User-Agent generik. Perjalanan, kejadian, dan rekaman hanya disimpan di perangkat.
+
+<p align="right"><a href="#top">kembali ke atas ↑</a></p>
+
+## 🗺️ Rencana
+
+- [x] Tampilan 3D bird's-eye, fusi YOLO + Kalman, FCW / LDW
+- [x] Navigasi OSM, mengikuti Google Maps / Waze
+- [x] Asisten pintar: batas kecepatan, mobil depan jalan, istirahat, kejadian, perjalanan
+- [x] UI modern, kartu homescreen & widget
+- [x] Model 3D sudut tumpul, efek cuaca, lampu otomatis
+- [ ] Uji jalan v1.2.2 – v1.7.0 di TS10s
+- [ ] YOLO di-fine-tune untuk jalan Indonesia (motor padat, angkot)
+- [ ] Versi umum: kamera USB/HP apa pun, deteksi lajur sendiri, 64-bit
+- [ ] Pilihan tampilan bahasa Inggris
+
+## ❓ Tanya jawab
+
+<details>
+<summary><b>Apakah bisa dipakai dengan dashcam / head unit saya?</b></summary>
+
+Belum, kecuali dashcam F-Vision di head unit Android 32-bit. Versi umum ada di rencana. Semua fitur tetap bisa dicoba
+lewat mode DEMO.
+</details>
+
+<details>
+<summary><b>Perlu akun untuk peta atau cuaca?</b></summary>
+
+Tidak. OpenStreetMap, OSRM, Nominatim, dan Open-Meteo dipakai tanpa akun atau kunci API (pemakaian non-komersial).
+</details>
+
+<details>
+<summary><b>Seberapa cepat di TS10s?</b></summary>
+
+Diukur saat parkir (v1.2.1): kamera 15 fps, ADAS 10 fps, YOLO 7–8 fps (65–122 ms di GPU), render 3D 18–20 fps,
+55–59 °C.
+</details>
+
+<details>
+<summary><b>Apakah ini sistem keselamatan?</b></summary>
+
+Bukan — lihat peringatan di bawah.
+</details>
+
+## 🙏 Terima kasih
+
+[Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) (AGPL-3.0) ·
+[TensorFlow Lite](https://www.tensorflow.org/lite) ·
+[OpenCV](https://opencv.org/) ·
+[osmdroid](https://github.com/osmdroid/osmdroid) ·
+peta © [kontributor OpenStreetMap](https://www.openstreetmap.org/copyright) ·
+rute [OSRM / FOSSGIS](https://routing.openstreetmap.de/) ·
+pencarian [Nominatim](https://nominatim.org/) ·
+cuaca dari [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0)
+
+Struktur README terinspirasi dari [awesome-readme](https://github.com/matiassingers/awesome-readme).
+
+## 📄 Lisensi
+
+Hak cipta (C) 2026 malikabdl. Lajur berlisensi [GNU AGPL-3.0](LICENSE). Komponen dan data pihak ketiga tercantum di
+[`THIRD_PARTY.md`](THIRD_PARTY.md). Pustaka native F-Vision / adasplus **bukan** bagian dari proyek ini.
+
+> [!WARNING]
+> Lajur adalah proyek pribadi dan **bukan sistem keselamatan bersertifikat**. Tetap fokus ke jalan —
+> peringatan bisa terlambat, keliru, atau tidak muncul.
+
+---
+

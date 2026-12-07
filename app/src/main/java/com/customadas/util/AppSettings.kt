@@ -1,0 +1,184 @@
+package com.customadas.util
+
+import android.content.Context
+
+/** Preferensi aplikasi umum (bukan kalibrasi). Snapshot immutable. */
+data class AppPrefs(
+    /** true = ADAS tetap jalan (foreground service + suara) saat app lain di depan. */
+    val backgroundMode: Boolean = false,
+    /** Bunyi peringatan FCW/LDW lewat speaker head unit. */
+    val alertSound: Boolean = true,
+    /** Rekam frame dashcam (JPEG) untuk dataset fine-tune (Fase 3). */
+    val recordDataset: Boolean = false,
+    val recordIntervalS: Float = 2f,
+    val recordMinSpeedKmh: Float = 10f,
+    /** File model YOLO di assets, atau [YOLO_AUTO] = urutan prioritas bawaan. */
+    val yoloModel: String = YOLO_AUTO,
+    /** Kecepatan dari adaptor OBD-II ELM327 Bluetooth (Fase 4). */
+    val obdEnabled: Boolean = false,
+    /** MAC adaptor OBD; kosong = pilih otomatis dari nama perangkat paired. */
+    val obdAddress: String = "",
+    /** Terapkan horizon otomatis bila estimasi lajur menyimpang terus > 5 menit (Fase 6). */
+    val autoHorizonApply: Boolean = false,
+    /** v0.9: tema tampilan [THEME_AUTO] (siang/malam dari matahari) / [THEME_DAY] / [THEME_NIGHT]. */
+    val themeMode: String = THEME_AUTO,
+    /** v0.9: kamera 3D [VIEW_REAR] (tampak belakang) / [VIEW_TOP] (tampak atas). */
+    val viewMode: Int = VIEW_REAR,
+    /** v0.9: panel peta OSM di kiri + jalan peta di 3D (butuh internet / cache). */
+    val mapEnabled: Boolean = true,
+    /** v1.3.1: lebar panel peta (pecahan layar), diatur dengan menyeret tepinya saat berhenti. */
+    val mapWidthFrac: Float = MAP_W_DEFAULT,
+    /** v1.5 (G2): panel peta utara-di-atas (false = mengikuti arah mobil). */
+    val mapNorthUp: Boolean = false,
+    /** v1.7: lampu mobil di tampilan 3D — 0 otomatis (malam / kamera gelap), 1 selalu nyala, 2 mati (Headlights.MODE_*). */
+    val headlightMode: Int = 0,
+    /** v1.7: efek cuaca — 0 otomatis (cuaca internet), 1 cerah (tanpa efek), 2 mendung, 3 kabut, 4 hujan, 5 badai (Weather.MODE_*). */
+    val weatherMode: Int = 0,
+    /** v1.7: cuaca dari Open-Meteo (koordinat dibulatkan ±11 km, tiap 10 menit). */
+    val weatherEnabled: Boolean = true,
+    /** v1.0: suara petunjuk navigasi OSM (bahasa Indonesia, TTS). */
+    val navVoice: Boolean = true,
+    /** v1.0: pakai petunjuk notifikasi Google Maps / Waze bila sedang menavigasi. */
+    val navExternal: Boolean = true,
+    /** v1.0: app untuk "Mulai + …": [NAV_APP_GMAPS] / [NAV_APP_WAZE]. */
+    val navApp: String = NAV_APP_GMAPS,
+    /** v1.1: app pernah tampil sebagai kartu homescreen → mode latar sudah dinyalakan otomatis sekali. */
+    val compactSeen: Boolean = false,
+    // ---- v1.2 asisten ----
+    /** Peringatan FCW/LDW diucapkan (bahasa Indonesia) selain/menggantikan nada. */
+    val alertVoice: Boolean = true,
+    /** Batas kecepatan dari tag OSM `maxspeed` (rambu di HUD + peringatan lewat batas). */
+    val speedLimit: Boolean = true,
+    /** Toleransi lewat batas (km/h) sebelum diperingatkan. */
+    val speedTolerance: Int = 5,
+    /** "Mobil depan sudah jalan" saat berhenti. */
+    val leadDeparture: Boolean = true,
+    /** Pengingat istirahat (2 jam menyetir / sering keluar lajur). */
+    val restReminder: Boolean = true,
+    /** Rekam kejadian otomatis (FCW kritis, rem mendadak, tombol). */
+    val eventRec: Boolean = true,
+    /** Jumlah kejadian yang disimpan; yang tertua dihapus otomatis. */
+    val eventKeep: Int = 100,
+    /** Rekam dataset "pintar": prioritaskan frame sulit (motor padat, deteksi ragu, FCW waspada). */
+    val datasetSmart: Boolean = true
+) {
+    companion object {
+        const val MAP_W_DEFAULT = 0.30f
+        const val MAP_W_MIN = 0.22f
+        const val MAP_W_MAX = 0.45f
+        const val YOLO_AUTO = "auto"
+        const val THEME_AUTO = "auto"
+        const val THEME_DAY = "day"
+        const val THEME_NIGHT = "night"
+        const val VIEW_REAR = 0
+        const val VIEW_TOP = 1
+        const val NAV_APP_GMAPS = "gmaps"
+        const val NAV_APP_WAZE = "waze"
+    }
+}
+
+class AppSettings(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("app", Context.MODE_PRIVATE)
+
+    @Volatile var current: AppPrefs = AppPrefs().let { d ->
+        AppPrefs(
+            backgroundMode = prefs.getBoolean(K_BG, d.backgroundMode),
+            alertSound = prefs.getBoolean(K_SOUND, d.alertSound),
+            recordDataset = prefs.getBoolean(K_REC, d.recordDataset),
+            recordIntervalS = prefs.getFloat(K_REC_INT, d.recordIntervalS),
+            recordMinSpeedKmh = prefs.getFloat(K_REC_MINV, d.recordMinSpeedKmh),
+            yoloModel = prefs.getString(K_YOLO, d.yoloModel) ?: d.yoloModel,
+            obdEnabled = prefs.getBoolean(K_OBD, d.obdEnabled),
+            obdAddress = prefs.getString(K_OBD_ADDR, d.obdAddress) ?: d.obdAddress,
+            autoHorizonApply = prefs.getBoolean(K_AH, d.autoHorizonApply),
+            themeMode = prefs.getString(K_THEME, d.themeMode) ?: d.themeMode,
+            viewMode = prefs.getInt(K_VIEW, d.viewMode),
+            mapEnabled = prefs.getBoolean(K_MAP, d.mapEnabled),
+            mapWidthFrac = prefs.getFloat(K_MAP_W, d.mapWidthFrac).coerceIn(AppPrefs.MAP_W_MIN, AppPrefs.MAP_W_MAX),
+            mapNorthUp = prefs.getBoolean(K_MAP_NORTH, d.mapNorthUp),
+            headlightMode = prefs.getInt(K_HEADLIGHT, d.headlightMode).coerceIn(0, 2),
+            weatherMode = prefs.getInt(K_WEATHER_MODE, d.weatherMode).coerceIn(0, 5),
+            weatherEnabled = prefs.getBoolean(K_WEATHER, d.weatherEnabled),
+            navVoice = prefs.getBoolean(K_NAV_VOICE, d.navVoice),
+            navExternal = prefs.getBoolean(K_NAV_EXT, d.navExternal),
+            navApp = prefs.getString(K_NAV_APP, d.navApp) ?: d.navApp,
+            compactSeen = prefs.getBoolean(K_COMPACT_SEEN, d.compactSeen),
+            alertVoice = prefs.getBoolean(K_ALERT_VOICE, d.alertVoice),
+            speedLimit = prefs.getBoolean(K_SPEED_LIMIT, d.speedLimit),
+            speedTolerance = prefs.getInt(K_SPEED_TOL, d.speedTolerance),
+            leadDeparture = prefs.getBoolean(K_LEAD_DEP, d.leadDeparture),
+            restReminder = prefs.getBoolean(K_REST, d.restReminder),
+            eventRec = prefs.getBoolean(K_EVENT_REC, d.eventRec),
+            eventKeep = prefs.getInt(K_EVENT_KEEP, d.eventKeep),
+            datasetSmart = prefs.getBoolean(K_DS_SMART, d.datasetSmart)
+        )
+    }
+        private set
+
+    fun update(p: AppPrefs) {
+        current = p
+        prefs.edit()
+            .putBoolean(K_BG, p.backgroundMode)
+            .putBoolean(K_SOUND, p.alertSound)
+            .putBoolean(K_REC, p.recordDataset)
+            .putFloat(K_REC_INT, p.recordIntervalS)
+            .putFloat(K_REC_MINV, p.recordMinSpeedKmh)
+            .putString(K_YOLO, p.yoloModel)
+            .putBoolean(K_OBD, p.obdEnabled)
+            .putString(K_OBD_ADDR, p.obdAddress)
+            .putBoolean(K_AH, p.autoHorizonApply)
+            .putString(K_THEME, p.themeMode)
+            .putInt(K_VIEW, p.viewMode)
+            .putBoolean(K_MAP, p.mapEnabled)
+            .putFloat(K_MAP_W, p.mapWidthFrac)
+            .putBoolean(K_MAP_NORTH, p.mapNorthUp)
+            .putInt(K_HEADLIGHT, p.headlightMode)
+            .putInt(K_WEATHER_MODE, p.weatherMode)
+            .putBoolean(K_WEATHER, p.weatherEnabled)
+            .putBoolean(K_NAV_VOICE, p.navVoice)
+            .putBoolean(K_NAV_EXT, p.navExternal)
+            .putString(K_NAV_APP, p.navApp)
+            .putBoolean(K_COMPACT_SEEN, p.compactSeen)
+            .putBoolean(K_ALERT_VOICE, p.alertVoice)
+            .putBoolean(K_SPEED_LIMIT, p.speedLimit)
+            .putInt(K_SPEED_TOL, p.speedTolerance)
+            .putBoolean(K_LEAD_DEP, p.leadDeparture)
+            .putBoolean(K_REST, p.restReminder)
+            .putBoolean(K_EVENT_REC, p.eventRec)
+            .putInt(K_EVENT_KEEP, p.eventKeep)
+            .putBoolean(K_DS_SMART, p.datasetSmart)
+            .apply()
+    }
+
+    private companion object {
+        const val K_BG = "background_mode"
+        const val K_SOUND = "alert_sound"
+        const val K_REC = "record_dataset"
+        const val K_REC_INT = "record_interval_s"
+        const val K_REC_MINV = "record_min_speed"
+        const val K_YOLO = "yolo_model"
+        const val K_OBD = "obd_enabled"
+        const val K_OBD_ADDR = "obd_address"
+        const val K_AH = "auto_horizon_apply"
+        const val K_THEME = "theme_mode"
+        const val K_VIEW = "view_mode"
+        const val K_MAP = "map_enabled"
+        const val K_MAP_W = "map_width_frac"
+        const val K_MAP_NORTH = "map_north_up"
+        const val K_HEADLIGHT = "headlight_mode"
+        const val K_WEATHER_MODE = "weather_mode"
+        const val K_WEATHER = "weather_enabled"
+        const val K_NAV_VOICE = "nav_voice"
+        const val K_NAV_EXT = "nav_external"
+        const val K_NAV_APP = "nav_app"
+        const val K_COMPACT_SEEN = "compact_seen"
+        const val K_ALERT_VOICE = "alert_voice"
+        const val K_SPEED_LIMIT = "speed_limit"
+        const val K_SPEED_TOL = "speed_tolerance"
+        const val K_LEAD_DEP = "lead_departure"
+        const val K_REST = "rest_reminder"
+        const val K_EVENT_REC = "event_rec"
+        const val K_EVENT_KEEP = "event_keep"
+        const val K_DS_SMART = "dataset_smart"
+    }
+}

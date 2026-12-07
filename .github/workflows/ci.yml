@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Keep in sync with app/build.gradle.kts (compileSdk, ndkVersion, cmake version).
+  ANDROID_PLATFORM: "platforms;android-34"
+  ANDROID_BUILD_TOOLS: "build-tools;34.0.0"
+  ANDROID_NDK: "ndk;25.1.8937393"
+  ANDROID_CMAKE: "cmake;3.22.1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK platform, build-tools, NDK and CMake
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS" "$ANDROID_NDK" "$ANDROID_CMAKE"
+
+      - name: Check that no credentials or vendor files are present
+        run: |
+          set -e
+          if [ -e license.properties ]; then
+            echo "::error::license.properties must never be committed"; exit 1
+          fi
+          found=$(find app/src -type f \( -name 'libAdasLib.so' -o -name 'libuvccamera-lib.so' \
+            -o -name '2102136405363718.dat' -o -name '210213640546278.dat' \) -print)
+          if [ -n "$found" ]; then
+            echo "::error::Vendor files found in the repository:"; echo "$found"; exit 1
+          fi
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Unit tests and debug build
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
+
+      - name: Fail if the APK contains vendor libraries
+        run: |
+          set -e
+          apk=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          echo "Checking $apk"
+          listing=$(unzip -Z1 "$apk")
+          bad=0
+          for f in lib/armeabi-v7a/libAdasLib.so lib/armeabi-v7a/libuvccamera-lib.so \
+                   assets/adas/2102136405363718.dat assets/adas/210213640546278.dat; do
+            if printf '%s\n' "$listing" | grep -qxF "$f"; then
+              echo "::error::APK contains vendor file $f"; bad=1
+            fi
+          done
+          if printf '%s\n' "$listing" | grep -q '^lib/arm64-v8a/'; then
+            echo "::error::APK contains arm64-v8a libraries (project is armeabi-v7a only)"; bad=1
+          fi
+          exit $bad
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14

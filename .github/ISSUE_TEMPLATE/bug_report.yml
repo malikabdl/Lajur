@@ -1,0 +1,78 @@
+name: Bug report
+description: Something in Lajur does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Never** paste `license.properties`, ADAS license values
+        (device code, SecretKey, Uuid), API keys or precise home/work coordinates here.
+        Security problems go to the private report form instead (see SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: versionName, e.g. 1.7.0-ui (Android Settings → Apps → Lajur), or the commit you built.
+      placeholder: 1.7.0-ui
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device / head unit
+      description: Model, SoC and Android version.
+      placeholder: Topway TS10s, Unisoc UIS7862, Android 12
+    validations:
+      required: true
+  - type: input
+    id: dashcam
+    attributes:
+      label: Dashcam
+      description: Camera model and firmware, or "none" (DEMO / replay only).
+      placeholder: F-Vision UVC, firmware 0416_v4.8P
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Live camera
+        - DEMO
+        - Replay
+        - Card / widget (compact)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Lajur
+        2. ...
+        3. See error
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (credentials removed)
+      description: |
+        Optional. `adb logcat -v threadtime` around the problem, or `adb logcat -b crash`.
+        Remove license values, device identifiers and coordinates before pasting.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I removed credentials, license values and precise locations from everything above.
+          required: true
+        - label: F-Vision (com.fvision.camera) was not running at the same time.
