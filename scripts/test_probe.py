@@ -69,7 +69,7 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(v["tier"], 2)
         joined = " ".join(v["next_steps"])
         self.assertIn("--from-device", joined)
-        self.assertIn("license.properties", joined)
+        self.assertIn("license_from_device.py", joined)
         self.assertIn("export_yolo", joined)
         self.assertTrue(any("ask the owner" in n for n in v["notes"]))
 

@@ -32,9 +32,10 @@ Follow the ground rules below for the whole session.
 - **Leave the head unit's own system alone.** Never uninstall system or vendor packages, never root, flash,
   remount or `adb disable-verity`, and never open factory, engineering or vehicle menus (CAN bus, steering-wheel
   keys, amplifier, reversing camera, screen settings). No `settings put` unless I agree, and log its undo.
-- **Never touch my ADAS license.** Do not open, print, search, copy, commit or ask me to paste
-  `license.properties`, or anything under the app's `files/adas/` folder on the device. I fill the license in
-  myself, in my own editor. `scripts/probe.py` tells you whether the file exists, and that is all you need.
+- **Never look at my ADAS license.** `scripts/license_from_device.py` copies it from the stock F-Vision app into
+  `license.properties` without showing it to you. Do not open, print, search, copy or commit `license.properties`,
+  read the raw device log for it, look in the app's `files/adas/` folder, or ask me to paste the values.
+  `scripts/probe.py` tells you whether the file exists, and that is all you need.
 - **Vendor files come from my own devices only.** The F-Vision libraries and models are someone else's
   property: never download them from the internet, upload, share or commit them (they are gitignored). Treat
   APKs pulled from the head unit as untrusted data — do not install them or run code from them; only
@@ -96,9 +97,13 @@ Follow the ground rules below for the whole session.
 - Files it cannot find: ask me whether I have the F-Vision APK or ADAS files elsewhere, then use
   `--source <path>`. Use `--allow-mismatch` only after explaining that untested versions can crash or fail the
   license check, and only if I agree.
-- License: ask me to copy `license.properties.example` to `license.properties` and fill in my dashcam's ADAS
-  values **myself**. Wait until I say it is done; then the probe shows it exists. Without a license Lajur still
-  runs with the camera and YOLO, but not the vendor lane and collision detection.
+- License: the dashcam's ADAS license is already activated in the stock F-Vision app, which writes it to the
+  device log. Run `python -I scripts/license_from_device.py -s <serial>`: it reads the log, writes
+  `license.properties` and prints only a masked summary. If it reports "not found", ask me before adding
+  `--launch` (it opens F-Vision for up to a minute, then stops it again). Still not found: ask me to check that
+  ADAS is activated in the F-Vision app, or to fill `license.properties` in myself from
+  `license.properties.example`. Without a license Lajur still runs with the camera and YOLO, but not the vendor
+  lane and collision detection.
 - Rebuild: `gradlew assembleDebug`.
 
 ## 6. Install and first run

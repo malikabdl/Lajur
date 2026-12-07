@@ -196,8 +196,8 @@ def decide(dev, host) -> dict:
             steps.append("Install the vendor files from the device: python -I scripts/setup_vendor.py --from-device"
                          + (" (add --source <file> for any it cannot find)"))
         if not host["license_properties"]:
-            steps.append("The OWNER copies license.properties.example to license.properties and fills in their "
-                         "dashcam's ADAS license themselves (never paste it into a chat).")
+            steps.append("Copy the dashcam's ADAS license from the stock F-Vision app without showing it: "
+                         "python -I scripts/license_from_device.py (add --launch only with the owner's consent)")
     steps.append("Build: gradlew testDebugUnitTest assembleDebug, then install with scripts/install.ps1 or install.sh")
     if dev["lajur_installed"]:
         notes.append(f"Lajur {dev['lajur_installed']} is already installed.")

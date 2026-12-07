@@ -149,7 +149,8 @@ unit over ADB, and paste the prompt from [`PROMPT.md`](PROMPT.md) with your head
    head unit (`setup_vendor.py --from-device`);
 4. builds, installs and verifies Lajur with screenshots and logs, then closes ADB again.
 
-It asks before anything that changes the head unit and never reads your ADAS license — you fill that in yourself.
+It asks before anything that changes the head unit. Your ADAS license is copied from the stock F-Vision app by a
+script that never shows it — not to you, not to the agent.
 
 > [!WARNING]
 > Do all of this with the car **parked**.
@@ -173,16 +174,19 @@ powershell -File scripts\install.ps1 -Device 192.168.1.10:44867
 ### Live camera & ADAS (F-Vision owners only)
 
 The F-Vision / adasplus native libraries and models are **not included** — they belong to their owners. Install them
-from your own copy of the F-Vision app, then add your dashcam's ADAS license:
+from your own copy of the F-Vision app, then copy your dashcam's ADAS license from the stock F-Vision app:
 
 ```powershell
 python -I scripts\setup_vendor.py --from-device          # pulls them from your head unit over ADB
 python -I scripts\setup_vendor.py --source path\to\fvision.apk --source path\to\adas_files   # or from files
-Copy-Item license.properties.example license.properties   # then fill in your own license
+python -I scripts\license_from_device.py --launch        # reads F-Vision's log, writes license.properties, shows nothing
 ```
 
 `setup_vendor.py` finds the files by name inside APKs, zips, or folders and checks their SHA-256 against the tested versions.
 Without them the app shows "Pustaka F-Vision tidak terpasang" and runs in DEMO / replay mode.
+`license_from_device.py` works because F-Vision logs the license once ADAS is activated in it; if your F-Vision version
+does not, fill `license.properties` in from `license.properties.example` yourself. The license belongs to your
+dashcam: never share it.
 
 > [!TIP]
 > Force-stop the stock F-Vision app first — two apps reading the dashcam at once stall the camera.
@@ -251,7 +255,7 @@ perception and rendering. Contracts and per-version engineering notes live in [`
 | `autolabel.py` · `dataset_report.py` · `finetune_yolo.py` · `colab_finetune.ipynb` | Indonesian road dataset → fine-tuning |
 | `session_view.py` | Recorded session → annotated MP4 |
 | `verify_jni_contract.py` | Check JNI signatures against the native libraries |
-| `probe.py` · `setup_vendor.py` | Read-only device check and support tier · install vendor files from your device or APK |
+| `probe.py` · `setup_vendor.py` · `license_from_device.py` | Read-only device check and support tier · install vendor files from your device or APK · copy the ADAS license from the stock app without showing it |
 | `gen_device_table.py` | Rebuild the supported-devices tables from `devices/*/device.json` |
 
 ## 🔒 Privacy

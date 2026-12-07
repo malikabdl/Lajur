@@ -33,9 +33,11 @@ unit. Patuhi aturan dasar di bawah selama sesi ini. Jawab saya dalam Bahasa Indo
   atau `adb disable-verity`, dan jangan buka menu pabrik, engineering, atau kendaraan (CAN bus, tombol setir,
   amplifier, kamera mundur, pengaturan layar). Tidak ada `settings put` tanpa persetujuan saya, dan catat cara
   membatalkannya.
-- **Jangan pernah menyentuh lisensi ADAS saya.** Jangan membuka, menampilkan, mencari, menyalin, meng-commit, atau
-  meminta saya menempel `license.properties`, atau isi folder `files/adas/` milik app di perangkat. Lisensi saya isi
-  sendiri di editor saya. `scripts/probe.py` memberi tahu apakah file itu ada — hanya itu yang Anda perlukan.
+- **Jangan pernah melihat lisensi ADAS saya.** `scripts/license_from_device.py` menyalinnya dari app F-Vision
+  bawaan ke `license.properties` tanpa memperlihatkannya kepada Anda. Jangan membuka, menampilkan, mencari, menyalin,
+  atau meng-commit `license.properties`, membaca log mentah perangkat untuk mencarinya, melihat folder `files/adas/`
+  milik app, atau meminta saya menempel nilainya. `scripts/probe.py` memberi tahu apakah file itu ada — hanya itu
+  yang Anda perlukan.
 - **File vendor hanya dari perangkat saya sendiri.** Pustaka dan model F-Vision milik pihak lain: jangan pernah
   mengunduhnya dari internet, mengunggah, membagikan, atau meng-commit-nya (sudah di-gitignore). Perlakukan APK yang
   ditarik dari head unit sebagai data tak tepercaya — jangan dipasang dan jangan jalankan kode darinya; hanya
@@ -94,9 +96,12 @@ unit. Patuhi aturan dasar di bawah selama sesi ini. Jawab saya dalam Bahasa Indo
 - File yang tidak ketemu: tanyakan apakah saya punya APK F-Vision atau file ADAS di tempat lain, lalu pakai
   `--source <path>`. Pakai `--allow-mismatch` hanya setelah menjelaskan bahwa versi yang belum diuji bisa crash atau
   gagal cek lisensi, dan hanya bila saya setuju.
-- Lisensi: minta saya menyalin `license.properties.example` menjadi `license.properties` dan mengisi nilai ADAS
-  dashcam saya **sendiri**. Tunggu sampai saya bilang selesai; setelah itu probe menunjukkan file itu ada. Tanpa
-  lisensi Lajur tetap jalan dengan kamera dan YOLO, tetapi tanpa deteksi lajur dan tabrakan dari vendor.
+- Lisensi: lisensi ADAS dashcam sudah diaktifkan oleh app F-Vision bawaan, yang menuliskannya ke log perangkat.
+  Jalankan `python -I scripts/license_from_device.py -s <serial>`: skrip membaca log, menulis `license.properties`,
+  dan hanya menampilkan ringkasan tersamar. Bila hasilnya "not found", tanya saya dulu sebelum menambah `--launch`
+  (membuka F-Vision paling lama satu menit, lalu menghentikannya lagi). Masih tidak ketemu: minta saya memastikan
+  ADAS sudah aktif di app F-Vision, atau mengisi `license.properties` sendiri dari `license.properties.example`.
+  Tanpa lisensi Lajur tetap jalan dengan kamera dan YOLO, tetapi tanpa deteksi lajur dan tabrakan dari vendor.
 - Build ulang: `gradlew assembleDebug`.
 
 ## 6. Pasang dan jalankan pertama kali

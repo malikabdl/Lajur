@@ -15,8 +15,8 @@ Rules that hold for every job, in brief:
 
 - **Parked only** when touching a head unit. Never uninstall, root, flash or remount; never open factory,
   engineering or vehicle menus; every change to the device is logged with its undo command.
-- **Never read, print, copy or commit `license.properties`** or the app's `files/adas/` on a device. The owner
-  fills in their ADAS license themselves.
+- **Never read, print, copy or commit `license.properties`**, the app's `files/adas/` on a device, or raw device
+  logs looking for the license. `scripts/license_from_device.py` fills it in without showing the values.
 - **Vendor files** (F-Vision `.so` / `.dat`) come only from the owner's own devices and are never downloaded,
   uploaded, shared or committed. Read pulled APKs only with `python -I scripts/setup_vendor.py`.
 - **No identifiers in public files or issues:** serial numbers, IMEI, Wi-Fi names, IP addresses, locations.

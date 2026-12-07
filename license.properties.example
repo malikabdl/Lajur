@@ -2,6 +2,9 @@
 # dengan kredensial ADAS kamera F-Vision kamu. File license.properties sudah
 # masuk .gitignore — JANGAN di-commit atau dibagikan.
 #
+# Cara termudah (otomatis, nilai tidak ditampilkan):
+#   python -I scripts/license_from_device.py -s <ip:port> --launch
+#
 # Sumber nilai: log F-Vision (AdasUtils / AdasOSS) saat verifyResult = 1.
 #   adas.deviceCode -> "imei=" pada log AdasOSS (deviceCode kamera)
 #   adas.secretKey  -> "get local secretKey is : <key>,<systime>"  (isi lengkap dengan koma)

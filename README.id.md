@@ -150,7 +150,8 @@ dashcam Anda. Agent akan:
    **milik Anda sendiri** (`setup_vendor.py --from-device`);
 4. build, pasang, dan memeriksa Lajur lewat screenshot dan log, lalu menutup ADB lagi.
 
-Agent bertanya sebelum mengubah apa pun di head unit dan tidak pernah membaca lisensi ADAS Anda — itu Anda isi sendiri.
+Agent bertanya sebelum mengubah apa pun di head unit. Lisensi ADAS Anda disalin dari app F-Vision bawaan oleh skrip
+yang tidak pernah menampilkannya — tidak kepada Anda, tidak juga kepada agent.
 
 > [!WARNING]
 > Lakukan semua ini saat mobil **parkir**.
@@ -174,16 +175,19 @@ powershell -File scripts\install.ps1 -Device 192.168.1.10:44867
 ### Kamera & ADAS langsung (khusus pemilik F-Vision)
 
 Pustaka native dan model F-Vision / adasplus **tidak disertakan** — milik pemegang haknya. Pasang dari salinan app
-F-Vision milik Anda sendiri, lalu isi lisensi ADAS dashcam Anda:
+F-Vision milik Anda sendiri, lalu salin lisensi ADAS dashcam Anda dari app F-Vision bawaan:
 
 ```powershell
 python -I scripts\setup_vendor.py --from-device          # tarik dari head unit Anda lewat ADB
 python -I scripts\setup_vendor.py --source path\to\fvision.apk --source path\to\file_adas   # atau dari file
-Copy-Item license.properties.example license.properties   # lalu isi dengan lisensi Anda
+python -I scripts\license_from_device.py --launch        # baca log F-Vision, tulis license.properties, tanpa menampilkan nilai
 ```
 
 `setup_vendor.py` mencari file menurut nama di dalam APK, zip, atau folder, lalu mencocokkan SHA-256 dengan versi yang sudah diuji.
 Tanpa file ini app menampilkan "Pustaka F-Vision tidak terpasang" dan berjalan dalam mode DEMO / replay.
+`license_from_device.py` bisa bekerja karena F-Vision menulis lisensinya ke log setelah ADAS diaktifkan di app itu; bila
+versi F-Vision Anda tidak begitu, isi `license.properties` sendiri dari `license.properties.example`. Lisensi itu milik
+dashcam Anda: jangan dibagikan.
 
 > [!TIP]
 > Tutup paksa app F-Vision bawaan dulu — dua app yang membaca dashcam bersamaan membuat kamera macet.
@@ -252,7 +256,7 @@ dan render. Kontrak dan catatan teknis per versi ada di [`AGENTS.md`](AGENTS.md)
 | `autolabel.py` · `dataset_report.py` · `finetune_yolo.py` · `colab_finetune.ipynb` | Dataset jalan Indonesia → fine-tune |
 | `session_view.py` | Rekaman sesi → MP4 beranotasi |
 | `verify_jni_contract.py` | Cek tanda tangan JNI terhadap pustaka native |
-| `probe.py` · `setup_vendor.py` | Pemeriksaan perangkat baca-saja dan tingkat dukungan · pasang file vendor dari perangkat atau APK Anda |
+| `probe.py` · `setup_vendor.py` · `license_from_device.py` | Pemeriksaan perangkat baca-saja dan tingkat dukungan · pasang file vendor dari perangkat atau APK Anda · salin lisensi ADAS dari app bawaan tanpa menampilkannya |
 | `gen_device_table.py` | Bangun ulang tabel perangkat dari `devices/*/device.json` |
 
 ## 🔒 Privasi

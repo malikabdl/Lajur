@@ -219,7 +219,7 @@ def install(found: dict, a) -> int:
             shutil.move(tmp, os.path.join(dest, name))
 
     if ok:
-        print("Selesai. Isi license.properties (lihat license.properties.example) lalu build ulang.")
+        print("Selesai. Lisensi: python -I scripts/license_from_device.py (lihat license.properties.example), lalu build ulang.")
         return 0
     print("Sebagian file belum ada. Tanpa file ini app tetap jalan dalam mode DEMO / replay.")
     return 1
