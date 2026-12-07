@@ -70,6 +70,12 @@ class LicenseTests(unittest.TestCase):
         self.assertFalse(lic.complete(vals))
         self.assertEqual(adb.actions[-1], ("stop", lic.FVISION_PKG))
 
+    def test_launch_uses_named_package(self):
+        adb = FakeAdb(["", LOG])
+        vals, launched = lic.collect(adb, launch=True, timeout=9, sleep=lambda s: None, package="com.vendor.carview")
+        self.assertTrue(launched)
+        self.assertEqual(adb.actions, [("launch", "com.vendor.carview"), ("stop", "com.vendor.carview")])
+
     def test_not_installed_no_launch(self):
         adb = FakeAdb([""], installed=False)
         vals, launched = lic.collect(adb, launch=True, timeout=9, sleep=lambda s: None)

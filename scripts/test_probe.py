@@ -20,10 +20,11 @@ FVISION_USB = ("DEV|1d6b|0002|Linux|EHCI Host Controller\n"
 
 class FakeAdb:
     def __init__(self, props, usb="", packages=(), running=(), lajur=None, wm_size="Physical size: 2000x1200",
-                 wm_density="Physical density: 240"):
+                 wm_density="Physical density: 240", foreground="com.dofun.variety"):
         self.props, self.usb, self.packages = props, usb, list(packages)
         self.running, self.lajur = set(running), lajur
         self.wm_size, self.wm_density = wm_size, wm_density
+        self.foreground = foreground
         self.calls = []
 
     def shell(self, script):
@@ -39,6 +40,9 @@ class FakeAdb:
             return "1234\n" if pkg in self.running else ""
         if script.startswith("dumpsys package"):
             return f"    versionName={self.lajur}\n" if self.lajur else ""
+        if script.startswith("dumpsys activity activities"):
+            return (f"    topResumedActivity=ActivityRecord{{1a2b u0 {self.foreground}/.MainActivity t12}}\n"
+                    f"    mResumedActivity: ActivityRecord{{1a2b u0 {self.foreground}/.MainActivity t12}}\n")
         if script.startswith("cmd package resolve-activity"):
             return "com.dofun.variety/.MainActivity\n"
         if script == "wm size":
@@ -80,6 +84,38 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(v["tier"], 2)
         self.assertEqual(len(v["next_steps"]), 1)
         self.assertTrue(any("1.7.0-ui" in n for n in v["notes"]))
+
+    def test_owner_named_other_app_is_a_candidate(self):
+        usb = "DEV|0c45|6366|Sonix|USB 2.0 Camera\nIF|1-1:1.0|0e\n"
+        dev = probe.device_report(FakeAdb(TS10S_PROPS, usb, ["com.vendor.carview"], foreground="com.vendor.carview"),
+                                  app="com.vendor.carview")
+        self.assertEqual(dev["foreground_app"], "com.vendor.carview")
+        self.assertIn({"package": "com.vendor.carview", "known_as": "named by owner"}, dev["dashcam_apps"])
+        v = probe.decide(dev, HOST_EMPTY)
+        self.assertEqual(v["tier"], 0)
+        self.assertTrue(any("--package com.vendor.carview --dry-run" in s for s in v["next_steps"]))
+        self.assertTrue(any("not F-Vision" in n for n in v["notes"]))
+
+    def test_named_app_not_installed_is_reported(self):
+        dev = probe.device_report(FakeAdb(TS10S_PROPS, "", ["com.fvision.camera"]), app="com.typo.app")
+        v = probe.decide(dev, HOST_EMPTY)
+        self.assertTrue(any("not installed" in n for n in v["notes"]))
+        self.assertEqual(v["tier"], 2)          # F-Vision is still there
+
+    def test_tier_2_steps_pass_the_package(self):
+        dev = probe.device_report(FakeAdb(TS10S_PROPS, FVISION_USB, ["com.fvision.camera"]), app="com.fvision.camera")
+        joined = " ".join(probe.decide(dev, HOST_EMPTY)["next_steps"])
+        self.assertIn("setup_vendor.py --from-device --package com.fvision.camera", joined)
+        self.assertIn("license_from_device.py --package com.fvision.camera", joined)
+
+    def test_unknown_which_app_asks_owner(self):
+        dev = probe.device_report(FakeAdb(TS10S_PROPS, "", ["com.example.dvr", "com.other.recorder"]))
+        v = probe.decide(dev, HOST_FULL)
+        self.assertTrue(any("Ask the owner which one" in n for n in v["notes"]))
+
+    def test_parse_foreground(self):
+        self.assertEqual(probe.parse_foreground("  mResumedActivity: ActivityRecord{9 u0 com.a.b/.X t3}"), "com.a.b")
+        self.assertEqual(probe.parse_foreground("nothing"), "")
 
     def test_other_uvc_camera_is_tier_0_with_roadmap_note(self):
         usb = "DEV|0c45|6366|Sonix|USB 2.0 Camera\nIF|1-1:1.0|0e\n"

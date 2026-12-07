@@ -50,7 +50,8 @@ FILES = {
 MAX_FILE = 64 * 1024 * 1024
 MAX_DEPTH = 3
 ARCHIVE_EXT = (".apk", ".zip", ".jar", ".aar")
-# app dashcam yang membawa pustaka/model ini (urutan = prioritas)
+# app dashcam yang diketahui membawa pustaka/model ini (urutan = prioritas). Head unit lain bisa memakai app
+# berbeda: berikan paketnya dengan --package (dicek dulu dengan --dry-run).
 DEVICE_PACKAGES = ("com.fvision.camera", "com.dofun.recorder")
 SHARED_ROOTS = ("/sdcard", "/storage")
 
@@ -170,7 +171,8 @@ def main() -> int:
                     help="tarik APK app dashcam + file vendor di /sdcard dari perangkat lewat adb")
     ap.add_argument("-s", "--serial", help="serial adb / host:port (dengan --from-device)")
     ap.add_argument("--package", action="append",
-                    help=f"paket app dashcam (bawaan: {', '.join(DEVICE_PACKAGES)})")
+                    help="paket app dashcam bawaan head unit, boleh diulang (bila tidak diberi: "
+                         f"{', '.join(DEVICE_PACKAGES)})")
     ap.add_argument("--dry-run", action="store_true", help="hanya tampilkan yang akan disalin")
     ap.add_argument("--allow-mismatch", action="store_true",
                     help="tetap salin bila SHA-256 beda dari versi yang diuji (risiko crash/lisensi gagal)")

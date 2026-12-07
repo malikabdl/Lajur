@@ -26,6 +26,12 @@ body:
       placeholder: F-Vision USB dashcam
     validations:
       required: true
+  - type: input
+    id: dashcam_app
+    attributes:
+      label: Dashcam app on the head unit
+      description: The app you normally open for the dashcam, and its package if you know it (probe shows `foreground_app`).
+      placeholder: F-Vision (com.fvision.camera)
   - type: dropdown
     id: stage
     attributes:

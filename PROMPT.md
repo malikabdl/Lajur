@@ -21,6 +21,7 @@ Before you start:
 I want to install Lajur — the Android app in this repository — on my car's head unit.
 Head unit: `<BRAND AND MODEL>`
 Dashcam: `<BRAND AND MODEL, or "none">`
+Dashcam app on the head unit: `<NAME AS SHOWN ON THE HEAD UNIT, e.g. "F-Vision", or "don't know">`
 The car is parked. Work on the real device step by step, check every step with a screenshot pulled from the
 head unit or with its logs, and ask me before anything that depends on my preferences or changes the head unit.
 Follow the ground rules below for the whole session.
@@ -32,7 +33,7 @@ Follow the ground rules below for the whole session.
 - **Leave the head unit's own system alone.** Never uninstall system or vendor packages, never root, flash,
   remount or `adb disable-verity`, and never open factory, engineering or vehicle menus (CAN bus, steering-wheel
   keys, amplifier, reversing camera, screen settings). No `settings put` unless I agree, and log its undo.
-- **Never look at my ADAS license.** `scripts/license_from_device.py` copies it from the stock F-Vision app into
+- **Never look at my ADAS license.** `scripts/license_from_device.py` copies it from the head unit's dashcam app into
   `license.properties` without showing it to you. Do not open, print, search, copy or commit `license.properties`,
   read the raw device log for it, look in the app's `files/adas/` folder, or ask me to paste the values.
   `scripts/probe.py` tells you whether the file exists, and that is all you need.
@@ -62,11 +63,20 @@ Follow the ground rules below for the whole session.
 
 ## 2. Check the hardware (read-only)
 
-- Run `python -I scripts/probe.py -s <serial>` and explain the result to me: Android version, whether the
-  head unit runs 32-bit apps, the dashcam it sees, and the **tier**:
+- **Find the dashcam app's package** (`<dashcam-app>` below). Not every head unit uses F-Vision; many brands ship
+  their own dashcam app. Ask me to open the app I normally use for the dashcam on the head unit, then run the probe:
+  its `foreground_app` is that app. Check it against the name I gave you, and ask me if they do not match. If I
+  have no dashcam app, skip this.
+- Run `python -I scripts/probe.py -s <serial> --app <dashcam-app>` and explain the result to me: Android version,
+  whether the head unit runs 32-bit apps, the dashcam it sees, and the **tier**:
   - **0 · try it** — no supported dashcam: DEMO, session replay, 3D view, navigation, weather.
   - **1 · camera** — generic USB or phone camera: not available yet (roadmap). Treat as tier 0.
-  - **2 · full** — F-Vision USB dashcam: live camera, lane and collision warnings, YOLO.
+  - **2 · full** — an F-Vision-compatible USB dashcam whose app carries the F-Vision / adasplus libraries: live
+    camera, lane and collision warnings, YOLO.
+- **Dashcam app other than F-Vision:** check whether it carries libraries Lajur can use —
+  `python -I scripts/setup_vendor.py --from-device -s <serial> --package <dashcam-app> --dry-run` (read-only: it
+  copies the app's APK to a temporary folder on this computer and deletes it afterwards). All five files
+  "cocok" (matching) → continue as tier 2. Otherwise treat it as tier 0, tell me why, and offer a device report.
 - Read [`devices/`](devices/): if there is a folder for my head unit, follow its setup notes.
 - If the probe says the device is not supported, stop here and offer to prepare a device report (step 7).
 
@@ -91,17 +101,17 @@ Follow the ground rules below for the whole session.
 
 ## 5. Tier 2 only: vendor files and license
 
-- Preview first: `python -I scripts/setup_vendor.py --from-device -s <serial> --dry-run`. It pulls the dashcam
+- Preview first: `python -I scripts/setup_vendor.py --from-device -s <serial> --package <dashcam-app> --dry-run`. It pulls the dashcam
   app's APK and any vendor files on shared storage into a temporary folder and checks them against known
   SHA-256 hashes. If it looks right, run it again without `--dry-run`.
-- Files it cannot find: ask me whether I have the F-Vision APK or ADAS files elsewhere, then use
+- Files it cannot find: ask me whether I have the dashcam app's APK or ADAS files elsewhere, then use
   `--source <path>`. Use `--allow-mismatch` only after explaining that untested versions can crash or fail the
   license check, and only if I agree.
-- License: the dashcam's ADAS license is already activated in the stock F-Vision app, which writes it to the
-  device log. Run `python -I scripts/license_from_device.py -s <serial>`: it reads the log, writes
-  `license.properties` and prints only a masked summary. If it reports "not found", ask me before adding
-  `--launch` (it opens F-Vision for up to a minute, then stops it again). Still not found: ask me to check that
-  ADAS is activated in the F-Vision app, or to fill `license.properties` in myself from
+- License: the dashcam's ADAS license is already activated in the head unit's dashcam app, whose ADAS SDK writes
+  it to the device log. Run `python -I scripts/license_from_device.py -s <serial> --package <dashcam-app>`: it
+  reads the log, writes `license.properties` and prints only a masked summary. If it reports "not found", ask me
+  before adding `--launch` (it opens the dashcam app for up to a minute, then stops it again). Still not found: ask
+  me to check that ADAS is activated in the dashcam app, or to fill `license.properties` in myself from
   `license.properties.example`. Without a license Lajur still runs with the camera and YOLO, but not the vendor
   lane and collision detection.
 - Rebuild: `gradlew assembleDebug`.

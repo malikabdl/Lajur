@@ -34,7 +34,7 @@ deteksi objek, peringatan tabrakan & keluar lajur, navigasi, dan asisten yang be
 | Anda punya | Ke mana |
 |---|---|
 | **Agent AI coding** (Claude Code, Codex, Gemini CLI, Cursor…) dan head unit Android | [Pasang dengan agent AI](#-pasang-dengan-agent-ai): tempel [`PROMPT.id.md`](PROMPT.id.md). Agent memeriksa head unit dan dashcam Anda, memilih tingkat, lalu memasang Lajur — selalu bertanya sebelum mengubah apa pun. |
-| **Topway TS10s + dashcam F-Vision**, tanpa agent | [Cara manual](#cara-manual), lalu [Kamera & ADAS langsung](#kamera--adas-langsung-khusus-pemilik-f-vision). |
+| **Topway TS10s + dashcam F-Vision**, tanpa agent | [Cara manual](#cara-manual), lalu [Kamera & ADAS langsung](#kamera--adas-langsung-dashcam-kompatibel-f-vision). |
 | **Head unit atau dashcam lain** | Lihat [Perangkat yang didukung](#perangkat-yang-didukung), jalankan `python -I scripts/probe.py`, lalu kirim [laporan perangkat](https://github.com/malikabdl/Lajur/issues/new?template=device_report.yml). |
 | **Sekadar ingin lihat** | [Demo](#-demo) di bawah. |
 
@@ -150,7 +150,7 @@ dashcam Anda. Agent akan:
    **milik Anda sendiri** (`setup_vendor.py --from-device`);
 4. build, pasang, dan memeriksa Lajur lewat screenshot dan log, lalu menutup ADB lagi.
 
-Agent bertanya sebelum mengubah apa pun di head unit. Lisensi ADAS Anda disalin dari app F-Vision bawaan oleh skrip
+Agent bertanya sebelum mengubah apa pun di head unit. Lisensi ADAS Anda disalin dari app dashcam bawaan head unit oleh skrip
 yang tidak pernah menampilkannya — tidak kepada Anda, tidak juga kepada agent.
 
 > [!WARNING]
@@ -172,25 +172,31 @@ python scripts\export_yolo.py --sizes 416
 powershell -File scripts\install.ps1 -Device 192.168.1.10:44867
 ```
 
-### Kamera & ADAS langsung (khusus pemilik F-Vision)
+### Kamera & ADAS langsung (dashcam kompatibel F-Vision)
 
-Pustaka native dan model F-Vision / adasplus **tidak disertakan** — milik pemegang haknya. Pasang dari salinan app
-F-Vision milik Anda sendiri, lalu salin lisensi ADAS dashcam Anda dari app F-Vision bawaan:
+Pustaka native dan model F-Vision / adasplus **tidak disertakan** — milik pemegang haknya. Lajur mengambilnya, beserta
+lisensi ADAS dashcam Anda, dari app dashcam yang sudah ada di head unit **Anda**. Di perangkat acuan app itu F-Vision;
+head unit lain membawa app sendiri, jadi cari dulu nama paketnya: buka app itu di head unit lalu jalankan
+`python -I scripts/probe.py` (lihat `foreground_app`).
 
 ```powershell
-python -I scripts\setup_vendor.py --from-device          # tarik dari head unit Anda lewat ADB
-python -I scripts\setup_vendor.py --source path\to\fvision.apk --source path\to\file_adas   # atau dari file
-python -I scripts\license_from_device.py --launch        # baca log F-Vision, tulis license.properties, tanpa menampilkan nilai
+python -I scripts\setup_vendor.py --from-device --package <app dashcam> --dry-run   # apakah file-nya bisa dipakai?
+python -I scripts\setup_vendor.py --from-device --package <app dashcam>             # pasang
+python -I scripts\license_from_device.py --package <app dashcam> --launch           # lisensi -> license.properties, tanpa ditampilkan
 ```
 
-`setup_vendor.py` mencari file menurut nama di dalam APK, zip, atau folder, lalu mencocokkan SHA-256 dengan versi yang sudah diuji.
-Tanpa file ini app menampilkan "Pustaka F-Vision tidak terpasang" dan berjalan dalam mode DEMO / replay.
-`license_from_device.py` bisa bekerja karena F-Vision menulis lisensinya ke log setelah ADAS diaktifkan di app itu; bila
-versi F-Vision Anda tidak begitu, isi `license.properties` sendiri dari `license.properties.example`. Lisensi itu milik
-dashcam Anda: jangan dibagikan.
+`setup_vendor.py` juga bisa membaca APK, zip, atau folder yang sudah Anda punya (`--source <path>`). Setiap file
+dicocokkan SHA-256-nya dengan versi yang sudah diuji; tanpa file ini app menampilkan "Pustaka F-Vision tidak terpasang"
+dan berjalan dalam mode DEMO / replay. `license_from_device.py` bisa bekerja karena SDK ADAS menulis lisensinya ke log
+setelah ADAS diaktifkan di app dashcam; bila app Anda tidak begitu, isi `license.properties` sendiri dari
+`license.properties.example`. Lisensi itu milik dashcam Anda: jangan dibagikan.
+
+> [!NOTE]
+> App dashcam selain F-Vision hanya bisa dipakai bila membawa pustaka yang sama (kelima file "cocok") dan dashcam-nya
+> memakai ID USB `1902:3241` atau `1902:3333`. Selain itu perlu perubahan kode — kirim laporan perangkat.
 
 > [!TIP]
-> Tutup paksa app F-Vision bawaan dulu — dua app yang membaca dashcam bersamaan membuat kamera macet.
+> Tutup paksa app dashcam bawaan dulu — dua app yang membaca dashcam bersamaan membuat kamera macet.
 
 <details>
 <summary><b>Log yang diharapkan saat pertama jalan</b></summary>

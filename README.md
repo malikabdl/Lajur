@@ -34,7 +34,7 @@ object detection, collision & lane warnings, navigation, and a co-driver that sp
 | You have | Go to |
 |---|---|
 | **An AI coding agent** (Claude Code, Codex, Gemini CLI, Cursor…) and an Android head unit | [Set up with an AI agent](#-set-up-with-an-ai-agent): paste [`PROMPT.md`](PROMPT.md). The agent checks your head unit and dashcam, picks a tier and installs Lajur, asking before every change. |
-| **A Topway TS10s + F-Vision dashcam**, no agent | [By hand](#by-hand), then [Live camera & ADAS](#live-camera--adas-f-vision-owners-only). |
+| **A Topway TS10s + F-Vision dashcam**, no agent | [By hand](#by-hand), then [Live camera & ADAS](#live-camera--adas-f-vision-compatible-dashcams). |
 | **Another head unit or dashcam** | Check [Supported devices](#supported-devices), run `python -I scripts/probe.py`, and send a [device report](https://github.com/malikabdl/Lajur/issues/new?template=device_report.yml). |
 | **Just curious** | The [demo](#-demo) below. |
 
@@ -149,8 +149,8 @@ unit over ADB, and paste the prompt from [`PROMPT.md`](PROMPT.md) with your head
    head unit (`setup_vendor.py --from-device`);
 4. builds, installs and verifies Lajur with screenshots and logs, then closes ADB again.
 
-It asks before anything that changes the head unit. Your ADAS license is copied from the stock F-Vision app by a
-script that never shows it — not to you, not to the agent.
+It asks before anything that changes the head unit. Your ADAS license is copied from the head unit's own dashcam app
+by a script that never shows it — not to you, not to the agent.
 
 > [!WARNING]
 > Do all of this with the car **parked**.
@@ -171,25 +171,31 @@ python scripts\export_yolo.py --sizes 416
 powershell -File scripts\install.ps1 -Device 192.168.1.10:44867
 ```
 
-### Live camera & ADAS (F-Vision owners only)
+### Live camera & ADAS (F-Vision-compatible dashcams)
 
-The F-Vision / adasplus native libraries and models are **not included** — they belong to their owners. Install them
-from your own copy of the F-Vision app, then copy your dashcam's ADAS license from the stock F-Vision app:
+The F-Vision / adasplus native libraries and models are **not included** — they belong to their owners. Lajur takes
+them, and your dashcam's ADAS license, from the dashcam app already on **your** head unit. That app is F-Vision on the
+reference device; other head units ship their own app, so first find its package: open it on the head unit and run
+`python -I scripts/probe.py` (it shows `foreground_app`).
 
 ```powershell
-python -I scripts\setup_vendor.py --from-device          # pulls them from your head unit over ADB
-python -I scripts\setup_vendor.py --source path\to\fvision.apk --source path\to\adas_files   # or from files
-python -I scripts\license_from_device.py --launch        # reads F-Vision's log, writes license.properties, shows nothing
+python -I scripts\setup_vendor.py --from-device --package <dashcam app> --dry-run   # does it carry usable files?
+python -I scripts\setup_vendor.py --from-device --package <dashcam app>             # install them
+python -I scripts\license_from_device.py --package <dashcam app> --launch           # license -> license.properties, shows nothing
 ```
 
-`setup_vendor.py` finds the files by name inside APKs, zips, or folders and checks their SHA-256 against the tested versions.
-Without them the app shows "Pustaka F-Vision tidak terpasang" and runs in DEMO / replay mode.
-`license_from_device.py` works because F-Vision logs the license once ADAS is activated in it; if your F-Vision version
-does not, fill `license.properties` in from `license.properties.example` yourself. The license belongs to your
-dashcam: never share it.
+`setup_vendor.py` can also read an APK, zip or folder you already have (`--source <path>`). It checks every file's
+SHA-256 against the tested versions; without them the app shows "Pustaka F-Vision tidak terpasang" and runs in DEMO /
+replay mode. `license_from_device.py` works because the ADAS SDK logs the license once ADAS is activated in the dashcam
+app; if yours does not, fill `license.properties` in from `license.properties.example` yourself. The license belongs to
+your dashcam: never share it.
+
+> [!NOTE]
+> A dashcam app other than F-Vision works only if it carries the same libraries (all five files "cocok") and the dashcam
+> uses USB ID `1902:3241` or `1902:3333`. Anything else needs a code change — please send a device report.
 
 > [!TIP]
-> Force-stop the stock F-Vision app first — two apps reading the dashcam at once stall the camera.
+> Force-stop the dashcam app first — two apps reading the dashcam at once stall the camera.
 
 <details>
 <summary><b>Expected log on first start</b></summary>

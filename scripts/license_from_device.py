@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """
-Fill license.properties from the ADAS license the stock F-Vision app already uses on this head unit.
+Fill license.properties from the ADAS license the head unit's own dashcam app already uses.
 
-    python -I scripts/license_from_device.py -s 192.168.1.10:5555            # read the existing log only
-    python -I scripts/license_from_device.py -s 192.168.1.10:5555 --launch   # open F-Vision briefly if needed
-    python -I scripts/license_from_device.py ... --force                     # replace an existing license.properties
+    python -I scripts/license_from_device.py -s 192.168.1.10:5555                  # read the existing log only
+    python -I scripts/license_from_device.py -s ... --package <dashcam app> --launch # open that app briefly if needed
+    python -I scripts/license_from_device.py ... --force                           # replace an existing license.properties
 
-The ADAS license belongs to the dashcam and is activated by the F-Vision app. When F-Vision verifies it, it writes
-the three values to the Android log (tags AdasOSS / AdasUtils): `imei=` (device code), `get local secretKey is :
-<key>,<systime>` and `uuid=`. This script reads that log over adb, keeps the values in memory only, and writes
+The ADAS license belongs to the dashcam and is activated by the head unit's dashcam app (F-Vision on the reference
+device; other brands ship their own app built on the same adasplus ADAS SDK). When the SDK verifies the license it
+writes three values to the Android log (tags AdasOSS / AdasUtils): `imei=` (device code), `get local secretKey is :
+<key>,<systime>` and `uuid=`. The log lines come from the SDK, so they look the same whichever app carries it; an app
+built on a different ADAS SDK will not log them, and then this script reports "not found". This script reads that log over adb, keeps the values in memory only, and writes
 them straight into license.properties. **It never prints them**: you and any AI agent running it only see a masked
 summary. The raw log is not saved anywhere.
 
---launch opens F-Vision for up to --timeout seconds and force-stops it again afterwards (two apps must not read the
+--launch opens the dashcam app (--package, default F-Vision) for up to --timeout seconds and force-stops it again
+afterwards (two apps must not read the
 dashcam at once). Without --launch nothing on the head unit changes.
 
 Exit codes: 0 written · 1 values not found · 2 adb problem · 3 license.properties exists (use --force).
@@ -113,14 +116,14 @@ class Adb:
         self.run("shell", f"am force-stop {pkg}")
 
 
-def collect(adb, launch: bool, timeout: float, poll: float = 3.0, sleep=time.sleep) -> tuple:
-    """→ (values, launched?). Reads the existing log first; with launch, opens F-Vision and polls."""
+def collect(adb, launch: bool, timeout: float, poll: float = 3.0, sleep=time.sleep, package: str = FVISION_PKG) -> tuple:
+    """→ (values, launched?). Reads the existing log first; with launch, opens the dashcam app and polls."""
     vals = parse_log(adb.log())
     if complete(vals) or not launch:
         return vals, False
-    if not adb.installed(FVISION_PKG):
+    if not adb.installed(package):
         return vals, False
-    adb.launch(FVISION_PKG)
+    adb.launch(package)
     try:
         waited = 0.0
         while waited < timeout:
@@ -130,14 +133,16 @@ def collect(adb, launch: bool, timeout: float, poll: float = 3.0, sleep=time.sle
             if complete(vals):
                 break
     finally:
-        adb.stop(FVISION_PKG)
+        adb.stop(package)
     return vals, True
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Write license.properties from the stock F-Vision app's ADAS log")
     ap.add_argument("-s", "--serial", help="adb serial or host:port")
-    ap.add_argument("--launch", action="store_true", help="open F-Vision briefly if the log has no license yet")
+    ap.add_argument("--package", default=FVISION_PKG,
+                    help=f"the head unit's dashcam app, opened by --launch (default {FVISION_PKG})")
+    ap.add_argument("--launch", action="store_true", help="open the dashcam app briefly if the log has no license yet")
     ap.add_argument("--timeout", type=float, default=60, help="seconds to wait with --launch (default 60)")
     ap.add_argument("--force", action="store_true", help="replace an existing, complete license.properties")
     a = ap.parse_args()
@@ -146,19 +151,23 @@ def main() -> int:
         print("license.properties already has all three values; nothing changed (use --force to replace it).")
         return 3
     try:
-        vals, launched = collect(Adb(a.serial), a.launch, a.timeout)
+        adb = Adb(a.serial)
+        if a.launch and not adb.installed(a.package):
+            print(f"{a.package} is not installed on the head unit: check the dashcam app's package name.")
+            return 1
+        vals, launched = collect(adb, a.launch, a.timeout, package=a.package)
     except (RuntimeError, subprocess.TimeoutExpired) as e:
         print(f"adb problem: {e}")
         return 2
     if launched:
-        print(f"Opened {FVISION_PKG} to read its license, then stopped it again.")
+        print(f"Opened {a.package} to read its license, then stopped it again.")
     for k in ("deviceCode", "secretKey", "uuid"):
         print(f"  {KEYS[k]:16} {'found ' + mask(vals[k]) if vals.get(k) else 'not found'}")
     if not complete(vals):
-        print("\nThe ADAS license was not in the log. Check that ADAS is activated in the F-Vision app and that the"
-              " dashcam is plugged in, then " + ("try again." if a.launch else "run again with --launch (opens F-Vision"
-              " for up to a minute).") + " Other F-Vision versions may log it differently: please send a device"
-              " report (without the log).")
+        print("\nThe ADAS license was not in the log. Check that ADAS is activated in the dashcam app and that the"
+              " dashcam is plugged in, then " + ("try again." if a.launch else "run again with --launch (opens the"
+              " dashcam app for up to a minute).") + " An app built on another ADAS SDK, or another version, may not"
+              " log it: then fill license.properties in by hand and please send a device report (without the log).")
         return 1
     write_atomic(TARGET, render(vals))
     print("\nWrote license.properties (gitignored). Rebuild: gradlew assembleDebug")

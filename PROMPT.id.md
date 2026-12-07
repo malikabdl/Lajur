@@ -21,6 +21,7 @@ Sebelum mulai:
 Saya ingin memasang Lajur — app Android di repositori ini — di head unit mobil saya.
 Head unit: `<MEREK DAN MODEL>`
 Dashcam: `<MEREK DAN MODEL, atau "tidak ada">`
+App dashcam di head unit: `<NAMA SEPERTI TERTULIS DI HEAD UNIT, misalnya "F-Vision", atau "tidak tahu">`
 Mobil sedang parkir. Kerjakan di perangkat asli langkah demi langkah, periksa setiap langkah dengan screenshot dari
 head unit atau lognya, dan tanya saya dulu sebelum hal apa pun yang bergantung pada pilihan saya atau mengubah head
 unit. Patuhi aturan dasar di bawah selama sesi ini. Jawab saya dalam Bahasa Indonesia.
@@ -33,8 +34,8 @@ unit. Patuhi aturan dasar di bawah selama sesi ini. Jawab saya dalam Bahasa Indo
   atau `adb disable-verity`, dan jangan buka menu pabrik, engineering, atau kendaraan (CAN bus, tombol setir,
   amplifier, kamera mundur, pengaturan layar). Tidak ada `settings put` tanpa persetujuan saya, dan catat cara
   membatalkannya.
-- **Jangan pernah melihat lisensi ADAS saya.** `scripts/license_from_device.py` menyalinnya dari app F-Vision
-  bawaan ke `license.properties` tanpa memperlihatkannya kepada Anda. Jangan membuka, menampilkan, mencari, menyalin,
+- **Jangan pernah melihat lisensi ADAS saya.** `scripts/license_from_device.py` menyalinnya dari app dashcam
+  bawaan head unit ke `license.properties` tanpa memperlihatkannya kepada Anda. Jangan membuka, menampilkan, mencari, menyalin,
   atau meng-commit `license.properties`, membaca log mentah perangkat untuk mencarinya, melihat folder `files/adas/`
   milik app, atau meminta saya menempel nilainya. `scripts/probe.py` memberi tahu apakah file itu ada — hanya itu
   yang Anda perlukan.
@@ -62,11 +63,20 @@ unit. Patuhi aturan dasar di bawah selama sesi ini. Jawab saya dalam Bahasa Indo
 
 ## 2. Periksa perangkat keras (baca-saja)
 
-- Jalankan `python -I scripts/probe.py -s <serial>` dan jelaskan hasilnya: versi Android, apakah head unit bisa
-  menjalankan app 32-bit, dashcam yang terlihat, dan **tingkatnya**:
+- **Cari nama paket app dashcam** (`<app-dashcam>` di bawah). Tidak semua head unit memakai F-Vision; banyak merek
+  membawa app dashcam sendiri. Minta saya membuka app yang biasa saya pakai untuk dashcam di head unit, lalu jalankan
+  probe: `foreground_app` di hasilnya adalah app itu. Cocokkan dengan nama yang saya sebut, dan tanya saya bila tidak
+  cocok. Bila saya tidak punya app dashcam, lewati.
+- Jalankan `python -I scripts/probe.py -s <serial> --app <app-dashcam>` dan jelaskan hasilnya: versi Android, apakah
+  head unit bisa menjalankan app 32-bit, dashcam yang terlihat, dan **tingkatnya**:
   - **0 · coba** — tanpa dashcam yang didukung: DEMO, replay sesi, tampilan 3D, navigasi, cuaca.
   - **1 · kamera** — kamera USB umum / kamera HP: belum ada (rencana). Perlakukan sebagai tingkat 0.
-  - **2 · penuh** — dashcam USB F-Vision: kamera langsung, peringatan lajur dan tabrakan, YOLO.
+  - **2 · penuh** — dashcam USB yang kompatibel F-Vision dan app-nya membawa pustaka F-Vision / adasplus: kamera
+    langsung, peringatan lajur dan tabrakan, YOLO.
+- **App dashcam selain F-Vision:** periksa apakah app itu membawa pustaka yang bisa dipakai Lajur —
+  `python -I scripts/setup_vendor.py --from-device -s <serial> --package <app-dashcam> --dry-run` (baca-saja: APK app
+  disalin ke folder sementara di komputer ini lalu dihapus). Kelima file "cocok" → lanjut sebagai tingkat 2. Bila
+  tidak, perlakukan sebagai tingkat 0, jelaskan alasannya, dan tawarkan laporan perangkat.
 - Baca [`devices/`](devices/): bila ada folder untuk head unit saya, ikuti catatan pemasangannya.
 - Bila probe menyatakan tidak didukung, berhenti di sini dan tawarkan menyiapkan laporan perangkat (langkah 7).
 
@@ -90,17 +100,17 @@ unit. Patuhi aturan dasar di bawah selama sesi ini. Jawab saya dalam Bahasa Indo
 
 ## 5. Khusus tingkat 2: file vendor dan lisensi
 
-- Pratinjau dulu: `python -I scripts/setup_vendor.py --from-device -s <serial> --dry-run`. Skrip ini menarik APK app
+- Pratinjau dulu: `python -I scripts/setup_vendor.py --from-device -s <serial> --package <app-dashcam> --dry-run`. Skrip ini menarik APK app
   dashcam dan file vendor di penyimpanan bersama ke folder sementara, lalu mencocokkannya dengan hash SHA-256 yang
   sudah diuji. Bila hasilnya benar, jalankan lagi tanpa `--dry-run`.
-- File yang tidak ketemu: tanyakan apakah saya punya APK F-Vision atau file ADAS di tempat lain, lalu pakai
+- File yang tidak ketemu: tanyakan apakah saya punya APK app dashcam atau file ADAS di tempat lain, lalu pakai
   `--source <path>`. Pakai `--allow-mismatch` hanya setelah menjelaskan bahwa versi yang belum diuji bisa crash atau
   gagal cek lisensi, dan hanya bila saya setuju.
-- Lisensi: lisensi ADAS dashcam sudah diaktifkan oleh app F-Vision bawaan, yang menuliskannya ke log perangkat.
-  Jalankan `python -I scripts/license_from_device.py -s <serial>`: skrip membaca log, menulis `license.properties`,
-  dan hanya menampilkan ringkasan tersamar. Bila hasilnya "not found", tanya saya dulu sebelum menambah `--launch`
-  (membuka F-Vision paling lama satu menit, lalu menghentikannya lagi). Masih tidak ketemu: minta saya memastikan
-  ADAS sudah aktif di app F-Vision, atau mengisi `license.properties` sendiri dari `license.properties.example`.
+- Lisensi: lisensi ADAS dashcam sudah diaktifkan oleh app dashcam bawaan head unit, yang SDK ADAS-nya menuliskannya
+  ke log perangkat. Jalankan `python -I scripts/license_from_device.py -s <serial> --package <app-dashcam>`: skrip
+  membaca log, menulis `license.properties`, dan hanya menampilkan ringkasan tersamar. Bila hasilnya "not found", tanya
+  saya dulu sebelum menambah `--launch` (membuka app dashcam paling lama satu menit, lalu menghentikannya lagi). Masih
+  tidak ketemu: minta saya memastikan ADAS sudah aktif di app dashcam, atau mengisi `license.properties` sendiri dari `license.properties.example`.
   Tanpa lisensi Lajur tetap jalan dengan kamera dan YOLO, tetapi tanpa deteksi lajur dan tabrakan dari vendor.
 - Build ulang: `gradlew assembleDebug`.
 
