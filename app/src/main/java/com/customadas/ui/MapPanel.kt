@@ -185,7 +185,7 @@ fun MapPanel(
         if (follow) {
             Box(
                 Modifier.align(Alignment.TopEnd).padding(10.dp).size(44.dp)
-                    .pressable(onHide)
+                    .pressable(tr("Hide map", "Sembunyikan peta"), onClick = onHide)
                     .shadow(4.dp, CircleShape)
                     .background(palette.card, CircleShape),
                 contentAlignment = Alignment.Center
@@ -212,7 +212,8 @@ fun MapPanel(
         ) {
             Box(
                 Modifier.size(52.dp)
-                    .then(if (stopped) Modifier.pressable(onToggleNorthUp) else Modifier)
+                    .then(if (stopped) Modifier.pressable(tr("Compass: heading-up or north-up", "Kompas: arah atau utara di atas"),
+                        onClick = onToggleNorthUp) else Modifier)
                     .shadow(6.dp, CircleShape)
                     .background(palette.card, CircleShape),
                 contentAlignment = Alignment.Center
@@ -220,7 +221,7 @@ fun MapPanel(
                 val rot = if (northUp) 0f else -pose.bearingDeg
                 Canvas(Modifier.size(30.dp).graphicsLayer { rotationZ = rot }) { drawCompassNeedle(palette.dim) }
             }
-            Text(if (northUp) tr("North", "Utara") else tr("Heading", "Arah"), color = palette.dim, fontSize = HudType.Small,
+            Text(if (northUp) tr("North", "Utara") else tr("Heading", "Arah"), color = palette.dim, fontSize = HudType.Caption,
                 fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
             if (stopped) {
                 Column(
@@ -229,11 +230,11 @@ fun MapPanel(
                         .background(palette.card, RoundedCornerShape(26.dp)),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(Modifier.size(52.dp).pressable { zoomDelta = MapZoom.clampDelta(zoomDelta + 1) }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(52.dp).pressable(tr("Zoom in", "Perbesar")) { zoomDelta = MapZoom.clampDelta(zoomDelta + 1) }, contentAlignment = Alignment.Center) {
                         Text("+", color = palette.text, fontSize = HudType.H4, fontWeight = FontWeight.Bold)
                     }
                     Box(Modifier.width(32.dp).height(1.dp).background(palette.cardBorder))
-                    Box(Modifier.size(52.dp).pressable { zoomDelta = MapZoom.clampDelta(zoomDelta - 1) }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(52.dp).pressable(tr("Zoom out", "Perkecil")) { zoomDelta = MapZoom.clampDelta(zoomDelta - 1) }, contentAlignment = Alignment.Center) {
                         Text("−", color = palette.text, fontSize = HudType.H4, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -276,7 +277,7 @@ private fun QuickDestCard(q: QuickDestUi, pose: MapPose, pal: HudPalette, modifi
             .background(pal.card, shape)
     ) {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).pressable(q.onSearch).padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(56.dp).pressable(onClick = q.onSearch).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Canvas(Modifier.size(22.dp)) { drawSearchIcon(pal.dim) }
@@ -302,7 +303,7 @@ private fun QuickFav(label: String, icon: HudIcon, place: Place?, pose: MapPose,
         Column(Modifier.padding(start = 10.dp)) {
             Text(label, color = pal.text, fontSize = HudType.Body, fontWeight = FontWeight.Bold, maxLines = 1)
             val sub = if (place == null) tr("not set", "belum diatur") else QuickDest.distanceLabel(pose.lat, pose.lon, place)
-            if (sub.isNotEmpty()) Text(sub, color = pal.dim, fontSize = HudType.Small, maxLines = 1)
+            if (sub.isNotEmpty()) Text(sub, color = pal.dim, fontSize = HudType.Caption, maxLines = 1)
         }
     }
 }

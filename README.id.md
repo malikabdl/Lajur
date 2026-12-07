@@ -8,13 +8,13 @@
 
 [Fitur](#-fitur) · [Demo](#-demo) · [Mulai cepat](#-mulai-cepat) · [Arsitektur](#%EF%B8%8F-arsitektur) · [Rencana](#%EF%B8%8F-rencana) · [Tanya jawab](#-tanya-jawab)
 
-![Versi](https://img.shields.io/badge/versi-1.7.0-2f7bff?style=flat-square)
+![Versi](https://img.shields.io/badge/versi-1.9.0-2f7bff?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white)
 ![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-555?style=flat-square)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white)
 ![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white)
 ![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white)
-![Test](https://img.shields.io/badge/unit%20test-205%20lulus-success?style=flat-square)
+![Test](https://img.shields.io/badge/unit%20test-229%20lulus-success?style=flat-square)
 ![License](https://img.shields.io/badge/lisensi-AGPL--3.0-blue?style=flat-square)
 
 **Ubah dashcam biasa dan head unit Android menjadi asisten mengemudi 3D —<br>
@@ -288,7 +288,7 @@ Tanpa akun, User-Agent generik. Perjalanan, kejadian, dan rekaman hanya disimpan
 - [x] Model 3D sudut tumpul, efek cuaca, lampu otomatis
 - [x] Lampu lalu lintas ("lampu sudah hijau"), kamera kecepatan OSM, data mesin OBD (suhu, RPM, aki, kode kerusakan)
 - [x] Setup dipandu agent ([`PROMPT.id.md`](PROMPT.id.md)), pemeriksaan perangkat, dan daftar perangkat
-- [ ] Uji jalan v1.2.2 – v1.7.0 di TS10s
+- [ ] Uji jalan v1.2.2 – v1.9.0 di TS10s
 - [ ] YOLO di-fine-tune untuk jalan Indonesia (motor padat, angkot)
 - [x] Kamera Android apa pun (Camera2) bila tidak ada dashcam F-Vision: deteksi objek saja
 - [ ] Versi umum: deteksi lajur sendiri, 64-bit

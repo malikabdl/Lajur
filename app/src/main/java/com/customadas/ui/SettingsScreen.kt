@@ -1,5 +1,6 @@
 package com.customadas.ui
 
+import androidx.compose.foundation.border
 import com.customadas.util.I18n
 import com.customadas.util.fmt
 import com.customadas.util.tr
@@ -88,6 +89,8 @@ fun SettingsScreen(
     cameraStreaming: Boolean,
     obdDevices: List<Pair<String, String>>,   // (nama, MAC) perangkat Bluetooth paired
     obdStatus: String,
+    /** v1.9: data mesin OBD sebagai kotak (label, nilai, peringatan). */
+    obdStats: List<ObdStat> = emptyList(),
     autoHorizon: AutoHorizon.Estimate?,   // null = belum cukup sampel lurus
     autoHorizonSamples: Int,
     session: SessionUi,
@@ -170,7 +173,7 @@ fun SettingsScreen(
                         SettingsCatalog.ASSIST -> AssistGroup(prefs, trips, setPrefs)
                         SettingsCatalog.DISPLAY -> DisplayGroup(prefs, setPrefs)
                         SettingsCatalog.MAP_NAV -> MapNavGroup(prefs, setPrefs)
-                        SettingsCatalog.SPEED -> SpeedGroup(prefs, obdDevices, obdStatus, setPrefs)
+                        SettingsCatalog.SPEED -> SpeedGroup(prefs, obdDevices, obdStatus, obdStats, setPrefs)
                         SettingsCatalog.RECORD -> RecordGroup(prefs, session, eventsInfo, onToggleSessionRec, onReplay, setPrefs)
                         SettingsCatalog.CALIB -> {
                             Segmented(null, CAL_STEPS, calStep, null) { calStep = it; info = "" }
@@ -315,11 +318,13 @@ private fun MapNavGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
 }
 
 @Composable
-private fun SpeedGroup(prefs: AppPrefs, obdDevices: List<Pair<String, String>>, obdStatus: String, onChange: (AppPrefs) -> Unit) {
+private fun SpeedGroup(prefs: AppPrefs, obdDevices: List<Pair<String, String>>, obdStatus: String, obdStats: List<ObdStat>,
+                       onChange: (AppPrefs) -> Unit) {
     ToggleRow(tr("Speed from OBD-II (ELM327)", "Kecepatan dari OBD-II (ELM327)"), tr("More accurate than GPS (tunnels, low speed)", "Lebih akurat dari GPS (terowongan, kecepatan rendah)"), prefs.obdEnabled) {
         onChange(prefs.copy(obdEnabled = it))
     }
-    Value("Status", obdStatus.ifEmpty { "-" })
+    ObdStatusChip(obdStatus)
+    if (obdStats.isNotEmpty()) ObdStatGrid(obdStats)
     if (prefs.obdEnabled) {
         val opts = listOf(tr("Auto", "Otomatis") to "") + obdDevices.take(4).map { (name, mac) -> name.take(14) to mac }
         Segmented(tr("Adapter", "Adaptor"), opts.map { it.first }, opts.indexOfFirst { it.second == prefs.obdAddress }.coerceAtLeast(0), null) {
@@ -656,7 +661,7 @@ private fun SideItem(index: Int, title: String, selected: Boolean, onClick: () -
             .fillMaxWidth()
             .height(52.dp)
             .background(bg, RoundedCornerShape(12.dp))
-            .pressable(onClick)
+            .pressable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -693,7 +698,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
 private fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     val c = LocalSet.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).pressable { onChange(!checked) }.padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).pressable(title, if (checked) tr("on", "nyala") else tr("off", "mati")) { onChange(!checked) }.padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Toggle(checked)
@@ -728,12 +733,12 @@ private fun Segmented(title: String?, options: List<String>, selected: Int, sub:
                     Modifier
                         .widthIn(min = 112.dp)
                         .height(44.dp)
-                        .background(if (on) c.segOn else Color.Transparent, RoundedCornerShape(10.dp))
-                        .pressable { onSelect(i) }
+                        .background(if (on) c.accent else Color.Transparent, RoundedCornerShape(10.dp))
+                        .pressable(o, if (on) tr("selected", "dipilih") else null) { onSelect(i) }
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(o, color = if (on) c.text else c.dim, fontSize = HudType.Body,
+                    Text(o, color = if (on) Color.White else c.dim, fontSize = HudType.Body,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
                 }
             }
@@ -750,7 +755,7 @@ private fun PillButton2(label: String, primary: Boolean, onClick: () -> Unit) {
             .height(48.dp)
             .widthIn(min = 104.dp)
             .background(if (primary) c.accent else c.seg, RoundedCornerShape(24.dp))
-            .pressable(onClick)
+            .pressable(onClick = onClick)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -762,7 +767,7 @@ private fun PillButton2(label: String, primary: Boolean, onClick: () -> Unit) {
 private fun ListRow(title: String, action: String, active: Boolean, onClick: () -> Unit) {
     val c = LocalSet.current
     Row(
-        Modifier.fillMaxWidth().height(52.dp).background(c.card, RoundedCornerShape(12.dp)).pressable(onClick).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().height(52.dp).background(c.card, RoundedCornerShape(12.dp)).pressable(onClick = onClick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(title, color = c.text, fontSize = HudType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -806,7 +811,7 @@ private fun Stepper(title: String, sub: String?, value: Int, spec: StepperSpec, 
 @Composable
 private fun LinkText(text: String, onClick: () -> Unit) {
     Text(text, color = LocalSet.current.accent, fontSize = HudType.Body, fontWeight = FontWeight.Bold,
-        modifier = Modifier.pressable(onClick).padding(vertical = 6.dp))
+        modifier = Modifier.pressable(onClick = onClick).padding(vertical = 6.dp))
 }
 
 @Composable
@@ -825,11 +830,65 @@ private fun Hint(text: String) {
     Text(text, color = LocalSet.current.dim, fontSize = HudType.Caption, lineHeight = 20.sp)
 }
 
+/** v1.9 (audit): satu data mesin OBD; [warn] = di luar batas (kuning). */
+data class ObdStat(val label: String, val value: String, val warn: Boolean = false)
+
+private val StatOk = Color(0xFF34D27B)
+private val StatWarn = Color(0xFFFFB020)
+
+/** v1.9 (audit): status sambungan OBD sebagai chip bertitik warna + teks (bukan kalimat kapital). */
+@Composable
+private fun ObdStatusChip(raw: String) {
+    val c = LocalSet.current
+    val code = raw.substringBefore(' ')
+    val device = raw.substringAfter(' ', "").trim().removeSurrounding("(", ")")
+    val (text, dot) = when (code) {
+        "CONNECTED" -> tr("Connected", "Tersambung") to StatOk
+        "CONNECTING" -> tr("Connecting…", "Menyambung…") to StatWarn
+        "NO_DATA" -> tr("Connected, no data", "Tersambung, tanpa data") to StatWarn
+        "NO_ADAPTER" -> tr("No Bluetooth adapter", "Tidak ada Bluetooth") to Color(0xFFFF3B30)
+        "NOT_PAIRED" -> tr("Adapter not paired", "Adaptor belum di-pair") to Color(0xFFFF3B30)
+        "ERROR" -> tr("Connection error", "Galat sambungan") to Color(0xFFFF3B30)
+        else -> tr("Off", "Mati") to c.dim
+    }
+    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Status", color = c.dim, fontSize = HudType.Body, modifier = Modifier.width(220.dp))
+        Row(
+            Modifier.background(c.card, RoundedCornerShape(18.dp)).border(1.dp, c.line, RoundedCornerShape(18.dp))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(10.dp).background(dot, CircleShape))
+            Text(text, color = c.text, fontSize = HudType.Body, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+            if (device.isNotEmpty()) Text(" · $device", color = c.dim, fontSize = HudType.Body)
+        }
+    }
+}
+
+/** v1.9 (audit): data mesin dalam kotak sejajar (label kecil di atas, angka besar), kuning bila di luar batas. */
+@Composable
+private fun ObdStatGrid(stats: List<ObdStat>) {
+    val c = LocalSet.current
+    Row(Modifier.padding(top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (st in stats) {
+            Column(
+                Modifier.width(150.dp).background(c.card, RoundedCornerShape(14.dp))
+                    .border(if (st.warn) 2.dp else 1.dp, if (st.warn) StatWarn else c.line, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Text(st.label, color = c.dim, fontSize = HudType.Caption, maxLines = 1)
+                Text(st.value, color = if (st.warn) StatWarn else c.text, fontSize = HudType.H4, fontWeight = FontWeight.Bold,
+                    style = HudNumberStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
 @Composable
 private fun Value(label: String, value: String) {
     val c = LocalSet.current
     Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = c.dim, fontSize = HudType.Body, modifier = Modifier.width(300.dp))
+        Text(label, color = c.dim, fontSize = HudType.Body, modifier = Modifier.width(220.dp))
         Text(value, color = c.text, fontSize = HudType.Title, fontWeight = FontWeight.Bold)
     }
 }

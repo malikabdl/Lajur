@@ -96,7 +96,7 @@ fun NavCard(nav: NavState, pal: HudPalette, modifier: Modifier = Modifier, mini:
             .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f) }
             .widthIn(min = if (mini) 160.dp else 280.dp, max = maxW)
             .width(IntrinsicSize.Max)
-            .then(if (onClick != null && !mini) Modifier.pressable(onClick) else Modifier)
+            .then(if (onClick != null && !mini) Modifier.pressable(onClick = onClick) else Modifier)
             .shadow(if (near) 10.dp else 6.dp, shape, ambientColor = Color(0x55000000), spotColor = Color(0x66000000))
             .clip(shape)
             .background(pal.card)
@@ -143,7 +143,7 @@ fun StepList(nav: NavState, pal: HudPalette, onClose: () -> Unit, onStop: () -> 
             .background(pal.card)
     ) {
         Row(
-            Modifier.fillMaxWidth().height(52.dp).pressable(onClose).padding(horizontal = 20.dp),
+            Modifier.fillMaxWidth().height(52.dp).pressable(onClick = onClose).padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(tr("Next turns", "Belokan berikutnya"), color = pal.dim, fontSize = HudType.Caption, fontWeight = FontWeight.SemiBold,

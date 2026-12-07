@@ -372,8 +372,8 @@ class MainActivity : ComponentActivity() {
                             })
                         },
                         obdDevices = remember { com.customadas.util.ObdSpeedSource.pairedDevices() },
-                        obdStatus = app.speed.obd.status.name + app.speed.obd.deviceName.let { if (it.isEmpty()) "" else " ($it)" } +
-                            engineSummary(),
+                        obdStatus = app.speed.obd.status.name + app.speed.obd.deviceName.let { if (it.isEmpty()) "" else " ($it)" },
+                        obdStats = engineStats(),
                         liveLeadDistanceM = hud.leadDistanceM,
                         liveLaneWidthM = laneWidth,
                         onSave = { cal, adasCfg, prefs ->
@@ -536,15 +536,22 @@ class MainActivity : ComponentActivity() {
     /** Simpan prefs tampilan saja (tanpa efek samping applyPrefs seperti OBD/YOLO). */
     private fun setPrefs(p: AppPrefs) = app.settings.update(p)
 
-    /** v1.9: " · 88 °C · 820 rpm · 14.1 V · no fault codes" dari OBD (kosong bila belum ada data). */
-    private fun engineSummary(): String {
+    /** v1.9: data mesin OBD untuk Pengaturan (kosong bila belum ada data); batas peringatan = [EngineMonitor]. */
+    private fun engineStats(): List<com.customadas.ui.ObdStat> {
         val o = app.speed.obd
-        val parts = ArrayList<String>(4)
-        if (o.coolantC != Int.MIN_VALUE) parts.add("${o.coolantC} °C")
-        if (o.rpm >= 0) parts.add("${o.rpm} rpm")
-        if (!o.voltage.isNaN()) parts.add(com.customadas.util.fmt("%.1f V", o.voltage))
-        o.dtcs?.let { parts.add(if (it.isEmpty()) tr("no fault codes", "tanpa kode kerusakan") else it.joinToString(" ")) }
-        return if (parts.isEmpty()) "" else " · " + parts.joinToString(" · ")
+        val out = ArrayList<com.customadas.ui.ObdStat>(4)
+        if (o.coolantC != Int.MIN_VALUE) out.add(com.customadas.ui.ObdStat(tr("Coolant", "Suhu mesin"), "${o.coolantC} °C",
+            o.coolantC >= com.customadas.assist.EngineMonitor.HOT_C))
+        if (o.rpm >= 0) out.add(com.customadas.ui.ObdStat("RPM", o.rpm.toString()))
+        if (!o.voltage.isNaN()) {
+            val running = o.rpm >= com.customadas.assist.EngineMonitor.RUN_RPM
+            val low = if (running) o.voltage < com.customadas.assist.EngineMonitor.CHARGE_MIN_V
+                      else o.voltage < com.customadas.assist.EngineMonitor.BATTERY_MIN_V
+            out.add(com.customadas.ui.ObdStat(tr("Battery", "Aki"), com.customadas.util.fmt("%.1f V", o.voltage), low))
+        }
+        o.dtcs?.let { out.add(com.customadas.ui.ObdStat(tr("Fault codes", "Kode kerusakan"),
+            if (it.isEmpty()) tr("None", "Tidak ada") else it.joinToString(" "), it.isNotEmpty())) }
+        return out
     }
 
     /** Bulatkan koordinat ke 1e-5° (~1 m) supaya panel peta tidak di-recompose oleh derau GPS. */

@@ -8,13 +8,13 @@
 
 [Features](#-features) · [Demo](#-demo) · [Quick start](#-quick-start) · [Architecture](#%EF%B8%8F-architecture) · [Roadmap](#%EF%B8%8F-roadmap) · [FAQ](#-faq)
 
-![Version](https://img.shields.io/badge/version-1.7.0-2f7bff?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.9.0-2f7bff?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white)
 ![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-555?style=flat-square)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white)
 ![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white)
 ![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white)
-![Tests](https://img.shields.io/badge/unit%20tests-205%20passing-success?style=flat-square)
+![Tests](https://img.shields.io/badge/unit%20tests-229%20passing-success?style=flat-square)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)
 
 **Turn an ordinary dashcam and an Android head unit into a live 3D driver assistant —<br>
@@ -287,7 +287,7 @@ No accounts, generic User-Agent. Trips, incidents, and recordings are stored on 
 - [x] Rounded 3D models, weather effects, automatic headlights
 - [x] Traffic lights ("the light is green"), OSM speed cameras, OBD engine data (temperature, RPM, battery, fault codes)
 - [x] Agent-guided setup ([`PROMPT.md`](PROMPT.md)), device probe and device list
-- [ ] Road test of v1.2.2 – v1.7.0 on the TS10s
+- [ ] Road test of v1.2.2 – v1.9.0 on the TS10s
 - [ ] YOLO fine-tuned on Indonesian roads (motorbike-dense traffic, angkot)
 - [x] Any Android camera (Camera2) when there is no F-Vision dashcam: object detection only
 - [ ] Generic build: own lane detection, 64-bit

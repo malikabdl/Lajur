@@ -1,5 +1,14 @@
 package com.customadas.ui
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import com.customadas.util.fmt
 import com.customadas.util.tr
 
@@ -212,13 +221,19 @@ fun rememberClickSound(): () -> Unit {
 
 /** v1.3.1: tombol dengan efek tekan (mengecil 10 %) + bunyi klik. Letakkan SEBELUM background agar ikut mengecil. */
 @Composable
-fun Modifier.pressable(onClick: () -> Unit): Modifier {
+fun Modifier.pressable(label: String? = null, state: String? = null, onClick: () -> Unit): Modifier {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val sc by animateFloatAsState(if (pressed) 0.9f else 1f, tween(90), label = "press")
     val click = rememberClickSound()
+    // v1.9 (audit a11y): tombol ikon tanpa teks tetap punya nama & peran untuk TalkBack
     return this
         .graphicsLayer { scaleX = sc; scaleY = sc }
+        .semantics(mergeDescendants = true) {
+            role = Role.Button
+            if (label != null) contentDescription = label
+            if (state != null) stateDescription = state
+        }
         .clickable(interactionSource = src, indication = null) { click(); onClick() }
 }
 
@@ -279,12 +294,16 @@ fun HUDOverlay(
             val canList = nav != null && nav.upcoming.isNotEmpty()
             LaunchedEffect(stepsOpen) { if (stepsOpen) { kotlinx.coroutines.delay(STEPS_AUTO_CLOSE_MS); stepsOpen = false } }
             if (nav != null) {
-                val pos = Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp)
-                if (stepsOpen && canList) {
-                    StepList(nav, pal, onClose = { stepsOpen = false }, onStop = { stepsOpen = false; actions.onStopNav() },
-                        modifier = pos, maxWidth = navMaxW)
-                } else {
-                    NavCard(nav, pal, pos, maxWidth = navMaxW, onClick = if (canList) ({ stepsOpen = true }) else null)
+                // v1.9: peringatan asisten saat navigasi = kartu kedua tepat di bawah kartu belokan, selebar kartu itu
+                // (sumbu tengah kecepatan tetap bersih, tidak ada banner yang menimpa kartu).
+                CardStack(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp), gap = 10.dp) {
+                    if (stepsOpen && canList) {
+                        StepList(nav, pal, onClose = { stepsOpen = false }, onStop = { stepsOpen = false; actions.onStopNav() },
+                            maxWidth = navMaxW)
+                    } else {
+                        NavCard(nav, pal, maxWidth = navMaxW, onClick = if (canList) ({ stepsOpen = true }) else null)
+                    }
+                    AlertCard(state, pal)
                 }
             }
 
@@ -308,7 +327,8 @@ fun HUDOverlay(
                 }
                 ProblemChips(state, pal)
                 FcwBanner(state, blink, Modifier.padding(top = 6.dp), compact = false)
-                InfoBanner(state, pal, compact = false, modifier = Modifier.padding(top = 6.dp))
+                // saat navigasi banner tampil sebagai AlertCard di bawah kartu belokan
+                if (nav == null) InfoBanner(state, pal, compact = false, modifier = Modifier.padding(top = 6.dp))
             }
 
             // ---- Bawah: dock mengambang ----
@@ -432,7 +452,7 @@ private fun CompactHud(state: HudState, pal: HudPalette, blink: State<Float>, ac
         LeadTag(state, pal, small = true)
 
         Row(
-            Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 2.dp),
+            Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -443,9 +463,10 @@ private fun CompactHud(state: HudState, pal: HudPalette, blink: State<Float>, ac
             if (!wide) state.nav?.let { NavCard(it, pal, mini = true) }
         }
         if (wide) state.nav?.let { NavCard(it, pal, Modifier.align(Alignment.TopCenter).padding(top = 8.dp), mini = true) }
-        if (state.assist.recording) RecDot(pal, Modifier.align(Alignment.TopEnd).padding(top = 60.dp, end = 8.dp))
+        if (state.assist.recording) RecDot(pal, Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 12.dp))
 
-        GlassIconButton(HudIcon.FULLSCREEN, pal, 44.dp, Modifier.align(Alignment.TopEnd).padding(8.dp), actions.onFullscreen)
+        GlassIconButton(HudIcon.FULLSCREEN, pal, 44.dp, Modifier.align(Alignment.TopEnd).padding(12.dp),
+            tr("Full screen", "Layar penuh"), actions.onFullscreen)
 
         FcwBanner(state, blink, Modifier.align(Alignment.Center), compact = true)
         InfoBanner(state, pal, compact = true, modifier = Modifier.align(Alignment.Center))
@@ -505,6 +526,13 @@ private fun LimitSign(kmh: Int, over: Boolean, size: Dp, modifier: Modifier = Mo
     }
 }
 
+/** v1.9: warna aksen banner asisten per jenis. */
+private fun bannerAccent(kind: Int): Color = when (kind) {
+    AssistState.BANNER_LEAD, AssistState.BANNER_LIGHT -> HudGreen
+    AssistState.BANNER_REST, AssistState.BANNER_CAMERA, AssistState.BANNER_ENGINE -> HudAmber
+    else -> HudBlue
+}
+
 /** v1.2: banner info asisten (mobil depan jalan / istirahat / kejadian disimpan); v1.3.1: pudar masuk/keluar. */
 @Composable
 private fun InfoBanner(state: HudState, pal: HudPalette, compact: Boolean, modifier: Modifier) {
@@ -514,13 +542,7 @@ private fun InfoBanner(state: HudState, pal: HudPalette, compact: Boolean, modif
     if (visible) { last[0] = a.banner; last[1] = a.bannerKind }
     AnimatedVisibility(visible, modifier, enter = fadeIn(tween(200)) + scaleIn(tween(200), 0.92f),
         exit = fadeOut(tween(250))) {
-        val accent = when (last[1] as Int) {
-            AssistState.BANNER_LEAD -> HudGreen
-            AssistState.BANNER_REST -> HudAmber
-            AssistState.BANNER_LIGHT -> HudGreen
-            AssistState.BANNER_CAMERA, AssistState.BANNER_ENGINE -> HudAmber
-            else -> HudBlue
-        }
+        val accent = bannerAccent(last[1] as Int)
         Row(
             Modifier
                 .shadow(6.dp, RoundedCornerShape(16.dp))
@@ -536,6 +558,61 @@ private fun InfoBanner(state: HudState, pal: HudPalette, compact: Boolean, modif
     }
 }
 
+/**
+ * v1.9: kartu belokan + kartu di bawahnya. Anak pertama menentukan lebar; anak berikutnya diukur PERSIS selebar
+ * itu (bukan selebar teksnya sendiri), jadi kartu peringatan selalu sejajar dengan kartu belokan.
+ */
+@Composable
+private fun CardStack(modifier: Modifier, gap: Dp, content: @Composable () -> Unit) {
+    Layout(content, modifier) { ms, c ->
+        val loose = c.copy(minWidth = 0, minHeight = 0)
+        val first = ms.first().measure(loose)
+        val rest = ms.drop(1).map { it.measure(Constraints.fixedWidth(first.width).copy(maxHeight = loose.maxHeight)) }
+        val g = gap.roundToPx()
+        val h = first.height + rest.sumOf { if (it.height > 0) it.height + g else 0 }
+        layout(first.width, h) {
+            first.place(0, 0)
+            var y = first.height
+            for (p in rest) if (p.height > 0) { y += g; p.place(0, y); y += p.height }
+        }
+    }
+}
+
+/**
+ * v1.9: peringatan asisten saat navigasi — kartu sewarna kartu belokan, ikon bulat ber-tint di kolom ikon manuver
+ * (56 dp) dan teks di kolom teks, maks 2 baris seimbang. Sudut 20 dp sama dengan kartu belokan.
+ */
+@Composable
+private fun AlertCard(state: HudState, pal: HudPalette) {
+    val a = state.assist
+    val visible = a.banner.isNotEmpty() && state.fcwState == 0
+    val last = remember { arrayOf<Any>("", 0) }
+    if (visible) { last[0] = a.banner; last[1] = a.bannerKind }
+    AnimatedVisibility(visible, enter = fadeIn(tween(200)) + slideInVertically(tween(220)) { -it / 4 },
+        exit = fadeOut(tween(150))) {
+        val accent = bannerAccent(last[1] as Int)
+        val shape = RoundedCornerShape(20.dp)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .shadow(6.dp, shape, ambientColor = Color(0x55000000), spotColor = Color(0x66000000))
+                .background(pal.card, shape)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).background(accent.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(16.dp).background(accent, CircleShape))
+                }
+            }
+            Text(last[0] as String, color = pal.text, fontSize = HudType.Title, fontWeight = FontWeight.SemiBold,
+                lineHeight = 24.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(lineBreak = LineBreak.Heading),
+                modifier = Modifier.padding(start = 14.dp))
+        }
+    }
+}
+
 @Composable
 private fun RecDot(pal: HudPalette, modifier: Modifier) {
     Row(
@@ -543,7 +620,7 @@ private fun RecDot(pal: HudPalette, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(10.dp).background(HudRed, CircleShape))
-        Text("REC", color = pal.text, fontSize = HudType.Small, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+        Text("REC", color = pal.text, fontSize = HudType.Caption, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -559,7 +636,7 @@ private fun SpeedFloating(state: HudState, pal: HudPalette, modifier: Modifier =
         Row(modifier, verticalAlignment = Alignment.Bottom) {
             Text(v.roundToInt().toString(), color = col, fontSize = HudType.H1, lineHeight = 46.sp, fontFamily = SpeedFont,
                 style = HudNumberStyle.copy(shadow = Shadow(pal.speedGlow, Offset(0f, 2f), 12f)))
-            Text("km/h", color = pal.dim, fontSize = HudType.Small, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+            Text("km/h", color = pal.dim, fontSize = HudType.Caption, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
         }
     } else {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -654,7 +731,7 @@ private fun LeadTag(state: HudState, pal: HudPalette, small: Boolean) {
                     lineHeight = if (small) 18.sp else 20.sp)
                 if (kotlin.math.abs(last[3]) >= 1f) {
                     Text(String.format(Locale.US, "%+.0f km/h", last[3]).replace('-', '−'), color = pal.dim,
-                        fontSize = HudType.Small, style = HudNumberStyle, lineHeight = 14.sp)
+                        fontSize = HudType.Caption, style = HudNumberStyle, lineHeight = 16.sp)
                 }
             }
             Canvas(Modifier.size(width = 12.dp, height = 6.dp)) {
@@ -796,7 +873,7 @@ private fun DockButton(icon: HudIcon, label: String, active: Boolean, showLabel:
         Box(
             Modifier
                 .size(size)
-                .pressable(onClick)
+                .pressable(label, if (active) tr("on", "aktif") else null, onClick)
                 .background(if (active) pal.accent else idle, CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -804,18 +881,18 @@ private fun DockButton(icon: HudIcon, label: String, active: Boolean, showLabel:
             Canvas(Modifier.size(size * 0.42f)) { drawHudIcon(icon, c) }
         }
         AnimatedVisibility(showLabel, enter = fadeIn() + expandVertically(), exit = fadeOut(tween(400)) + shrinkVertically(tween(400))) {
-            Text(label, color = pal.dim, fontSize = HudType.Small, lineHeight = 14.sp, modifier = Modifier.padding(top = 2.dp))
+            Text(label, color = pal.dim, fontSize = HudType.Caption, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
 
 /** Tombol ikon kaca (mode kartu: ⛶). */
 @Composable
-private fun GlassIconButton(icon: HudIcon, pal: HudPalette, size: Dp, modifier: Modifier, onClick: () -> Unit) {
+private fun GlassIconButton(icon: HudIcon, pal: HudPalette, size: Dp, modifier: Modifier, label: String, onClick: () -> Unit) {
     Box(
         modifier
             .size(size)
-            .pressable(onClick)
+            .pressable(label, onClick = onClick)
             .shadow(4.dp, CircleShape)
             .background(pal.card, CircleShape),
         contentAlignment = Alignment.Center
@@ -824,18 +901,35 @@ private fun GlassIconButton(icon: HudIcon, pal: HudPalette, size: Dp, modifier: 
     }
 }
 
+/**
+ * v1.9 (audit): sakelar menu — status ditulis ("Nyala"/"Mati") + titik, bukan hanya warna isi (WCAG 1.4.1);
+ * lebar sama dengan [SheetTile] supaya grid menu rapi.
+ */
 @Composable
-private fun PillButton(label: String, active: Boolean, pal: HudPalette, onClick: () -> Unit) {
-    Box(
+private fun ToggleTile(label: String, on: Boolean, pal: HudPalette, onClick: () -> Unit) {
+    val stateText = if (on) tr("On", "Nyala") else tr("Off", "Mati")
+    Row(
         Modifier
+            .width(200.dp)
             .height(64.dp)
-            .widthIn(min = 64.dp)
-            .pressable(onClick)
-            .background(if (active) pal.accent else pal.segment, RoundedCornerShape(20.dp))
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center
+            .pressable(label, stateText, onClick)
+            .background(pal.segment, RoundedCornerShape(20.dp))
+            .padding(start = 16.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = if (active) Color.White else pal.text, fontSize = HudType.Title, fontWeight = FontWeight.Bold)
+        Text(label, color = pal.text, fontSize = HudType.Title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Row(
+            Modifier
+                .height(36.dp)
+                .background(if (on) pal.accent else Color.Transparent, RoundedCornerShape(18.dp))
+                .border(1.5.dp, if (on) pal.accent else pal.dim.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(8.dp).background(if (on) Color.White else pal.dim, CircleShape))
+            Text(stateText, color = if (on) Color.White else pal.dim, fontSize = HudType.Caption, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 6.dp))
+        }
     }
 }
 
@@ -868,10 +962,10 @@ private fun MenuSheet(state: HudState, pal: HudPalette, actions: HudActions, onC
         if (driving) {
             Text(tr("Full menu is available when the car is stopped", "Menu lengkap tersedia saat mobil berhenti"), color = pal.dim, fontSize = HudType.Body)
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("YOLO", state.yoloEnabled, pal, actions.onToggleYolo)
-                PillButton("ADAS", state.adasEnabled, pal, actions.onToggleAdas)
-                PillButton(tr("Map", "Peta"), state.mapVisible, pal, actions.onToggleMap)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ToggleTile("YOLO", state.yoloEnabled, pal, actions.onToggleYolo)
+                ToggleTile("ADAS", state.adasEnabled, pal, actions.onToggleAdas)
+                ToggleTile(tr("Map", "Peta"), state.mapVisible, pal, actions.onToggleMap)
             }
         }
         val a = state.assist
@@ -893,7 +987,7 @@ private fun SheetTile(title: String, sub: String, active: Boolean, pal: HudPalet
         Modifier
             .width(200.dp)
             .height(92.dp)
-            .pressable(onClick)
+            .pressable(onClick = onClick)
             .background(if (active) pal.accent else pal.segment, RoundedCornerShape(20.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween
