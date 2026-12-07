@@ -1,5 +1,29 @@
 # Lajur — Team Agent Contracts & Architecture
 
+## First: which job are you doing? / Pertama: tugas apa yang Anda kerjakan?
+
+For coding agents (Claude Code, Codex, Gemini CLI, Cursor, Copilot and others). `CLAUDE.md` and `GEMINI.md`
+import this file.
+
+| You were asked to | Do this |
+|---|---|
+| **Install Lajur on someone's head unit** (connect, check, build, install) | Read [`PROMPT.md`](PROMPT.md) ([Indonesian](PROMPT.id.md)) and follow it exactly on the real device. Use `scripts/probe.py` and `scripts/setup_vendor.py` instead of writing your own. |
+| **Add a tested device** to the list | Follow [`devices/README.md`](devices/README.md), then `python -I scripts/gen_device_table.py`. |
+| **Change the code** | Read on from §1. §2 and §3 are non-negotiable. |
+
+Rules that hold for every job, in brief:
+
+- **Parked only** when touching a head unit. Never uninstall, root, flash or remount; never open factory,
+  engineering or vehicle menus; every change to the device is logged with its undo command.
+- **Never read, print, copy or commit `license.properties`** or the app's `files/adas/` on a device. The owner
+  fills in their ADAS license themselves.
+- **Vendor files** (F-Vision `.so` / `.dat`) come only from the owner's own devices and are never downloaded,
+  uploaded, shared or committed. Read pulled APKs only with `python -I scripts/setup_vendor.py`.
+- **No identifiers in public files or issues:** serial numbers, IMEI, Wi-Fi names, IP addresses, locations.
+- **Do not weaken the build to make it pass:** `armeabi-v7a` only, `minSdk` 26, tests stay on, vendor checks stay on.
+
+---
+
 **Project**: Lajur — ADAS buatan sendiri dengan YOLOv8 + tampilan 3D bird's-eye  
 **Target Hardware**: Topway TS10s (Unisoc UIS7862, Android 12, API 31, 32-bit armeabi-v7a)  
 **Dashcam**: F-Vision UVC 1280x720 dengan lisensi ADAS per perangkat (`license.properties`, gitignored)  

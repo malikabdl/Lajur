@@ -29,8 +29,18 @@ deteksi objek, peringatan tabrakan & keluar lajur, navigasi, dan asisten yang be
   <br><sub>Render pratinjau PC pada resolusi head unit 2000×1200 — bukan rekaman perangkat.</sub>
 </div>
 
+## 🧭 Mulai dari sini
+
+| Anda punya | Ke mana |
+|---|---|
+| **Agent AI coding** (Claude Code, Codex, Gemini CLI, Cursor…) dan head unit Android | [Pasang dengan agent AI](#-pasang-dengan-agent-ai): tempel [`PROMPT.id.md`](PROMPT.id.md). Agent memeriksa head unit dan dashcam Anda, memilih tingkat, lalu memasang Lajur — selalu bertanya sebelum mengubah apa pun. |
+| **Topway TS10s + dashcam F-Vision**, tanpa agent | [Cara manual](#cara-manual), lalu [Kamera & ADAS langsung](#kamera--adas-langsung-khusus-pemilik-f-vision). |
+| **Head unit atau dashcam lain** | Lihat [Perangkat yang didukung](#perangkat-yang-didukung), jalankan `python -I scripts/probe.py`, lalu kirim [laporan perangkat](https://github.com/malikabdl/Lajur/issues/new?template=device_report.yml). |
+| **Sekadar ingin lihat** | [Demo](#-demo) di bawah. |
+
 ## 📑 Daftar isi
 
+- [Mulai dari sini](#-mulai-dari-sini)
 - [Kenapa Lajur?](#-kenapa-lajur)
 - [Fitur](#-fitur)
 - [Demo](#-demo)
@@ -106,11 +116,46 @@ Galeri lengkap: [`docs/preview/galeri_ui.html`](docs/preview/galeri_ui.html) (bu
 | Kamera | Dashcam USB F-Vision, 1280×720, dengan lisensi ADAS sendiri |
 | Opsional | Adaptor OBD-II ELM327 Bluetooth untuk kecepatan yang lebih tepat |
 
-> [!IMPORTANT]
-> Saat ini Lajur hanya untuk **TS10s + dashcam F-Vision**: akses kamera dan deteksi lajur memakai pustaka native
-> F-Vision berlisensi per perangkat. Dashcam lain belum didukung. **Mode DEMO** berjalan tanpa kamera.
+### Perangkat yang didukung
+
+Lajur butuh Android 8.0+ yang bisa menjalankan app ARM 32-bit (`armeabi-v7a`). Fitur yang jalan tergantung kameranya:
+
+| Tingkat | Yang dibutuhkan | Yang didapat |
+|---|---|---|
+| **0 · coba** | Head unit atau HP apa pun yang kompatibel | DEMO, replay sesi, tampilan 3D, navigasi, cuaca |
+| **1 · kamera** | Kamera USB umum atau kamera HP | *Belum ada — masuk [rencana](#%EF%B8%8F-rencana)* |
+| **2 · penuh** | Dashcam USB F-Vision, file vendornya, dan lisensi ADAS dashcam itu sendiri | Kamera langsung, peringatan lajur & tabrakan, YOLO, semua fitur |
+
+Head unit yang sudah dicoba (dari [`devices/`](devices/)):
+
+<!-- devices:start -->
+| Head unit | Android · SoC | Dashcam | Tingkat | Status | Diuji |
+|---|---|---|---|---|---|
+| [Topway TS10s](devices/topway-ts10s/) | 12 · Unisoc UIS7862 | F-Vision USB (1902:3241) | 2 · penuh | ✅ jalan | 1.2.1 · 2026-12-06 |
+<!-- devices:end -->
+
+Sudah mencoba di perangkat lain? Kirim [laporan perangkat](https://github.com/malikabdl/Lajur/issues/new?template=device_report.yml) — nanti jadi baris baru di sini.
 
 ## 🚀 Mulai cepat
+
+### 🤖 Pasang dengan agent AI
+
+Clone repo ini, buka agent coding Anda (yang bisa menjalankan perintah shell) di folder itu, di komputer yang
+terhubung ke head unit lewat ADB, lalu tempel prompt dari [`PROMPT.id.md`](PROMPT.id.md) dengan nama head unit dan
+dashcam Anda. Agent akan:
+
+1. tersambung lewat ADB dan menjalankan pemeriksaan baca-saja [`scripts/probe.py`](scripts/probe.py);
+2. mencadangkan daftar paket dan pengaturan, serta mencatat cara membatalkan setiap perubahan;
+3. memilih tingkat yang didukung perangkat Anda; untuk dashcam F-Vision, file vendor ditarik dari head unit
+   **milik Anda sendiri** (`setup_vendor.py --from-device`);
+4. build, pasang, dan memeriksa Lajur lewat screenshot dan log, lalu menutup ADB lagi.
+
+Agent bertanya sebelum mengubah apa pun di head unit dan tidak pernah membaca lisensi ADAS Anda — itu Anda isi sendiri.
+
+> [!WARNING]
+> Lakukan semua ini saat mobil **parkir**.
+
+### Cara manual
 
 ```powershell
 # 1. Toolchain: JDK 17, Android SDK, NDK
@@ -132,7 +177,8 @@ Pustaka native dan model F-Vision / adasplus **tidak disertakan** — milik peme
 F-Vision milik Anda sendiri, lalu isi lisensi ADAS dashcam Anda:
 
 ```powershell
-python -I scripts\setup_vendor.py --source path\to\fvision.apk --source path\to\file_adas
+python -I scripts\setup_vendor.py --from-device          # tarik dari head unit Anda lewat ADB
+python -I scripts\setup_vendor.py --source path\to\fvision.apk --source path\to\file_adas   # atau dari file
 Copy-Item license.properties.example license.properties   # lalu isi dengan lisensi Anda
 ```
 
@@ -206,6 +252,8 @@ dan render. Kontrak dan catatan teknis per versi ada di [`AGENTS.md`](AGENTS.md)
 | `autolabel.py` · `dataset_report.py` · `finetune_yolo.py` · `colab_finetune.ipynb` | Dataset jalan Indonesia → fine-tune |
 | `session_view.py` | Rekaman sesi → MP4 beranotasi |
 | `verify_jni_contract.py` | Cek tanda tangan JNI terhadap pustaka native |
+| `probe.py` · `setup_vendor.py` | Pemeriksaan perangkat baca-saja dan tingkat dukungan · pasang file vendor dari perangkat atau APK Anda |
+| `gen_device_table.py` | Bangun ulang tabel perangkat dari `devices/*/device.json` |
 
 ## 🔒 Privasi
 
@@ -228,6 +276,7 @@ Tanpa akun, User-Agent generik. Perjalanan, kejadian, dan rekaman hanya disimpan
 - [x] Asisten pintar: batas kecepatan, mobil depan jalan, istirahat, kejadian, perjalanan
 - [x] UI modern, kartu homescreen & widget
 - [x] Model 3D sudut tumpul, efek cuaca, lampu otomatis
+- [x] Setup dipandu agent ([`PROMPT.id.md`](PROMPT.id.md)), pemeriksaan perangkat, dan daftar perangkat
 - [ ] Uji jalan v1.2.2 – v1.7.0 di TS10s
 - [ ] YOLO di-fine-tune untuk jalan Indonesia (motor padat, angkot)
 - [ ] Versi umum: kamera USB/HP apa pun, deteksi lajur sendiri, 64-bit

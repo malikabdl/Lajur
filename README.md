@@ -29,8 +29,18 @@ object detection, collision & lane warnings, navigation, and a co-driver that sp
   <br><sub>PC preview renders at the head unit's 2000×1200 resolution — not device recordings.</sub>
 </div>
 
+## 🧭 Start here
+
+| You have | Go to |
+|---|---|
+| **An AI coding agent** (Claude Code, Codex, Gemini CLI, Cursor…) and an Android head unit | [Set up with an AI agent](#-set-up-with-an-ai-agent): paste [`PROMPT.md`](PROMPT.md). The agent checks your head unit and dashcam, picks a tier and installs Lajur, asking before every change. |
+| **A Topway TS10s + F-Vision dashcam**, no agent | [By hand](#by-hand), then [Live camera & ADAS](#live-camera--adas-f-vision-owners-only). |
+| **Another head unit or dashcam** | Check [Supported devices](#supported-devices), run `python -I scripts/probe.py`, and send a [device report](https://github.com/malikabdl/Lajur/issues/new?template=device_report.yml). |
+| **Just curious** | The [demo](#-demo) below. |
+
 ## 📑 Contents
 
+- [Start here](#-start-here)
 - [Why Lajur?](#-why-lajur)
 - [Features](#-features)
 - [Demo](#-demo)
@@ -106,11 +116,45 @@ Full gallery: [`docs/preview/galeri_ui.html`](docs/preview/galeri_ui.html) (open
 | Camera | F-Vision USB dashcam, 1280×720, with its own ADAS license |
 | Optional | ELM327 Bluetooth OBD-II adapter for precise speed |
 
-> [!IMPORTANT]
-> Lajur currently targets the **TS10s + F-Vision dashcam** only: camera access and lane detection use F-Vision's
-> per-device-licensed native libraries. Other dashcams are not supported yet. **DEMO mode** runs without any camera.
+### Supported devices
+
+Lajur needs Android 8.0+ that can run 32-bit ARM apps (`armeabi-v7a`). What works depends on the camera:
+
+| Tier | You need | You get |
+|---|---|---|
+| **0 · try it** | Any compatible head unit or phone | DEMO, session replay, 3D view, navigation, weather |
+| **1 · camera** | A generic USB or phone camera | *Not yet — on the [roadmap](#%EF%B8%8F-roadmap)* |
+| **2 · full** | F-Vision USB dashcam, its vendor files and its own ADAS license | Live camera, lane & collision warnings, YOLO, everything |
+
+Head units people have run Lajur on (from [`devices/`](devices/)):
+
+<!-- devices:start -->
+| Head unit | Android · SoC | Dashcam | Tier | Status | Tested |
+|---|---|---|---|---|---|
+| [Topway TS10s](devices/topway-ts10s/) | 12 · Unisoc UIS7862 | F-Vision USB (1902:3241) | 2 · full | ✅ works | 1.2.1 · 2026-12-06 |
+<!-- devices:end -->
+
+Tried it on something else? Send a [device report](https://github.com/malikabdl/Lajur/issues/new?template=device_report.yml) — it adds a row here.
 
 ## 🚀 Quick start
+
+### 🤖 Set up with an AI agent
+
+Clone this repo, open your coding agent (one that can run shell commands) in it on a computer that reaches the head
+unit over ADB, and paste the prompt from [`PROMPT.md`](PROMPT.md) with your head unit and dashcam filled in. The agent:
+
+1. connects over ADB and runs the read-only check [`scripts/probe.py`](scripts/probe.py);
+2. backs up the package list and settings, and writes a restore list for anything it changes;
+3. picks the tier your hardware supports, and for an F-Vision dashcam pulls the vendor files from **your own**
+   head unit (`setup_vendor.py --from-device`);
+4. builds, installs and verifies Lajur with screenshots and logs, then closes ADB again.
+
+It asks before anything that changes the head unit and never reads your ADAS license — you fill that in yourself.
+
+> [!WARNING]
+> Do all of this with the car **parked**.
+
+### By hand
 
 ```powershell
 # 1. Toolchain: JDK 17, Android SDK, NDK
@@ -132,7 +176,8 @@ The F-Vision / adasplus native libraries and models are **not included** — the
 from your own copy of the F-Vision app, then add your dashcam's ADAS license:
 
 ```powershell
-python -I scripts\setup_vendor.py --source path\to\fvision.apk --source path\to\adas_files
+python -I scripts\setup_vendor.py --from-device          # pulls them from your head unit over ADB
+python -I scripts\setup_vendor.py --source path\to\fvision.apk --source path\to\adas_files   # or from files
 Copy-Item license.properties.example license.properties   # then fill in your own license
 ```
 
@@ -206,6 +251,8 @@ perception and rendering. Contracts and per-version engineering notes live in [`
 | `autolabel.py` · `dataset_report.py` · `finetune_yolo.py` · `colab_finetune.ipynb` | Indonesian road dataset → fine-tuning |
 | `session_view.py` | Recorded session → annotated MP4 |
 | `verify_jni_contract.py` | Check JNI signatures against the native libraries |
+| `probe.py` · `setup_vendor.py` | Read-only device check and support tier · install vendor files from your device or APK |
+| `gen_device_table.py` | Rebuild the supported-devices tables from `devices/*/device.json` |
 
 ## 🔒 Privacy
 
@@ -228,6 +275,7 @@ No accounts, generic User-Agent. Trips, incidents, and recordings are stored on 
 - [x] Smart co-driver: speed limits, lead-car departure, rest, incidents, trips
 - [x] Modern UI, home-screen card & widget
 - [x] Rounded 3D models, weather effects, automatic headlights
+- [x] Agent-guided setup ([`PROMPT.md`](PROMPT.md)), device probe and device list
 - [ ] Road test of v1.2.2 – v1.7.0 on the TS10s
 - [ ] YOLO fine-tuned on Indonesian roads (motorbike-dense traffic, angkot)
 - [ ] Generic build: any USB/phone camera, own lane detection, 64-bit

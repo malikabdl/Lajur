@@ -1,0 +1,13 @@
+{
+  "name": "Topway TS10s",
+  "soc": "Unisoc UIS7862",
+  "android": "12",
+  "abi": "armeabi-v7a",
+  "display": "2000x1200 @ 240 dpi",
+  "dashcam": "F-Vision USB (1902:3241)",
+  "tier": 2,
+  "status": "works",
+  "lajur_version": "1.2.1",
+  "tested": "2026-12-06",
+  "notes": "Reference device. Tested parked; road tests and v1.2.2+ pending."
+}

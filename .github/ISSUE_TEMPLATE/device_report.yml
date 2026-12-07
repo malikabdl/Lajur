@@ -1,0 +1,67 @@
+name: Device report
+description: Lajur on a head unit or dashcam — working, partly working, or not at all.
+title: "[Device] Brand Model (Android version)"
+labels: ["device"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports like this build the [supported devices](https://github.com/malikabdl/Lajur/tree/main/devices) list.
+        Run the read-only check first: `python -I scripts/probe.py --json` (see [PROMPT.md](https://github.com/malikabdl/Lajur/blob/main/PROMPT.md)).
+        **Never** paste `license.properties`, ADAS license values, serial numbers, IMEI, Wi-Fi names, IP addresses
+        or screenshots that show your location.
+  - type: input
+    id: head_unit
+    attributes:
+      label: Head unit
+      description: Brand and model as sold.
+      placeholder: Topway TS10s
+    validations:
+      required: true
+  - type: input
+    id: dashcam
+    attributes:
+      label: Dashcam
+      description: Brand and model, or "none".
+      placeholder: F-Vision USB dashcam
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: How far did you get?
+      options:
+        - Could not connect over ADB
+        - Probe says not supported
+        - Installed, DEMO / replay works (tier 0)
+        - Live camera works, ADAS does not
+        - Everything works (tier 2)
+        - Something broke
+    validations:
+      required: true
+  - type: textarea
+    id: probe
+    attributes:
+      label: Probe output
+      description: "Output of `python -I scripts/probe.py --json`. Read it before posting."
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lajur version or commit
+      placeholder: 1.7.0-ui
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Set up with
+      options:
+        - An AI agent using PROMPT.md
+        - By hand
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened
+      description: What you did, what the head unit did, what you expected. Relevant logcat lines help.
+      render: shell

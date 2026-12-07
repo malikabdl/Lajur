@@ -44,3 +44,8 @@ datasets/
 # Cache Python
 __pycache__/
 *.pyc
+
+# Agent-guided setup (PROMPT.md): device backups, screenshots, notes — never commit
+backup/
+shots/
+work/

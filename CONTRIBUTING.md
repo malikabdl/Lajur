@@ -20,6 +20,16 @@ APK with `scripts/setup_vendor.py` (see [THIRD_PARTY.md](THIRD_PARTY.md)).
 Every pull request must pass `testDebugUnitTest` and `assembleDebug` (CI runs both).
 Add or update unit tests for logic you change.
 
+## Device reports
+
+Tried Lajur on another head unit or dashcam? That is one of the most useful contributions. Run
+`python -I scripts/probe.py --json` (read-only, leaves out identifiers) and open a **Device report** issue, or
+add `devices/<brand>-<model>/` as [`devices/README.md`](devices/README.md) describes and run
+`python -I scripts/gen_device_table.py`. Python checks: `python -I -m unittest discover -s scripts -p "test_*.py"`.
+
+Using a coding agent? [`PROMPT.md`](PROMPT.md) is the setup procedure and [`AGENTS.md`](AGENTS.md) routes
+agents to the right job.
+
 ## Project rules (non-negotiable)
 
 These come from `AGENTS.md` §2–3:
