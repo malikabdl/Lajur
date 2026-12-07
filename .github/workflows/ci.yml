@@ -34,13 +34,13 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Set up Android SDK
+      # The action's default package list includes the obsolete "tools" package, which
+      # current cmdline-tools no longer provide, so pass the exact packages we need.
+      - name: Set up Android SDK (platform, build-tools, NDK, CMake)
         uses: android-actions/setup-android@v3
-
-      - name: Install SDK platform, build-tools, NDK and CMake
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS" "$ANDROID_NDK" "$ANDROID_CMAKE"
+        with:
+          packages: "platform-tools ${{ env.ANDROID_PLATFORM }} ${{ env.ANDROID_BUILD_TOOLS }} ${{ env.ANDROID_NDK }} ${{ env.ANDROID_CMAKE }}"
+          log-accepted-android-sdk-licenses: false
 
       - name: Check that no credentials or vendor files are present
         run: |
