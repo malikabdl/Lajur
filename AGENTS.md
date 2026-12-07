@@ -27,7 +27,7 @@ Rules that hold for every job, in brief:
 **Project**: Lajur — ADAS buatan sendiri dengan YOLOv8 + tampilan 3D bird's-eye  
 **Target Hardware**: Topway TS10s (Unisoc UIS7862, Android 12, API 31, 32-bit armeabi-v7a)  
 **Dashcam**: F-Vision UVC 1280x720 dengan lisensi ADAS per perangkat (`license.properties`, gitignored)  
-**Status**: v1.8.0 — app dua bahasa (English bawaan, Indonesia di Pengaturan → Tampilan: layar, suara, petunjuk belok); 212 unit test di atas v1.7.0 — lampu mobil menyala di 3D (otomatis malam/terowongan) + efek cuaca layar (hujan, gerimis, kabut, mendung, badai petir, salju) dari Open-Meteo; 205 unit test di atas v1.6.1 — model 3D bersudut tumpul (badan membulat, ban silinder, kepala bulat, kaca depan miring) + LOD jarak (> 27 m kotak); 189 unit test di atas v1.5.0 — perbaikan cari alamat (variasi alamat Indonesia, keyboard, pesan galat) + 5 pola kit Figma kedua (daftar belokan, kompas/zoom peta, jam, Pengaturan dijeda saat berkendara, stepper) + banner FCW di atas kartu belokan, di atas v1.4.0 — 6 pola dari kit Figma (skala huruf tetap, kartu belokan netral + "lalu …", tujuan cepat di peta, tombol Akhiri, Pengaturan 8 grup + cari) di atas v1.3.1 — 18 perbaikan UX (gestur, tepi peringatan, menu terkunci saat jalan, tema halus, layar pembuka) di atas UI modern v1.3.0 (langit gradien, bayangan ego, karpet memudar, sorot + tag mobil depan, HUD melayang & dock ikon) di atas asisten pintar v1.2 & mode kartu v1.1; v1.2.1 diuji di TS10s saat parkir (§10.16); v1.2.2–v1.7 belum diuji di perangkat
+**Status**: v1.8.1 — APK rilis bertanda tangan kunci Lajur (§10.25); v1.8.0 — app dua bahasa (English bawaan, Indonesia di Pengaturan → Tampilan: layar, suara, petunjuk belok); 212 unit test di atas v1.7.0 — lampu mobil menyala di 3D (otomatis malam/terowongan) + efek cuaca layar (hujan, gerimis, kabut, mendung, badai petir, salju) dari Open-Meteo; 205 unit test di atas v1.6.1 — model 3D bersudut tumpul (badan membulat, ban silinder, kepala bulat, kaca depan miring) + LOD jarak (> 27 m kotak); 189 unit test di atas v1.5.0 — perbaikan cari alamat (variasi alamat Indonesia, keyboard, pesan galat) + 5 pola kit Figma kedua (daftar belokan, kompas/zoom peta, jam, Pengaturan dijeda saat berkendara, stepper) + banner FCW di atas kartu belokan, di atas v1.4.0 — 6 pola dari kit Figma (skala huruf tetap, kartu belokan netral + "lalu …", tujuan cepat di peta, tombol Akhiri, Pengaturan 8 grup + cari) di atas v1.3.1 — 18 perbaikan UX (gestur, tepi peringatan, menu terkunci saat jalan, tema halus, layar pembuka) di atas UI modern v1.3.0 (langit gradien, bayangan ego, karpet memudar, sorot + tag mobil depan, HUD melayang & dock ikon) di atas asisten pintar v1.2 & mode kartu v1.1; v1.2.1 diuji di TS10s saat parkir (§10.16); v1.2.2–v1.7 belum diuji di perangkat
 
 ---
 
@@ -864,3 +864,13 @@ Permintaan pengguna: bahasa Inggris di app, bisa diganti lewat Pengaturan, **def
 
 - **Aturan**: setiap teks yang dilihat pengemudi ditulis dua bahasa di tempat dipakai: `tr("English", "Indonesia")`. `val` tingkat atas/objek yang memakai `tr()` WAJIB `get()` (bukan `const`/nilai sekali hitung). Tes JVM yang mengharapkan teks Indonesia memasang `I18n.lang = AppLang.ID` di `@Before` dan mengembalikan EN di `@After`; `I18nTest` menjaga sisi English.
 - versionCode 23, `1.8.0-ui`; 212 unit test.
+
+### 10.25 Rilis bertanda tangan v1.8.1 (2026-12-07)
+- `app/build.gradle.kts`: `signingConfigs.release` dibaca dari file properti di LUAR repo (env `LAJUR_KEYSTORE_PROPERTIES`,
+  atau `keystore.properties` di root yang di-gitignore; isi `storeFile/storePassword/keyAlias/keyPassword`). Tanpa file itu
+  build rilis memakai kunci debug → repo publik & CI tetap build. Keystore pemilik: `%USERPROFILE%\.lajur\` (RSA 4096,
+  alias `lajur`, sertifikat `CN=Lajur`, SHA-256 `1eb0a851…f71e`). **Hilang = rilis berikutnya tidak bisa jadi update** → cadangkan.
+- Lint: hanya `ExpiredTargetSdkVersion` yang dimatikan (targetSdk 29 wajib, APK sideload); `lintVitalRelease` lain tetap jalan.
+- APK rilis publik WAJIB dibangun dari klon `Lajur-public` (tanpa vendor/lisensi), lalu dicek: `unzip -l` tanpa
+  `libAdasLib/libuvccamera-lib/libcrypto`/`.dat`, `apksigner verify --print-certs` = `CN=Lajur`. `publish_public.py` menolak `keystore.properties`.
+- versionCode 24, `1.8.1`.
