@@ -21,6 +21,18 @@ fun licenseValue(key: String): String {
     return "\"" + raw.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
 
+// ---------------------------------------------------------------------------
+// Kunci tanda tangan rilis (v1.8.1). Dibaca dari file properti di LUAR repo:
+// env LAJUR_KEYSTORE_PROPERTIES, atau <root>/keystore.properties (gitignored).
+// Isi: storeFile, storePassword, keyAlias, keyPassword. Tanpa file ini build
+// rilis memakai kunci debug (repo publik & CI tetap bisa build).
+// ---------------------------------------------------------------------------
+val signingProps: Properties? = run {
+    val path = System.getenv("LAJUR_KEYSTORE_PROPERTIES")
+    val f = if (!path.isNullOrBlank()) file(path) else rootProject.file("keystore.properties")
+    if (f.exists()) Properties().apply { f.inputStream().use { load(it) } } else null
+}
+
 android {
     namespace = "com.customadas"
     compileSdk = 34
@@ -34,8 +46,8 @@ android {
         // (VSFILE kamera F-Vision) lewat legacy external storage, sama seperti
         // F-Vision asli (targetSdk 26). APK ini sideload, bukan Play Store.
         targetSdk = 29
-        versionCode = 23
-        versionName = "1.8.0-ui"
+        versionCode = 24
+        versionName = "1.8.1"
 
         ndk {
             // HANYA 32-bit! TS10s = Unisoc UIS7862 + library F-Vision hanya armeabi-v7a
@@ -55,6 +67,23 @@ android {
         buildConfigField("String", "ADAS_UUID", licenseValue("adas.uuid"))
     }
 
+    signingConfigs {
+        if (signingProps != null) {
+            create("release") {
+                storeFile = file(signingProps.getProperty("storeFile"))
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
+    }
+
+    lint {
+        // targetSdk 29 wajib (akses USB-storage mentah dashcam, lihat defaultConfig); APK sideload,
+        // bukan Google Play. Hanya aturan Play ini yang dimatikan; pemeriksaan lint lain tetap jalan.
+        disable += "ExpiredTargetSdkVersion"
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -62,8 +91,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Untuk sideload pribadi: pakai debug keystore agar bisa langsung di-install.
-            signingConfig = signingConfigs.getByName("debug")
+            // Kunci rilis bila tersedia (lihat signingProps), selain itu kunci debug.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
         debug {
             isMinifyEnabled = false

@@ -29,6 +29,7 @@ yolo-export/
 # Kunci tanda tangan
 *.jks
 *.keystore
+keystore.properties
 
 # File vendor F-Vision/adasplus — milik pemegang haknya, TIDAK ikut repo publik.
 # Pasang dengan: python -I scripts/setup_vendor.py --source <APK/folder F-Vision>

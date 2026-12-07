@@ -36,6 +36,7 @@ DENY = [
     "local.properties",
     "*.jks",
     "*.keystore",
+    "keystore.properties",
     "*.pyc",
     "*/__pycache__/*",
 ]
