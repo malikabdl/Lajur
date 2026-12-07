@@ -517,6 +517,8 @@ private fun InfoBanner(state: HudState, pal: HudPalette, compact: Boolean, modif
         val accent = when (last[1] as Int) {
             AssistState.BANNER_LEAD -> HudGreen
             AssistState.BANNER_REST -> HudAmber
+            AssistState.BANNER_LIGHT -> HudGreen
+            AssistState.BANNER_CAMERA, AssistState.BANNER_ENGINE -> HudAmber
             else -> HudBlue
         }
         Row(
@@ -927,7 +929,7 @@ private fun Splash(state: HudState, pal: HudPalette, onSkip: () -> Unit) {
 }
 
 private fun splashStatus(s: HudState): String = when {
-    s.cameraStatus == FVisionCamera.Status.USB_PERMISSION -> tr("Allow USB access to the dashcam", "Izinkan akses USB dashcam")
+    s.cameraStatus == FVisionCamera.Status.USB_PERMISSION -> s.cameraMessage.ifEmpty { tr("Allow USB access to the dashcam", "Izinkan akses USB dashcam") }
     s.cameraStatus == FVisionCamera.Status.NOT_FOUND -> tr("Dashcam not found — tap to continue", "Dashcam tidak ditemukan — ketuk untuk lanjut")
     s.cameraStatus == FVisionCamera.Status.OPEN_FAILED -> tr("Dashcam failed to open — retrying…", "Dashcam gagal dibuka — mencoba lagi…")
     s.cameraStatus == FVisionCamera.Status.LIB_LOAD_FAILED -> tr("Camera library failed to load", "Pustaka kamera gagal dimuat")

@@ -285,10 +285,12 @@ No accounts, generic User-Agent. Trips, incidents, and recordings are stored on 
 - [x] Smart co-driver: speed limits, lead-car departure, rest, incidents, trips
 - [x] Modern UI, home-screen card & widget
 - [x] Rounded 3D models, weather effects, automatic headlights
+- [x] Traffic lights ("the light is green"), OSM speed cameras, OBD engine data (temperature, RPM, battery, fault codes)
 - [x] Agent-guided setup ([`PROMPT.md`](PROMPT.md)), device probe and device list
 - [ ] Road test of v1.2.2 – v1.7.0 on the TS10s
 - [ ] YOLO fine-tuned on Indonesian roads (motorbike-dense traffic, angkot)
-- [ ] Generic build: any USB/phone camera, own lane detection, 64-bit
+- [x] Any Android camera (Camera2) when there is no F-Vision dashcam: object detection only
+- [ ] Generic build: own lane detection, 64-bit
 - [x] English UI option (default; Indonesian in Settings → Display)
 
 ## ❓ FAQ

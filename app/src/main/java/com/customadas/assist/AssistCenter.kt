@@ -43,6 +43,11 @@ class AssistCenter(private val app: CustomAdasApplication) {
     private val trigger = EventTrigger()
     private val fatigue = FatigueMonitor()
     private val trip = TripTracker()
+    private val lights = TrafficLightMonitor()
+    private val cameraAlerter = SpeedCameraAlerter()
+    private val engine = EngineMonitor()
+    private val camDist = FloatArray(1)
+    private var leadFiredMs = Long.MIN_VALUE / 2
     private var prevFcw = 0
     private var prevLdw = 0
     private var bannerText = ""
@@ -64,6 +69,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
         running = true
         sounder.start()
         policy.reset(); limitTracker.reset(); lead.reset(); trigger.reset()
+        lights.reset(); cameraAlerter.reset(); engine.reset()
         events.start()
         handler.post(tick)
     }
@@ -122,6 +128,61 @@ class AssistCenter(private val app: CustomAdasApplication) {
             if (lead.update(ego, leadDist, fcw, now)) {
                 if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(AlertPhrases.LEAD_DEPARTED) }
                 banner(AlertPhrases.LEAD_DEPARTED, AssistState.BANNER_LEAD, now, 4000L)
+                leadFiredMs = now
+            }
+        }
+
+        // ---- 3b. lampu lalu lintas (v1.9) ----
+        if (prefs.greenLight || prefs.redLightWarning) {
+            val fresh = System.nanoTime() - p.lightNs < LIGHT_STALE_NS && !p.replay.isRunning
+            val color = if (fresh) p.lightColor else TrafficLightColor.NONE
+            when (lights.update(color, if (fresh) p.lightHeight else 0f, ego, prefs.redLightWarning, now)) {
+                TrafficLightMonitor.Alert.GREEN_GO -> if (prefs.greenLight && now - leadFiredMs > 5000L) {
+                    if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(AlertPhrases.GREEN_LIGHT) }
+                    banner(AlertPhrases.GREEN_LIGHT, AssistState.BANNER_LIGHT, now, 4000L)
+                }
+                TrafficLightMonitor.Alert.RED_AHEAD -> if (fcw == 0) {
+                    if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(AlertPhrases.RED_LIGHT) }
+                    banner(AlertPhrases.RED_LIGHT, AssistState.BANNER_ENGINE, now, 3000L)
+                }
+                TrafficLightMonitor.Alert.NONE -> Unit
+            }
+        } else lights.reset()
+
+        // ---- 3c. kamera kecepatan OSM (v1.9, 2 Hz) ----
+        if (prefs.speedCameras && n % 5 == 2 && sp.hasLocation && sp.hasBearing && ego >= SpeedCameraAlerter.MIN_KMH) {
+            if (!prefs.speedLimit && n % 20 == 2) {
+                app.mapRoads.update(sp.lat, sp.lon, allowDownload = prefs.mapEnabled && !app.thermal.level.lowPoly)
+            }
+            val cams = app.mapRoads.cameras.get()
+            if (cams != null && cams.count > 0) {
+                val i = SpeedCameraMatcher.ahead(cams,
+                    RoadGeometry.eastM(sp.lon, cams.originLon, cams.originLat).toFloat(),
+                    RoadGeometry.northM(sp.lat, cams.originLat).toFloat(), sp.bearingDeg, camDist)
+                if (i >= 0 && cameraAlerter.update(cams.lat[i], cams.lon[i], camDist[0], ego, now) && fcw == 0) {
+                    val text = AlertPhrases.speedCamera(camDist[0].toInt(), cams.maxKmh[i])
+                    if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(text) }
+                    banner(text, AssistState.BANNER_CAMERA, now, 6000L)
+                }
+            }
+        }
+
+        // ---- 3d. mesin dari OBD (v1.9, 1 Hz) ----
+        if (prefs.engineAlerts && prefs.obdEnabled && n % 10 == 4) {
+            val o = sp.obd
+            val stale = android.os.SystemClock.elapsedRealtime() - o.engineUpdateMs > ENGINE_STALE_MS
+            val a = engine.update(if (stale) Int.MIN_VALUE else o.coolantC, if (stale) -1 else o.rpm,
+                if (stale) Float.NaN else o.voltage, o.dtcs, now)
+            val text = when (a) {
+                is EngineMonitor.Alert.Hot -> AlertPhrases.coolantHot(a.celsius)
+                EngineMonitor.Alert.ChargingLow -> AlertPhrases.CHARGING_LOW
+                EngineMonitor.Alert.BatteryLow -> AlertPhrases.BATTERY_LOW
+                is EngineMonitor.Alert.Dtc -> AlertPhrases.checkEngine(a.code)
+                null -> null
+            }
+            if (text != null && fcw == 0) {
+                if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(text) }
+                banner(text, AssistState.BANNER_ENGINE, now, 8000L)
             }
         }
 
@@ -200,5 +261,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
     private companion object {
         const val TAG = "AssistCenter"
         const val PERIOD_MS = 100L
+        const val LIGHT_STALE_NS = 1_000_000_000L
+        const val ENGINE_STALE_MS = 30_000L
     }
 }

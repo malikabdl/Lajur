@@ -48,6 +48,7 @@ class CustomAdasApplication : Application() {
         recorder.minSpeedKmh = p.recordMinSpeedKmh
         recorder.smart = p.datasetSmart
         pipeline.setYoloModel(p.yoloModel)
+        pipeline.cameraSource = p.cameraSource
         speed.configureObd(p.obdEnabled, p.obdAddress)
         nav.voiceEnabled = p.navVoice
         nav.externalEnabled = p.navExternal

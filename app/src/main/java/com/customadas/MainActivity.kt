@@ -271,8 +271,11 @@ class MainActivity : ComponentActivity() {
                             .background(Color(0xFF05070A)),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (streaming) {
+                        if (streaming && app.pipeline.camera.hasNativePreview) {
                             AndroidView(factory = { CameraPreviewView(it) }, modifier = Modifier.fillMaxSize())
+                        } else if (streaming) {
+                            Text(tr("No preview for the Android camera (detection is running)", "Tanpa pratinjau untuk kamera Android (deteksi tetap jalan)"),
+                                color = Color.White, fontSize = 18.sp)
                         } else {
                             Text(tr("Camera not streaming yet", "Kamera belum streaming"), color = Color.White, fontSize = 18.sp)
                         }
@@ -369,7 +372,8 @@ class MainActivity : ComponentActivity() {
                             })
                         },
                         obdDevices = remember { com.customadas.util.ObdSpeedSource.pairedDevices() },
-                        obdStatus = app.speed.obd.status.name + app.speed.obd.deviceName.let { if (it.isEmpty()) "" else " ($it)" },
+                        obdStatus = app.speed.obd.status.name + app.speed.obd.deviceName.let { if (it.isEmpty()) "" else " ($it)" } +
+                            engineSummary(),
                         liveLeadDistanceM = hud.leadDistanceM,
                         liveLaneWidthM = laneWidth,
                         onSave = { cal, adasCfg, prefs ->
@@ -532,6 +536,17 @@ class MainActivity : ComponentActivity() {
     /** Simpan prefs tampilan saja (tanpa efek samping applyPrefs seperti OBD/YOLO). */
     private fun setPrefs(p: AppPrefs) = app.settings.update(p)
 
+    /** v1.9: " · 88 °C · 820 rpm · 14.1 V · no fault codes" dari OBD (kosong bila belum ada data). */
+    private fun engineSummary(): String {
+        val o = app.speed.obd
+        val parts = ArrayList<String>(4)
+        if (o.coolantC != Int.MIN_VALUE) parts.add("${o.coolantC} °C")
+        if (o.rpm >= 0) parts.add("${o.rpm} rpm")
+        if (!o.voltage.isNaN()) parts.add(com.customadas.util.fmt("%.1f V", o.voltage))
+        o.dtcs?.let { parts.add(if (it.isEmpty()) tr("no fault codes", "tanpa kode kerusakan") else it.joinToString(" ")) }
+        return if (parts.isEmpty()) "" else " · " + parts.joinToString(" · ")
+    }
+
     /** Bulatkan koordinat ke 1e-5° (~1 m) supaya panel peta tidak di-recompose oleh derau GPS. */
     private fun q5(v: Double): Double = kotlin.math.round(v * 1e5) / 1e5
 
@@ -648,7 +663,8 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.READ_EXTERNAL_STORAGE,
             Manifest.permission.WRITE_EXTERNAL_STORAGE,
             Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.CAMERA
         )
         val missing = wanted.filterNot { hasPermission(it) }
         if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())

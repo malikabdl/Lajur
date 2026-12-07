@@ -242,6 +242,15 @@ private fun AssistGroup(prefs: AppPrefs, trips: List<Trip>, onChange: (AppPrefs)
     ToggleRow(tr("\"Car ahead is moving\"", "\"Mobil depan sudah jalan\""), tr("When stopped behind another car", "Saat berhenti di belakang mobil lain"), prefs.leadDeparture) {
         onChange(prefs.copy(leadDeparture = it))
     }
+    ToggleRow(tr("\"The light is green\"", "\"Lampu sudah hijau\""), tr("When stopped at a red traffic light and it turns green", "Saat berhenti di lampu merah lalu lampu berganti hijau"), prefs.greenLight) {
+        onChange(prefs.copy(greenLight = it))
+    }
+    ToggleRow(tr("Red light ahead (experimental)", "Lampu merah di depan (eksperimental)"), tr("Above 30 km/h when a nearby traffic light is red. May be wrong — the road comes first", "Di atas 30 km/h bila lampu lalu lintas dekat berwarna merah. Bisa keliru — jalan tetap yang utama"), prefs.redLightWarning) {
+        onChange(prefs.copy(redLightWarning = it))
+    }
+    ToggleRow(tr("Speed cameras from OSM", "Kamera kecepatan dari OSM"), tr("Spoken about 400 m before a speed camera recorded in OpenStreetMap", "Diucapkan ±400 m sebelum kamera kecepatan yang tercatat di OpenStreetMap"), prefs.speedCameras) {
+        onChange(prefs.copy(speedCameras = it))
+    }
     ToggleRow(tr("Rest reminder", "Pengingat istirahat"), tr("After 2 hours of driving or frequent lane drifting", "Setelah 2 jam menyetir atau sering keluar lajur"), prefs.restReminder) {
         onChange(prefs.copy(restReminder = it))
     }
@@ -317,6 +326,11 @@ private fun SpeedGroup(prefs: AppPrefs, obdDevices: List<Pair<String, String>>, 
             onChange(prefs.copy(obdAddress = opts[it].second))
         }
     }
+    if (prefs.obdEnabled) {
+        ToggleRow(tr("Engine warnings", "Peringatan mesin"), tr("Engine hot (≥ 105 °C), weak charging / battery, new fault codes (check engine)", "Mesin panas (≥ 105 °C), pengisian / aki lemah, kode kerusakan baru (check engine)"), prefs.engineAlerts) {
+            onChange(prefs.copy(engineAlerts = it))
+        }
+    }
     Hint(tr("Pair the ELM327 Bluetooth adapter in the head unit\'s Bluetooth settings (PIN 1234/0000), then turn this on. ", "Pair adaptor ELM327 Bluetooth di Pengaturan Bluetooth head unit (PIN 1234/0000), lalu aktifkan. ") +
         tr("Without OBD the speed comes from GPS.", "Tanpa OBD kecepatan diambil dari GPS."))
 }
@@ -362,6 +376,16 @@ private fun RecordGroup(prefs: AppPrefs, session: SessionUi, eventsInfo: String,
 
 @Composable
 private fun SystemGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
+    val srcs = listOf(AppPrefs.CAM_AUTO, AppPrefs.CAM_FVISION, AppPrefs.CAM_ANDROID)
+    Segmented(tr("Camera source", "Sumber kamera"), listOf(tr("Auto", "Otomatis"), "F-Vision", tr("Android camera", "Kamera Android")),
+        srcs.indexOf(prefs.cameraSource).coerceAtLeast(0),
+        tr("Auto = F-Vision dashcam when its libraries are installed, otherwise any camera Android sees (USB UVC or built-in). ",
+            "Otomatis = dashcam F-Vision bila pustakanya terpasang, selain itu kamera apa pun yang dikenali Android (USB UVC atau bawaan). ") +
+            tr("The Android camera runs object detection; lane and collision warnings from the vendor ADAS need F-Vision.",
+                "Kamera Android menjalankan deteksi objek; peringatan lajur & tabrakan dari ADAS vendor butuh F-Vision.")) {
+        onChange(prefs.copy(cameraSource = srcs[it]))
+    }
+    Divider()
     SectionTitle(tr("YOLO model", "Model YOLO"))
     Hint(tr("Applies after Save. Auto = YOLOv8n 416. 256×416 is faster, slightly less accurate; 384×640 is as accurate as 640 ", "Berlaku setelah Simpan. Otomatis = YOLOv8n 416. 256×416 lebih cepat, sedikit kurang akurat; 384×640 seakurat 640 ") +
         tr("and faster. YOLO11n is slightly more accurate but slower — compare 'YOLO … ms' in Diagnostics.",

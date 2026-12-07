@@ -1,0 +1,261 @@
+package com.customadas.camera
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.ImageFormat
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraManager
+import android.media.Image
+import android.media.ImageReader
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
+import android.util.Log
+import android.util.Size
+import com.customadas.util.FpsCounter
+import com.customadas.util.tr
+
+/**
+ * Kamera Android generik lewat Camera2 (v1.9) — untuk head unit / dashcam tanpa pustaka F-Vision.
+ *
+ * Memilih kamera eksternal (USB UVC yang dikenali sistem) lebih dulu, lalu kamera belakang, lalu kamera apa pun.
+ * Frame YUV_420_888 diubah ke I420 1280×720 (skala nearest-neighbour bila ukuran sensor lain) ke buffer yang
+ * dialokasikan sekali, lalu [FrameRingBuffer.write]. Laju tulis dibatasi ~[MAX_FPS] (ADAS & YOLO lebih lambat dari itu).
+ * Tanpa pratinjau PiP (pratinjau native hanya untuk F-Vision); ADAS vendor tetap butuh pustakanya, YOLO jalan.
+ */
+class Camera2Source(private val ring: FrameRingBuffer, private val context: Context) : FrameSource {
+
+    @Volatile override var status = FVisionCamera.Status.IDLE
+        private set
+    @Volatile override var message = ""
+        private set
+    @Volatile override var devicePath: String? = null
+        private set
+    override val fps = FpsCounter()
+    override val hasNativePreview = false
+
+    private var thread: HandlerThread? = null
+    private var handler: Handler? = null
+    private var device: CameraDevice? = null
+    private var session: CameraCaptureSession? = null
+    private var reader: ImageReader? = null
+    @Volatile private var opening = false
+
+    private val out = ByteArray(FrameRingBuffer.I420_1280x720)
+    private var mapX = IntArray(0)   // kolom sumber per kolom luma tujuan
+    private var mapY = IntArray(0)
+    private var srcW = 0
+    private var srcH = 0
+    private var lastWriteMs = 0L
+
+    @Synchronized
+    override fun start(lastKnownPath: String?): Boolean {
+        if (status == FVisionCamera.Status.STREAMING) return true
+        if (opening) return false
+        if (context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            status = FVisionCamera.Status.USB_PERMISSION
+            message = tr("Allow the camera permission for Lajur", "Izinkan akses kamera untuk Lajur")
+            return false
+        }
+        stop()
+        val mgr = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val id = try { pickCamera(mgr) } catch (e: Exception) { null }
+        if (id == null) {
+            status = FVisionCamera.Status.NOT_FOUND
+            message = tr("No Android camera found", "Kamera Android tidak ditemukan")
+            return false
+        }
+        val size = try { pickSize(mgr, id) } catch (e: Exception) { null }
+        if (size == null) {
+            status = FVisionCamera.Status.OPEN_FAILED
+            message = tr("Camera $id has no YUV output", "Kamera $id tanpa keluaran YUV")
+            return false
+        }
+        prepareMaps(size.width, size.height)
+        val t = HandlerThread("Camera2").apply { start() }
+        thread = t
+        val h = Handler(t.looper)
+        handler = h
+        val r = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 3)
+        r.setOnImageAvailableListener({ onImage(it) }, h)
+        reader = r
+        devicePath = "camera2:$id ${size.width}x${size.height}"
+        status = FVisionCamera.Status.SEARCHING
+        message = tr("Opening camera $id…", "Membuka kamera $id…")
+        opening = true
+        return try {
+            openCamera(mgr, id, r, h)
+            false   // STREAMING setelah frame pertama
+        } catch (e: Exception) {
+            opening = false
+            fail(tr("Camera open failed: ${e.javaClass.simpleName}", "Gagal membuka kamera: ${e.javaClass.simpleName}"))
+            false
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun openCamera(mgr: CameraManager, id: String, r: ImageReader, h: Handler) {
+        mgr.openCamera(id, object : CameraDevice.StateCallback() {
+            override fun onOpened(cam: CameraDevice) {
+                device = cam
+                try {
+                    @Suppress("DEPRECATION")
+                    cam.createCaptureSession(listOf(r.surface), object : CameraCaptureSession.StateCallback() {
+                        override fun onConfigured(s: CameraCaptureSession) {
+                            session = s
+                            try {
+                                val req = cam.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply { addTarget(r.surface) }
+                                s.setRepeatingRequest(req.build(), null, h)
+                            } catch (e: Exception) {
+                                fail(tr("Camera request failed: ${e.javaClass.simpleName}", "Permintaan kamera gagal: ${e.javaClass.simpleName}"))
+                            }
+                            opening = false
+                        }
+
+                        override fun onConfigureFailed(s: CameraCaptureSession) {
+                            opening = false
+                            fail(tr("Camera session failed", "Sesi kamera gagal"))
+                        }
+                    }, h)
+                } catch (e: Exception) {
+                    opening = false
+                    fail(tr("Camera session failed: ${e.javaClass.simpleName}", "Sesi kamera gagal: ${e.javaClass.simpleName}"))
+                }
+            }
+
+            override fun onDisconnected(cam: CameraDevice) {
+                opening = false
+                fail(tr("Camera disconnected", "Kamera terputus"))
+            }
+
+            override fun onError(cam: CameraDevice, error: Int) {
+                opening = false
+                fail(tr("Camera error $error (used by another app?)", "Galat kamera $error (dipakai app lain?)"))
+            }
+        }, h)
+    }
+
+    private fun fail(msg: String) {
+        Log.w(TAG, msg)
+        status = FVisionCamera.Status.OPEN_FAILED
+        message = msg
+        closeCamera()
+    }
+
+    private fun onImage(r: ImageReader) {
+        val img = try { r.acquireLatestImage() } catch (e: Exception) { null } ?: return
+        try {
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastWriteMs < MIN_INTERVAL_MS) return
+            lastWriteMs = now
+            toI420(img)
+            ring.write(out)
+            fps.tick()
+            if (status != FVisionCamera.Status.STREAMING) {
+                status = FVisionCamera.Status.STREAMING
+                message = tr("Streaming from ${devicePath}", "Streaming dari ${devicePath}")
+                Log.i(TAG, message)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "frame: $e")
+        } finally {
+            img.close()
+        }
+    }
+
+    /** YUV_420_888 (stride apa pun) → I420 1280×720 di [out]; tanpa alokasi. */
+    private fun toI420(img: Image) {
+        val planes = img.planes
+        val yP = planes[0]; val uP = planes[1]; val vP = planes[2]
+        val yBuf = yP.buffer; val uBuf = uP.buffer; val vBuf = vP.buffer
+        val yRow = yP.rowStride; val yPix = yP.pixelStride
+        val cRow = uP.rowStride; val cPix = uP.pixelStride
+        val vRow = vP.rowStride; val vPix = vP.pixelStride
+        val same = srcW == OUT_W && srcH == OUT_H
+        // Y
+        if (same && yPix == 1) {
+            for (y in 0 until OUT_H) { yBuf.position(y * yRow); yBuf.get(out, y * OUT_W, OUT_W) }
+        } else {
+            for (y in 0 until OUT_H) {
+                val row = mapY[y] * yRow; val o = y * OUT_W
+                for (x in 0 until OUT_W) out[o + x] = yBuf.get(row + mapX[x] * yPix)
+            }
+        }
+        // U, V (setengah resolusi)
+        val cw = OUT_W / 2; val ch = OUT_H / 2
+        val uBase = OUT_W * OUT_H; val vBase = uBase + cw * ch
+        if (same && cPix == 1 && vPix == 1) {
+            for (y in 0 until ch) {
+                uBuf.position(y * cRow); uBuf.get(out, uBase + y * cw, cw)
+                vBuf.position(y * vRow); vBuf.get(out, vBase + y * cw, cw)
+            }
+        } else {
+            for (y in 0 until ch) {
+                val sy = mapY[y * 2] / 2
+                val ur = sy * cRow; val vr = sy * vRow; val o = y * cw
+                for (x in 0 until cw) {
+                    val sx = mapX[x * 2] / 2
+                    out[uBase + o + x] = uBuf.get(ur + sx * cPix)
+                    out[vBase + o + x] = vBuf.get(vr + sx * vPix)
+                }
+            }
+        }
+    }
+
+    private fun prepareMaps(w: Int, h: Int) {
+        srcW = w; srcH = h
+        mapX = IntArray(OUT_W) { (it.toLong() * w / OUT_W).toInt().coerceIn(0, w - 1) }
+        mapY = IntArray(OUT_H) { (it.toLong() * h / OUT_H).toInt().coerceIn(0, h - 1) }
+    }
+
+    private fun pickCamera(mgr: CameraManager): String? {
+        val ids = mgr.cameraIdList
+        if (ids.isEmpty()) return null
+        fun facing(id: String) = mgr.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING)
+        return ids.firstOrNull { facing(it) == CameraCharacteristics.LENS_FACING_EXTERNAL }
+            ?: ids.firstOrNull { facing(it) == CameraCharacteristics.LENS_FACING_BACK }
+            ?: ids.first()
+    }
+
+    /** 1280×720 bila ada; selain itu ukuran 16:9 terdekat (atau terdekat apa pun) — diskalakan ke 1280×720. */
+    private fun pickSize(mgr: CameraManager, id: String): Size? {
+        val map = mgr.getCameraCharacteristics(id).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: return null
+        val sizes = map.getOutputSizes(ImageFormat.YUV_420_888) ?: return null
+        if (sizes.isEmpty()) return null
+        sizes.firstOrNull { it.width == OUT_W && it.height == OUT_H }?.let { return it }
+        val wide = sizes.filter { kotlin.math.abs(it.width * 9 - it.height * 16) <= it.height }
+        val pool = if (wide.isNotEmpty()) wide else sizes.toList()
+        return pool.minByOrNull { kotlin.math.abs(it.width * it.height - OUT_W * OUT_H) }
+    }
+
+    private fun closeCamera() {
+        try { session?.close() } catch (_: Exception) {}
+        session = null
+        try { device?.close() } catch (_: Exception) {}
+        device = null
+        try { reader?.close() } catch (_: Exception) {}
+        reader = null
+        thread?.quitSafely()
+        thread = null
+        handler = null
+    }
+
+    @Synchronized
+    override fun stop() {
+        opening = false
+        closeCamera()
+        if (status != FVisionCamera.Status.IDLE) status = FVisionCamera.Status.STOPPED
+    }
+
+    companion object {
+        private const val TAG = "Camera2Source"
+        private const val OUT_W = 1280
+        private const val OUT_H = 720
+        private const val MAX_FPS = 15
+        private const val MIN_INTERVAL_MS = 1000L / MAX_FPS - 5
+    }
+}

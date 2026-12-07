@@ -28,20 +28,24 @@ object SettingsCatalog {
             "kecepatan minimum", "latar belakang", "demo",
             "collision", "lane", "tone", "sound", "voice", "sensitivity", "minimum speed", "background")),
         Group("Assistant", "Asisten", listOf("batas kecepatan", "toleransi", "rambu", "mobil depan", "istirahat", "lelah", "perjalanan", "trip",
-            "speed limit", "tolerance", "sign", "car ahead", "rest", "fatigue", "journey")),
+            "speed limit", "tolerance", "sign", "car ahead", "rest", "fatigue", "journey",
+            "lampu lalu lintas", "lampu hijau", "lampu merah", "kamera kecepatan", "tilang", "mesin", "suhu", "aki",
+            "traffic light", "green light", "red light", "speed camera", "engine", "temperature", "battery")),
         Group("Display", "Tampilan", listOf("tema", "terang", "gelap", "siang", "malam", "otomatis", "lampu", "hujan", "cuaca", "open-meteo",
             "kabut", "mendung", "badai", "petir", "salju", "gerimis", "bahasa",
             "theme", "light", "dark", "day", "night", "auto", "headlights", "rain", "weather", "fog", "cloud", "storm",
             "thunder", "snow", "drizzle", "language", "english", "indonesia")),
         Group("Map & navigation", "Peta & navigasi", listOf("peta", "osm", "rute", "google maps", "waze", "notifikasi", "suara navigasi",
             "map", "route", "notification", "navigation voice", "directions")),
-        Group("Speed (OBD)", "Kecepatan (OBD)", listOf("obd", "elm327", "bluetooth", "gps", "kecepatan", "speed")),
+        Group("Speed (OBD)", "Kecepatan (OBD)", listOf("obd", "elm327", "bluetooth", "gps", "kecepatan", "speed",
+            "rpm", "suhu mesin", "aki", "tegangan", "kode kerusakan", "dtc", "check engine", "coolant", "battery", "voltage", "fault code")),
         Group("Recording & data", "Rekaman & data", listOf("rekam", "kejadian", "dataset", "sesi", "replay", "putar ulang", "fine-tune",
             "record", "incident", "session", "playback")),
         Group("Camera calibration", "Kalibrasi kamera", listOf("kalibrasi", "hfov", "papan catur", "distorsi", "horizon", "tinggi kamera",
             "jarak", "skala", "lebar lajur", "intrinsik", "ekstrinsik", "pitch",
             "calibration", "checkerboard", "distortion", "camera height", "distance", "scale", "lane width", "intrinsics", "extrinsics")),
-        Group("System", "Sistem", listOf("yolo", "model", "versi", "lisensi", "version", "license"))
+        Group("System", "Sistem", listOf("yolo", "model", "versi", "lisensi", "version", "license",
+            "sumber kamera", "kamera android", "camera2", "f-vision", "dashcam", "camera source", "android camera"))
     )
 
     /** Indeks grup yang cocok dengan [query] (judul atau kata kunci, tanpa beda huruf besar/diakritik); kosong = semua. */

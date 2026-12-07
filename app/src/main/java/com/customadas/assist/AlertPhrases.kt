@@ -9,6 +9,21 @@ object AlertPhrases {
     val LEAD_DEPARTED get() = tr("The car ahead is moving", "Mobil depan sudah jalan")
     val REST_LDW get() = tr("Drifting out of lane often, take a break", "Sering keluar lajur, sebaiknya istirahat")
 
+    val GREEN_LIGHT get() = tr("The light is green", "Lampu sudah hijau")
+    val RED_LIGHT get() = tr("Red light ahead", "Lampu merah di depan")
+    val CHARGING_LOW get() = tr("Battery is not charging well", "Pengisian aki lemah")
+    val BATTERY_LOW get() = tr("Car battery is low", "Aki mobil lemah")
+
+    fun coolantHot(c: Int): String = tr("Engine is hot, $c degrees", "Mesin panas, $c derajat")
+    fun checkEngine(code: String): String = tr("Check engine: $code", "Periksa mesin: $code")
+
+    /** "Speed camera in 300 metres, limit 60" / "Kamera kecepatan 300 meter lagi, batas 60". */
+    fun speedCamera(distM: Int, limitKmh: Int): String {
+        val d = (distM / 50).coerceAtLeast(1) * 50
+        return if (limitKmh > 0) tr("Speed camera in $d metres, limit $limitKmh", "Kamera kecepatan $d meter lagi, batas $limitKmh")
+        else tr("Speed camera in $d metres", "Kamera kecepatan $d meter lagi")
+    }
+
     fun ldw(state: Int): String = when (state) {
         1 -> tr("Leaving lane, left", "Keluar lajur kiri")
         2 -> tr("Leaving lane, right", "Keluar lajur kanan")

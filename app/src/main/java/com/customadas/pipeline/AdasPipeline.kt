@@ -6,7 +6,9 @@ import android.util.Log
 import com.customadas.adas.AdasConfig
 import com.customadas.adas.AdasEngine
 import com.customadas.adas.AdasResult
+import com.customadas.camera.Camera2Source
 import com.customadas.camera.FVisionCamera
+import com.customadas.camera.FrameSource
 import com.customadas.camera.FrameRingBuffer
 import com.customadas.camera.ReplaySource
 import com.customadas.fusion.PerceptionFusion
@@ -43,7 +45,21 @@ class AdasPipeline(
     private val prefs = appContext.getSharedPreferences("pipeline", Context.MODE_PRIVATE)
 
     val ring = FrameRingBuffer()
-    val camera = FVisionCamera(ring, appContext)
+    /** Dashcam F-Vision (pustaka vendor). */
+    val fvision = FVisionCamera(ring, appContext)
+    /** v1.9: kamera Android generik (Camera2), dipakai bila pustaka F-Vision tidak ada atau dipilih di Pengaturan. */
+    val androidCamera by lazy { Camera2Source(ring, appContext) }
+    /** Sumber kamera pilihan: "auto" / "fvision" / "android" ([com.customadas.util.AppPrefs.CAM_AUTO] dst.). */
+    @Volatile var cameraSource: String = "auto"
+    @Volatile private var activeCamera: FrameSource = fvision
+    /** Sumber kamera yang sedang dipakai (dibaca HUD). */
+    val camera: FrameSource get() = activeCamera
+
+    private fun wantedCamera(): FrameSource = when (cameraSource) {
+        "fvision" -> fvision
+        "android" -> androidCamera
+        else -> if (com.customadas.util.VendorLibs.cameraAvailable(appContext)) fvision else androidCamera
+    }
     /** Pemutar ulang sesi rekaman sebagai pengganti kamera (Fase 5). */
     val replay = ReplaySource(ring)
     @Volatile private var replayTarget: java.io.File? = null
@@ -109,6 +125,13 @@ class AdasPipeline(
     val yoloFps = FpsCounter()
 
     @Volatile var lastAdasMs = 0f
+    /** v1.9: warna lampu lalu lintas terbaru ([com.customadas.assist.TrafficLightColor]), tinggi kotaknya & waktunya (YoloWorker). */
+    @Volatile var lightColor = 0
+        private set
+    @Volatile var lightHeight = 0f
+        private set
+    @Volatile var lightNs = 0L
+        private set
     /** v1.7: rata-rata kecerahan gambar kamera 0..255 (tiap ~1 s; NaN tanpa kamera/DEMO) → lampu mobil otomatis. */
     @Volatile var frameLuma = Float.NaN
     private var lumaMs = 0L
@@ -242,6 +265,14 @@ class AdasPipeline(
                 continue
             }
 
+            // v1.9: ganti sumber kamera bila pilihan berubah (satu produsen ring buffer saja)
+            val wanted = wantedCamera()
+            if (wanted !== activeCamera) {
+                activeCamera.stop()
+                activeCamera = wanted
+                lastCameraTryMs = 0L
+            }
+
             // Kamera: (re)connect bila belum streaming
             val replaying = replay.isRunning
             if (!replaying && camera.status != FVisionCamera.Status.STREAMING) {
@@ -358,6 +389,13 @@ class AdasPipeline(
             try {
                 val dets = yolo.detect(frame)
                 yoloScheduler.onInference(yolo.lastInferenceMs + yolo.lastPreprocessMs)
+                val li = com.customadas.assist.TrafficLightColor.pick(dets)
+                if (li >= 0) {
+                    val b = dets[li].bbox
+                    lightColor = com.customadas.assist.TrafficLightColor.classify(frame, 1280, 720, b.left, b.top, b.right, b.bottom)
+                    lightHeight = b.height()
+                } else { lightColor = 0; lightHeight = 0f }
+                lightNs = System.nanoTime()
                 latestDets.set(dets)
                 latestDetsNs = System.nanoTime()
                 yoloFps.tick()

@@ -62,7 +62,18 @@ data class AppPrefs(
     /** Rekam dataset "pintar": prioritaskan frame sulit (motor padat, deteksi ragu, FCW waspada). */
     val datasetSmart: Boolean = true,
     /** v1.8: bahasa tampilan + suara ("en" bawaan / "id"), lihat [AppLang]. */
-    val language: String = LANG_EN
+    val language: String = LANG_EN,
+    // ---- v1.9 ----
+    /** "Lampu sudah hijau" saat berhenti di lampu merah (warna dari kotak YOLO traffic_light). */
+    val greenLight: Boolean = true,
+    /** Eksperimental: "Lampu merah di depan" saat melaju ≥ 30 km/h. */
+    val redLightWarning: Boolean = false,
+    /** Peringatan kamera kecepatan dari OSM `highway=speed_camera`. */
+    val speedCameras: Boolean = true,
+    /** Peringatan mesin dari OBD: suhu tinggi, aki/pengisian lemah, kode kerusakan baru. */
+    val engineAlerts: Boolean = true,
+    /** Sumber kamera: [CAM_AUTO] (F-Vision bila pustakanya ada, selain itu kamera Android) / [CAM_FVISION] / [CAM_ANDROID]. */
+    val cameraSource: String = CAM_AUTO
 ) {
     companion object {
         const val MAP_W_DEFAULT = 0.30f
@@ -78,6 +89,9 @@ data class AppPrefs(
         const val NAV_APP_WAZE = "waze"
         const val LANG_EN = "en"
         const val LANG_ID = "id"
+        const val CAM_AUTO = "auto"
+        const val CAM_FVISION = "fvision"
+        const val CAM_ANDROID = "android"
     }
 }
 
@@ -115,7 +129,12 @@ class AppSettings(context: Context) {
             eventRec = prefs.getBoolean(K_EVENT_REC, d.eventRec),
             eventKeep = prefs.getInt(K_EVENT_KEEP, d.eventKeep),
             datasetSmart = prefs.getBoolean(K_DS_SMART, d.datasetSmart),
-            language = prefs.getString(K_LANG, d.language) ?: d.language
+            language = prefs.getString(K_LANG, d.language) ?: d.language,
+            greenLight = prefs.getBoolean(K_GREEN, d.greenLight),
+            redLightWarning = prefs.getBoolean(K_RED, d.redLightWarning),
+            speedCameras = prefs.getBoolean(K_SPEED_CAM, d.speedCameras),
+            engineAlerts = prefs.getBoolean(K_ENGINE, d.engineAlerts),
+            cameraSource = prefs.getString(K_CAM_SRC, d.cameraSource) ?: d.cameraSource
         )
     }
         private set
@@ -158,6 +177,11 @@ class AppSettings(context: Context) {
             .putInt(K_EVENT_KEEP, p.eventKeep)
             .putBoolean(K_DS_SMART, p.datasetSmart)
             .putString(K_LANG, p.language)
+            .putBoolean(K_GREEN, p.greenLight)
+            .putBoolean(K_RED, p.redLightWarning)
+            .putBoolean(K_SPEED_CAM, p.speedCameras)
+            .putBoolean(K_ENGINE, p.engineAlerts)
+            .putString(K_CAM_SRC, p.cameraSource)
             .apply()
     }
 
@@ -192,5 +216,10 @@ class AppSettings(context: Context) {
         const val K_EVENT_KEEP = "event_keep"
         const val K_DS_SMART = "dataset_smart"
         const val K_LANG = "language"
+        const val K_GREEN = "green_light"
+        const val K_RED = "red_light_warning"
+        const val K_SPEED_CAM = "speed_cameras"
+        const val K_ENGINE = "engine_alerts"
+        const val K_CAM_SRC = "camera_source"
     }
 }

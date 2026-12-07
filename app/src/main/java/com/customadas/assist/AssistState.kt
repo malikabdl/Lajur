@@ -19,5 +19,8 @@ data class AssistState(
         const val BANNER_LEAD = 1
         const val BANNER_REST = 2
         const val BANNER_EVENT = 3
+        const val BANNER_LIGHT = 4
+        const val BANNER_CAMERA = 5
+        const val BANNER_ENGINE = 6
     }
 }

@@ -3,7 +3,9 @@ package com.customadas.map
 import com.customadas.util.tr
 
 import android.util.Log
+import com.customadas.assist.CameraPoints
 import com.customadas.assist.LimitSegments
+import com.customadas.assist.SpeedCam
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -24,6 +26,8 @@ class MapRoads(cacheRoot: File) {
     val latest = AtomicReference<RoadMesh?>(null)
     /** v1.2: segmen jalan + batas kecepatan di sekitar ego (dibangun bersama mesh). */
     val limits = AtomicReference<LimitSegments?>(null)
+    /** v1.9: kamera kecepatan OSM di sekitar ego. */
+    val cameras = AtomicReference<CameraPoints?>(null)
 
     @Volatile var status: String = "-"
         private set
@@ -54,6 +58,7 @@ class MapRoads(cacheRoot: File) {
     private fun rebuild(lat: Double, lon: Double, allowDownload: Boolean) {
         val center = OverpassClient.cellOf(lat, lon)
         val ways = ArrayList<RoadWay>()
+        val cams = ArrayList<SpeedCam>()
         var missing = 0
         // unduhan dibatasi: maks 1 percobaan per 20 s (aturan pakai Overpass publik)
         val now = System.currentTimeMillis()
@@ -64,15 +69,27 @@ class MapRoads(cacheRoot: File) {
             val dl = mayDownload && !client.isCached(cell)
             if (dl) { lastAttemptMs = now; mayDownload = false }   // satu sel per siklus
             val w = client.load(cell, allowDownload = dl)
-            if (w == null) missing++ else ways.addAll(w)
+            if (w == null) missing++ else { ways.addAll(w.ways); cams.addAll(w.cameras) }
         }
         pendingDownload = missing > 0 && allowDownload
         val mesh = RoadGeometry.build(ways, lat, lon, RADIUS_M, MAX_VERTS, ++version)
         latest.set(mesh)
         limits.set(LimitBuilder.build(ways, lat, lon, LIMIT_RADIUS_M))
+        cameras.set(buildCameras(cams, lat, lon))
         status = "${ways.size} ruas · ${mesh.vertCount / 3} segitiga · terdekat ${mesh.nearestM.toInt()} m" +
             if (missing > 0) tr(" · $missing cells missing", " · $missing sel belum ada") else ""
         Log.i(TAG, "mesh v$version: $status")
+    }
+
+    private fun buildCameras(cams: List<SpeedCam>, lat: Double, lon: Double): CameraPoints {
+        val n = cams.size
+        val x = FloatArray(n); val y = FloatArray(n); val m = IntArray(n); val la = DoubleArray(n); val lo = DoubleArray(n)
+        for (i in 0 until n) {
+            x[i] = RoadGeometry.eastM(cams[i].lon, lon, lat).toFloat()
+            y[i] = RoadGeometry.northM(cams[i].lat, lat).toFloat()
+            m[i] = cams[i].maxKmh; la[i] = cams[i].lat; lo[i] = cams[i].lon
+        }
+        return CameraPoints(lat, lon, x, y, m, la, lo, n)
     }
 
     fun shutdown() = exec.shutdownNow()

@@ -35,6 +35,23 @@ class ObdSpeedSource {
     @Volatile var lastUpdateMs = 0L
         private set
 
+    // ---- v1.9 data mesin (dibaca jarang, di sela polling kecepatan) ----
+    /** Suhu cairan pendingin °C; [Int.MIN_VALUE] = belum/tidak didukung. */
+    @Volatile var coolantC = Int.MIN_VALUE
+        private set
+    /** Putaran mesin rpm; −1 = belum/tidak didukung. */
+    @Volatile var rpm = -1
+        private set
+    /** Tegangan aki di soket OBD (ATRV); NaN = belum. */
+    @Volatile var voltage = Float.NaN
+        private set
+    /** Kode kerusakan tersimpan (mode 03); null = belum dibaca. */
+    @Volatile var dtcs: List<String>? = null
+        private set
+    /** Waktu (elapsedRealtime) data mesin terakhir; dipakai untuk menolak nilai basi. */
+    @Volatile var engineUpdateMs = 0L
+        private set
+
     /** MAC adaptor pilihan; kosong = pilih otomatis dari nama. */
     @Volatile var preferredAddress: String = ""
 
@@ -57,6 +74,7 @@ class ObdSpeedSource {
         thread?.join(1500)
         thread = null
         status = Status.OFF
+        coolantC = Int.MIN_VALUE; rpm = -1; voltage = Float.NaN; dtcs = null
     }
 
     private fun loop() {
@@ -107,10 +125,22 @@ class ObdSpeedSource {
         for (cmd in Elm327.INIT_COMMANDS) {
             command(output, input, cmd, if (cmd == "ATZ") 3000L else 1500L)
         }
-        Log.i(TAG, "OBD terhubung: $deviceName")
+        val can = Elm327.isCanProtocol(command(output, input, Elm327.PROTOCOL_CMD, 1500L))
+        Log.i(TAG, "OBD terhubung: $deviceName (CAN=$can)")
         var misses = 0
+        var loopN = 0
+        var lastDtcMs = Long.MIN_VALUE / 2
         while (running) {
             val t0 = SystemClock.elapsedRealtime()
+            loopN++
+            // data mesin: rpm tiap 5 putaran (1 s), suhu tiap 10 (2 s), tegangan tiap 25 (5 s), DTC saat sambung + tiap 5 menit
+            if (loopN % 5 == 0) Elm327.parseRpm(command(output, input, Elm327.RPM_PID, 1500L))?.let { rpm = it; engineUpdateMs = t0 }
+            if (loopN % 10 == 3) Elm327.parseCoolantC(command(output, input, Elm327.COOLANT_PID, 1500L))?.let { coolantC = it; engineUpdateMs = t0 }
+            if (loopN % 25 == 7) Elm327.parseVoltage(command(output, input, Elm327.VOLTAGE_CMD, 1500L))?.let { voltage = it; engineUpdateMs = t0 }
+            if (t0 - lastDtcMs >= DTC_PERIOD_MS && loopN > 2) {
+                lastDtcMs = t0
+                Elm327.parseDtcs(command(output, input, Elm327.DTC_CMD, 4000L), can)?.let { dtcs = it }
+            }
             val v = Elm327.parseSpeedKmh(command(output, input, Elm327.SPEED_PID, 2000L))
             if (v != null) {
                 speedKmh = v.toFloat()
@@ -165,6 +195,7 @@ class ObdSpeedSource {
         private const val POLL_MS = 200L
         private const val RETRY_MS = 5000L
         const val FRESH_MS = 1500L
+        private const val DTC_PERIOD_MS = 5 * 60_000L
 
         /** Daftar perangkat paired (nama, alamat) untuk dipilih di Pengaturan. */
         @SuppressLint("MissingPermission")

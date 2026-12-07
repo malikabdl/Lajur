@@ -286,10 +286,12 @@ Tanpa akun, User-Agent generik. Perjalanan, kejadian, dan rekaman hanya disimpan
 - [x] Asisten pintar: batas kecepatan, mobil depan jalan, istirahat, kejadian, perjalanan
 - [x] UI modern, kartu homescreen & widget
 - [x] Model 3D sudut tumpul, efek cuaca, lampu otomatis
+- [x] Lampu lalu lintas ("lampu sudah hijau"), kamera kecepatan OSM, data mesin OBD (suhu, RPM, aki, kode kerusakan)
 - [x] Setup dipandu agent ([`PROMPT.id.md`](PROMPT.id.md)), pemeriksaan perangkat, dan daftar perangkat
 - [ ] Uji jalan v1.2.2 – v1.7.0 di TS10s
 - [ ] YOLO di-fine-tune untuk jalan Indonesia (motor padat, angkot)
-- [ ] Versi umum: kamera USB/HP apa pun, deteksi lajur sendiri, 64-bit
+- [x] Kamera Android apa pun (Camera2) bila tidak ada dashcam F-Vision: deteksi objek saja
+- [ ] Versi umum: deteksi lajur sendiri, 64-bit
 - [x] Pilihan tampilan bahasa Inggris (bawaan; bahasa Indonesia di Pengaturan → Tampilan)
 
 ## ❓ Tanya jawab

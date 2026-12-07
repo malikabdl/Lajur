@@ -22,7 +22,7 @@ import com.serenegiant.usb.IFrameCallback
  *
  * [start] melakukan I/O & JNI blocking — panggil dari thread background.
  */
-class FVisionCamera(private val ring: FrameRingBuffer, private val context: Context) {
+class FVisionCamera(private val ring: FrameRingBuffer, private val context: Context) : FrameSource {
 
     enum class Status { IDLE, SEARCHING, NOT_FOUND, USB_PERMISSION, LIB_LOAD_FAILED, OPEN_FAILED, STREAMING, STOPPED }
 
@@ -39,15 +39,16 @@ class FVisionCamera(private val ring: FrameRingBuffer, private val context: Cont
         message = tr("Camera event $ev (reconnect)", "Event kamera $ev (reconnect)")
     }
 
-    @Volatile var status: Status = Status.IDLE
+    @Volatile override var status: Status = Status.IDLE
         private set
-    @Volatile var devicePath: String? = null
+    @Volatile override var devicePath: String? = null
         private set
-    @Volatile var message: String = ""
+    @Volatile override var message: String = ""
         private set
 
     /** FPS frame ADAS yang diterima dari kamera. */
-    val fps = FpsCounter()
+    override val fps = FpsCounter()
+    override val hasNativePreview = true
 
     @Volatile var droppedBadSize = 0L
         private set
@@ -79,7 +80,7 @@ class FVisionCamera(private val ring: FrameRingBuffer, private val context: Cont
     }
 
     @Synchronized
-    fun start(lastKnownPath: String?): Boolean {
+    override fun start(lastKnownPath: String?): Boolean {
         if (status == Status.STREAMING) return true
         if (camera != null) stop()          // sisa sesi lama (event/putus)
         if (!com.customadas.util.VendorLibs.cameraAvailable(context)) {
@@ -195,7 +196,7 @@ class FVisionCamera(private val ring: FrameRingBuffer, private val context: Cont
     }
 
     @Synchronized
-    fun stop() {
+    override fun stop() {
         val cam = camera ?: return
         try {
             cam.setMainRuning(false)

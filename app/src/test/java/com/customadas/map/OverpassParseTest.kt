@@ -38,3 +38,22 @@ class OverpassParseTest {
         assertEquals(0, OverpassClient.parse("""{}""").size)
     }
 }
+
+class OverpassCameraParseTest {
+    @org.junit.Test
+    fun parsesSpeedCameraNodes() {
+        val json = """{"elements":[
+            {"type":"node","id":1,"lat":-6.2,"lon":106.8,"tags":{"highway":"speed_camera","maxspeed":"60"}},
+            {"type":"node","id":2,"lat":-6.3,"lon":106.9,"tags":{"highway":"speed_camera"}},
+            {"type":"node","id":3,"lat":-6.4,"lon":106.7,"tags":{"highway":"traffic_signals"}},
+            {"type":"way","id":4,"tags":{"highway":"primary"},"geometry":[{"lat":-6.2,"lon":106.8},{"lat":-6.21,"lon":106.8}]}
+        ]}"""
+        val cams = OverpassClient.parseCameras(json)
+        org.junit.Assert.assertEquals(2, cams.size)
+        org.junit.Assert.assertEquals(60, cams[0].maxKmh)
+        org.junit.Assert.assertEquals(0, cams[1].maxKmh)
+        val cell = OverpassClient.parseCell(json)
+        org.junit.Assert.assertEquals(1, cell.ways.size)
+        org.junit.Assert.assertEquals(2, cell.cameras.size)
+    }
+}

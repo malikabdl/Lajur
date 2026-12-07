@@ -1,6 +1,7 @@
 package com.customadas.map
 
 import android.util.Log
+import com.customadas.assist.SpeedCam
 import com.customadas.assist.SpeedLimit
 import org.json.JSONObject
 import java.io.File
@@ -23,31 +24,46 @@ class OverpassClient(private val cacheDir: File) {
         val west get() = lonIdx * CELL_DEG
         val north get() = south + CELL_DEG
         val east get() = west + CELL_DEG
-        val key get() = "cell_${latIdx}_$lonIdx"
+        /** v1.9: cache berisi jalan + kamera kecepatan. */
+        val key get() = "cellv2_${latIdx}_$lonIdx"
+        /** Cache v0.9–v1.8 (jalan saja), dipakai selama sel belum diunduh ulang. */
+        val oldKey get() = "cell_${latIdx}_$lonIdx"
     }
 
-    /** Ruas jalan sel; dari cache bila segar, atau unduh bila [allowDownload]. null = tidak tersedia. */
-    fun load(cell: Cell, allowDownload: Boolean, nowMs: Long = System.currentTimeMillis()): List<RoadWay>? {
+    /** Isi sel: ruas jalan + kamera kecepatan. */
+    class CellData(val ways: List<RoadWay>, val cameras: List<SpeedCam>)
+
+    /** Isi sel; dari cache bila segar, atau unduh bila [allowDownload]. null = tidak tersedia. */
+    fun load(cell: Cell, allowDownload: Boolean, nowMs: Long = System.currentTimeMillis()): CellData? {
         val f = File(cacheDir, cell.key + ".json")
         val fresh = f.exists() && nowMs - f.lastModified() < CACHE_TTL_MS
         if (fresh || (f.exists() && !allowDownload)) {
-            try { return parse(f.readText()) } catch (e: Exception) { Log.w(TAG, "cache rusak ${f.name}: $e"); f.delete() }
+            try { return parseCell(f.readText()) } catch (e: Exception) { Log.w(TAG, "cache rusak ${f.name}: $e"); f.delete() }
         }
-        if (!allowDownload) return null
-        val body = download(cell) ?: return if (f.exists()) runCatching { parse(f.readText()) }.getOrNull() else null
-        val ways = try { parse(body) } catch (e: Exception) { Log.w(TAG, "respon Overpass tidak valid: $e"); return null }
+        val old = File(cacheDir, cell.oldKey + ".json")
+        fun fallback(): CellData? = when {
+            f.exists() -> runCatching { parseCell(f.readText()) }.getOrNull()
+            old.exists() -> runCatching { parseCell(old.readText()) }.getOrNull()
+            else -> null
+        }
+        if (!allowDownload) return fallback()
+        val body = download(cell) ?: return fallback()
+        val data = try { parseCell(body) } catch (e: Exception) { Log.w(TAG, "respon Overpass tidak valid: $e"); return fallback() }
         cacheDir.mkdirs()
         val tmp = File(cacheDir, cell.key + ".tmp")
         tmp.writeText(body)
         tmp.renameTo(f)
-        return ways
+        if (old.exists()) old.delete()
+        return data
     }
 
+    /** Sudah diunduh dalam format v1.9 (cache lama tetap memicu unduh ulang, dibatasi 1 sel/20 s oleh MapRoads). */
     fun isCached(cell: Cell): Boolean = File(cacheDir, cell.key + ".json").exists()
 
     private fun download(cell: Cell): String? {
         val bbox = String.format(Locale.US, "%.4f,%.4f,%.4f,%.4f", cell.south, cell.west, cell.north, cell.east)
-        val q = "[out:json][timeout:25];way[\"highway\"~\"$HIGHWAY_RE\"]($bbox);out geom;"
+        val q = "[out:json][timeout:25];(way[\"highway\"~\"$HIGHWAY_RE\"]($bbox);" +
+            "node[\"highway\"=\"speed_camera\"]($bbox););out geom;"
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
@@ -98,6 +114,23 @@ class OverpassClient(private val cacheDir: File) {
         }
 
         fun cellOf(lat: Double, lon: Double) = Cell(floor(lat / CELL_DEG).toInt(), floor(lon / CELL_DEG).toInt())
+
+        fun parseCell(json: String): CellData = CellData(parse(json), parseCameras(json))
+
+        /** v1.9: node `highway=speed_camera` → kamera (maxspeed bila ada). */
+        fun parseCameras(json: String): List<SpeedCam> {
+            val els = JSONObject(json).optJSONArray("elements") ?: return emptyList()
+            val out = ArrayList<SpeedCam>()
+            for (i in 0 until els.length()) {
+                val e = els.optJSONObject(i) ?: continue
+                if (e.optString("type") != "node" || !e.has("lat") || !e.has("lon")) continue
+                val tags = e.optJSONObject("tags") ?: continue
+                if (tags.optString("highway") != "speed_camera") continue
+                val max = SpeedLimit.parseMaxspeed(if (tags.has("maxspeed")) tags.optString("maxspeed") else null) ?: 0
+                out.add(SpeedCam(e.getDouble("lat"), e.getDouble("lon"), max))
+            }
+            return out
+        }
 
         /** Parse JSON Overpass `out geom` → ruas. Elemen tanpa geometri/tipe diabaikan. */
         fun parse(json: String): List<RoadWay> {
