@@ -892,4 +892,10 @@ Permintaan pengguna: fitur 1–4 dari usulan (lampu lalu lintas, data OBD, kamer
 - Audit UI/UX (a11y): `Modifier.pressable(label, state, onClick)` memberi `Role.Button` + nama/status TalkBack (tombol ikon dock, ⛶, kompas, zoom, sakelar); sakelar menu YOLO/ADAS/Peta = `ToggleTile` 200 dp dengan teks Nyala/Mati (bukan hanya warna); label ikon dock, REC, km/h kartu, kecepatan relatif tag, label kompas & tujuan cepat 12 → 14 sp; segmen aktif = aksen + teks putih; Pengaturan OBD: chip status + kotak data `ObdStat` (kuning bila di luar batas `EngineMonitor`); kartu homescreen: kecepatan 16/10 dp dari sudut, ⛶ 12 dp.
 - Prefs baru: `greenLight` (nyala), `redLightWarning` (mati), `speedCameras` (nyala), `engineAlerts` (nyala), `cameraSource` (`auto`).
 - versionCode 25, `1.9.0`; 229 unit test (`TrafficLightTest`, `EngineAndCameraTest`, `Elm327EngineTest`, `OverpassCameraParseTest`).
+- **Mesh mobil ego (v1.9.1)**: `render/EgoMesh.kt` (format LJM1: verteks pos+normal, indeks uint16, rentang per
+  material paint/glass/black/head/tail/tire/rim/grey; warna diberi renderer, lampu menyala > 1) → `BirdEyeRenderer`
+  VAO 6, satu draw call per material, tanpa culling. Urutan: `assets/models/ego_local.bin` (**pribadi, gitignored +
+  DENY `publish_public.py`** — aset pihak ketiga, JANGAN di-commit/dibagikan) → `ego_mazda2.bin` (dimodelkan sendiri
+  di Blender, tanpa logo, ±3 rb segitiga, ikut repo) → kotak `ObjectShapes.egoMazda2`; lowPoly (HOT/CRITICAL) = kotak.
+  Dijaga `EgoMeshTest` (uji `ego_local` dilewati bila file tidak ada).
 - Uji perangkat nanti: warna lampu dengan `session_view.py` pada rekaman persimpangan (siang/malam), OBD dengan ELM327 nyata (PID didukung?), Camera2 di head unit tanpa F-Vision / kamera USB yang dikenali sistem.

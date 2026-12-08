@@ -165,8 +165,14 @@ class BirdEyeRenderer(
     private var uRound = 0
 
     // v1.6.1: 5 = kotak instanced objek jauh (LOD kubus), 6 = instance objek jauh
-    private val vao = IntArray(6)       // 0 = kotak instanced, 1 = dinamis, 2 = jalan peta, 3 = rute, 4 = layar (kosong), 5 = kotak jauh
-    private val vbo = IntArray(7)       // 0 = mesh kotak, 1 = ibo kotak, 2 = instance, 3 = dinamis, 4 = jalan peta, 5 = rute, 6 = instance jauh
+    // v1.9.1: 6 = mesh mobil ego (EgoMesh), vbo 7/8 = verteks/indeks ego
+    private val vao = IntArray(7)       // 0 = kotak instanced, 1 = dinamis, 2 = jalan peta, 3 = rute, 4 = layar (kosong), 5 = kotak jauh, 6 = ego
+    private val vbo = IntArray(9)       // 0 = mesh kotak, 1 = ibo kotak, 2 = instance, 3 = dinamis, 4 = jalan peta, 5 = rute, 6 = instance jauh, 7/8 = ego
+
+    // v1.9.1: mesh ego dimuat sekali (aset); null → susunan kotak ObjectShapes.egoMazda2
+    private var egoMesh: EgoMesh? = null
+    private var egoLoaded = false
+    private val egoColor = FloatArray(4)
 
     private val projBase = FloatArray(16)
     private val proj = FloatArray(16)   // projBase + lens shift (frustum oblik)
@@ -269,14 +275,23 @@ class BirdEyeRenderer(
         uSFlash = GLES30.glGetUniformLocation(screenProgram, "uFlash")
         uSHaze = GLES30.glGetUniformLocation(screenProgram, "uHaze")
 
-        GLES30.glGenVertexArrays(6, vao, 0)
-        GLES30.glGenBuffers(7, vbo, 0)
+        GLES30.glGenVertexArrays(7, vao, 0)
+        GLES30.glGenBuffers(9, vbo, 0)
 
         // --- VAO 0 (dekat) & 5 (jauh): mesh kotak yang sama + atribut instance dari VBO masing-masing ---
         val mesh = boxMesh()
         val idx = boxIndices()
         setupBoxVao(0, 2, mesh, idx, upload = true)
         setupBoxVao(5, 6, mesh, idx, upload = false)
+
+        // --- VAO 6 (v1.9.1): mesh mobil ego — aset pribadi ego_local.bin (gitignored) bila ada, selain itu
+        // ego_mazda2.bin (dimodelkan sendiri); keduanya tidak ada/rusak → susunan kotak lama ---
+        if (!egoLoaded) {
+            egoLoaded = true
+            egoMesh = loadEgoMesh(EgoMesh.ASSET_LOCAL) ?: loadEgoMesh(EgoMesh.ASSET)
+            Log.i(TAG, "mesh ego: " + (egoMesh?.let { "${it.indices.size / 3} segitiga" } ?: "tidak ada → kotak"))
+        }
+        egoMesh?.let { setupEgoVao(it) }
 
         // --- VAO 1: geometri dinamis (jalan, lajur, FOV) ---
         GLES30.glBindVertexArray(vao[1])
@@ -990,7 +1005,9 @@ class BirdEyeRenderer(
         var nf = 0         // v1.6.1: instance jauh (kubus) — semua masuk sini saat lowPoly
         // Ego (selalu dekat; lowPoly → kubus)
         val lit = lightAmt > 0.5f
+        val em = egoMesh
         if (lowPoly) nf = ObjectShapes.egoMazda2(instFar, nf, MAX_INSTANCES, 0f, 0f, EGO_R, EGO_G, EGO_B, true, lit)
+        else if (em != null) drawEgoMesh(em, lit)
         else n = ObjectShapes.egoMazda2(instData, n, MAX_INSTANCES, 0f, 0f, EGO_R, EGO_G, EGO_B, false, lit)
 
         val objs = w.objects
@@ -1056,6 +1073,54 @@ class BirdEyeRenderer(
             GLES30.glDrawElementsInstanced(GLES30.GL_TRIANGLES, RoundedBoxMesh.CUBE_INDICES, GLES30.GL_UNSIGNED_SHORT,
                 RoundedBoxMesh.ROUND_INDICES * 2, count)
         }
+        GLES30.glBindVertexArray(0)
+    }
+
+    /** v1.9.1: baca & urai aset mesh ego; null bila tidak ada / rusak (bukan hot path). */
+    private fun loadEgoMesh(asset: String): EgoMesh? = try {
+        context.assets.open(asset).use { EgoMesh.parse(it.readBytes()) }
+            .also { if (it == null) Log.w(TAG, "$asset rusak — diabaikan") }
+    } catch (e: java.io.IOException) {
+        null
+    }
+
+    /** VAO 6: verteks (pos, normal, shade — tata letak RoundedBoxMesh) + indeks ego; diunggah sekali per konteks GL. */
+    private fun setupEgoVao(m: EgoMesh) {
+        GLES30.glBindVertexArray(vao[6])
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo[7])
+        val vb = floatBuffer(m.vertices.size).apply { put(m.vertices); position(0) }
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, m.vertices.size * 4, vb, GLES30.GL_STATIC_DRAW)
+        val s = EgoMesh.FLOATS * 4
+        GLES30.glEnableVertexAttribArray(A_POS)
+        GLES30.glVertexAttribPointer(A_POS, 3, GLES30.GL_FLOAT, false, s, 0)
+        GLES30.glEnableVertexAttribArray(A_SHADE)
+        GLES30.glVertexAttribPointer(A_SHADE, 1, GLES30.GL_FLOAT, false, s, 24)
+        // atribut lain (warna, offset, skala, normal, radius, taper) konstan via glVertexAttrib* saat menggambar
+        val ib = ByteBuffer.allocateDirect(m.indices.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
+            .apply { put(m.indices); position(0) }
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, vbo[8])
+        GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, m.indices.size * 2, ib, GLES30.GL_STATIC_DRAW)
+        GLES30.glBindVertexArray(0)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+    }
+
+    /** Ego = satu draw call per material (≤ 8), tanpa alokasi; tanpa back-face culling (mesh pihak ketiga bisa satu sisi). */
+    private fun drawEgoMesh(m: EgoMesh, lit: Boolean) {
+        GLES30.glBindVertexArray(vao[6])
+        GLES30.glUniform1f(uRound, 0f)
+        GLES30.glVertexAttrib3f(A_OFFSET, 0f, 0f, 0f)
+        GLES30.glVertexAttrib3f(A_SCALE, 1f, 1f, 1f)
+        GLES30.glVertexAttrib3f(A_NORMAL, 0f, 0f, 0f)
+        GLES30.glVertexAttrib3f(A_ROUND, 0f, 0f, 0f)
+        GLES30.glVertexAttrib3f(A_TAPER, 0f, 0f, 0f)
+        GLES30.glDisable(GLES30.GL_CULL_FACE)
+        val r = m.ranges
+        for (i in 0 until m.rangeCount) {
+            EgoMesh.color(r[i * 3], lit, EGO_R, EGO_G, EGO_B, egoColor)
+            GLES30.glVertexAttrib4f(A_COLOR, egoColor[0], egoColor[1], egoColor[2], egoColor[3])
+            GLES30.glDrawElements(GLES30.GL_TRIANGLES, r[i * 3 + 2], GLES30.GL_UNSIGNED_SHORT, r[i * 3 + 1] * 2)
+        }
+        GLES30.glEnable(GLES30.GL_CULL_FACE)
         GLES30.glBindVertexArray(0)
     }
 

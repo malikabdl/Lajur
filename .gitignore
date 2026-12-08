@@ -39,6 +39,10 @@ app/src/main/jniLibs/armeabi-v7a/libcrypto.so
 app/src/main/jniLibs/armeabi-v7a/libuvccamera-lib.so
 app/src/main/assets/adas/*.dat
 
+# Mesh mobil ego pribadi (aset pihak ketiga, hanya untuk build pemilik) — tidak pernah ikut repo.
+# Tanpa file ini app memakai models/ego_mazda2.bin (dimodelkan sendiri).
+app/src/main/assets/models/ego_local.bin
+
 # Dataset contoh (diunduh otomatis oleh ultralytics)
 datasets/
 

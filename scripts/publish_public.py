@@ -27,6 +27,8 @@ DENY = [
     "app/src/main/jniLibs/armeabi-v7a/libcrypto.so",
     "app/src/main/jniLibs/armeabi-v7a/libuvccamera-lib.so",
     "app/src/main/assets/adas/*.dat",
+    # mesh mobil ego pribadi (aset pihak ketiga; juga di .gitignore)
+    "app/src/main/assets/models/ego_local.bin",
     "datasets/*",
     "docs/private/*",
     "docs/legacy_generated/*",
