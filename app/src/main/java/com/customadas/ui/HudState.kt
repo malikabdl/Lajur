@@ -81,6 +81,7 @@ data class HudState(
             for (i in objs.indices) {
                 val o = objs[i]
                 if (!o.isValid || o.distanceM <= 0f) continue
+                if (o.classId == 6 || o.classId == 7) continue   // v1.9.2: lampu/rambu bukan kendaraan depan
                 if (kotlin.math.abs(o.position.x) > EGO_HALF_CORRIDOR_M) continue
                 if (best < 0f || o.distanceM < best) {
                     best = o.distanceM

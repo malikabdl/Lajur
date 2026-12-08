@@ -60,6 +60,11 @@ class BirdEyeRenderer(
     /** v1.7: lampu mobil dianggap menyala (assist.Headlights) → sorot lampu di jalan + lampu depan/belakang bercahaya. */
     @Volatile var headlightsOn = false
     /**
+     * v1.9.2: warna lampu lalu lintas terbaca kamera (assist.TrafficLightColor: 0 tidak diketahui, 1 merah, 2 kuning,
+     * 3 hijau) — dinyalakan di lampu lalu lintas TERDEKAT di 3D. Diisi MainActivity (10 Hz, 0 bila basi).
+     */
+    @Volatile var trafficLightColor = 0
+    /**
      * v1.7: efek cuaca target (weather.Weather): hujan = garis miring, salju = butiran, kabut = jarak pandang dekat +
      * selubung, mendung = langit kelabu, badai = hujan lebat + kilat. Semua dihaluskan per frame tanpa alokasi.
      */
@@ -235,6 +240,8 @@ class BirdEyeRenderer(
     private val smY = FloatArray(MAX_SMOOTH)
     private val smFrame = LongArray(MAX_SMOOTH)
     private val smFar = BooleanArray(MAX_SMOOTH)
+    /** v1.9.2: tipe lampu lalu lintas per track (true = lengan, rumah mendatar), dengan hysteresis. */
+    private val smTlOver = BooleanArray(MAX_SMOOTH)
     private var frameNo = 0L
 
     // Resampling lajur
@@ -674,9 +681,11 @@ class BirdEyeRenderer(
             headBeam(-1f)
             headBeam(1f)
             endSeg()
-            beginSeg(GLES30.GL_TRIANGLES, 1f, 0.1f, 0.08f, lightAmt * (0.55f - 0.3f * lum), true)
-            softEllipse(-0.62f, -2.2f, 0.022f, 0.25f, 0.18f, 0.7f, 0.75f, 0.6f, 0.9f)
-            softEllipse(0.62f, -2.2f, 0.022f, 0.25f, 0.18f, 0.7f, 0.75f, 0.6f, 0.9f)
+            // v1.9.2: pantulan menempel di belakang bemper (bemper ego ±−1,94 m), memanjang ke belakang & lebih redup;
+            // bagian depannya tertutup bodi (depth) sehingga cahaya tampak keluar dari bawah lampu, bukan bulatan lepas
+            beginSeg(GLES30.GL_TRIANGLES, 1f, 0.1f, 0.08f, lightAmt * (0.3f - 0.18f * lum), true)
+            softEllipse(-0.6f, TAIL_GLOW_Y, 0.022f, 0.12f, 0.35f, 0.5f, 0.3f, 0.95f, 0.7f)
+            softEllipse(0.6f, TAIL_GLOW_Y, 0.022f, 0.12f, 0.35f, 0.5f, 0.3f, 0.95f, 0.7f)
             endSeg()
         }
 
@@ -1013,6 +1022,14 @@ class BirdEyeRenderer(
         val objs = w.objects
         val halfLane = laneWidthM / 2f
         var bestD = -1f
+        // v1.9.2: warna kamera dinyalakan di lampu lalu lintas terdekat (pipeline membaca lampu terbesar = terdekat)
+        val tlColor = trafficLightColor
+        var tlNearId = Int.MIN_VALUE
+        var tlNearD = Float.MAX_VALUE
+        if (tlColor != 0) for (i in 0 until objs.size) {
+            val o = objs[i]
+            if (o.isValid && o.classId == 6 && o.distanceM > 0f && o.distanceM < tlNearD) { tlNearD = o.distanceM; tlNearId = o.id }
+        }
         for (i in 0 until objs.size) {
             if (n > MAX_INSTANCES - ObjectShapes.MAX_PARTS || nf > MAX_INSTANCES - ObjectShapes.MAX_PARTS) break
             val o: FusedObject = objs[i]
@@ -1024,10 +1041,17 @@ class BirdEyeRenderer(
             val wM = DIM_W[cls.coerceIn(0, 7)]
             val lM = DIM_L[cls.coerceIn(0, 7)]
             val hM = DIM_H[cls.coerceIn(0, 7)]
-            if (o.distanceM > 0f && abs(o.position.x) <= LEAD_HALF_CORRIDOR_M && (bestD < 0f || o.distanceM < bestD)) {
+            // rambu & lampu lalu lintas bukan "mobil depan" (lampu lengan menggantung tepat di atas lajur ego)
+            if (cls != 6 && cls != 7 && o.distanceM > 0f && abs(o.position.x) <= LEAD_HALF_CORRIDOR_M &&
+                (bestD < 0f || o.distanceM < bestD)) {
                 bestD = o.distanceM; leadX = x; leadY = y; leadW = wM; leadL = lM; leadH = hM
             }
-            if (!inFrustum(x, y, hM / 2f)) continue
+            var tlOver = false
+            if (cls == 6) {
+                tlOver = ObjectShapes.trafficLightOverhead(smTlOver[slot], o.bbox.right - o.bbox.left, o.bbox.bottom - o.bbox.top)
+                smTlOver[slot] = tlOver
+            }
+            if (!inFrustum(x, y, if (tlOver) ObjectShapes.TL_ARM_Z else hM / 2f)) continue
 
             // warna: peringatan untuk objek di lajur ego
             val inLane = abs(x) < halfLane
@@ -1049,8 +1073,9 @@ class BirdEyeRenderer(
             val far = ObjectLod.far(smFar[slot], sqrt(x * x + y * y))
             smFar[slot] = far
             // v1.7: saat lampu menyala (malam/gelap) lampu belakang kendaraan lain juga menyala
-            if (lowPoly || far) nf = ObjectShapes.add(instFar, nf, MAX_INSTANCES, cls, x, y, wM, lM, hM, r, g, b, lowPoly, lit)
-            else n = ObjectShapes.add(instData, n, MAX_INSTANCES, cls, x, y, wM, lM, hM, r, g, b, false, lit)
+            val tlActive = if (cls == 6 && o.id == tlNearId) tlColor else 0
+            if (lowPoly || far) nf = ObjectShapes.add(instFar, nf, MAX_INSTANCES, cls, x, y, wM, lM, hM, r, g, b, lowPoly, lit, tlOver, tlActive)
+            else n = ObjectShapes.add(instData, n, MAX_INSTANCES, cls, x, y, wM, lM, hM, r, g, b, false, lit, tlOver, tlActive)
         }
         updateLeadScreen(bestD > 0f)
         // dekat: sudut tumpul (300 segitiga/bagian)
@@ -1167,6 +1192,7 @@ class BirdEyeRenderer(
         smX[free] = x
         smY[free] = y
         smFar[free] = ObjectLod.far(false, sqrt(x * x + y * y))
+        smTlOver[free] = false
         smFrame[free] = frameNo
         return free
     }
@@ -1261,6 +1287,11 @@ class BirdEyeRenderer(
         private const val FAR_FADE_MAX = 0.5f
         /** Sama dengan HudState.leadOf: setengah koridor lajur ego untuk "mobil depan". */
         private const val LEAD_HALF_CORRIDOR_M = 1.6f
+        /**
+         * v1.9.2: pusat pantulan lampu belakang di jalan = garis bemper ego (−1,94 m): separuh depan elips tertutup
+         * bodi (depth), separuh belakang memudar memanjang ke belakang → cahaya tampak keluar dari bawah lampu.
+         */
+        private const val TAIL_GLOW_Y = -1.75f
         private const val DASH_LEN = 3f
         private const val DASH_GAP = 5f
         private const val SMOOTH = 0.35f
@@ -1294,7 +1325,7 @@ class BirdEyeRenderer(
         // Dimensi per kelas (lebar, panjang, tinggi) meter — indeks = classId
         private val DIM_W = floatArrayOf(0.6f, 1.85f, 2.5f, 2.55f, 0.8f, 0.6f, 0.4f, 0.75f)
         private val DIM_L = floatArrayOf(0.6f, 4.5f, 8.0f, 11.0f, 2.0f, 1.8f, 0.4f, 0.15f)
-        private val DIM_H = floatArrayOf(1.75f, 1.5f, 3.3f, 3.2f, 1.4f, 1.5f, 3.0f, 2.2f)
+        private val DIM_H = floatArrayOf(1.75f, 1.5f, 3.3f, 3.2f, 1.4f, 1.5f, 3.5f, 2.2f)
 
         private fun floatBuffer(n: Int): FloatBuffer =
             ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()

@@ -43,6 +43,28 @@ class DistanceEstimatorTest {
         assertEquals(12f, est.estimate(99, r[0], r[1], r[2], r[3]), 0.05f)
     }
 
+    /** v1.9.2: lampu lalu lintas memakai sisi pendek bbox (mendatar maupun tegak), tanpa proyeksi tanah. */
+    @Test
+    fun trafficLight_usesShortSide_bothOrientations() {
+        val cal = Calibration()
+        val est = DistanceEstimator(GroundProjector()).apply { configure(cal) }
+        val f = cal.focalPx * cal.distanceScale
+        for (d in floatArrayOf(15f, 30f, 60f)) {
+            val side = f * 0.35f / d                 // piksel satu lampu
+            val long = side * 3.1f                   // rumah 3 lampu
+            // mendatar (lebar > tinggi), menggantung di atas jalan (bagian atas frame)
+            val hz = est.estimate(6, 0.5f - long / 2f / cal.frameWidth, 0.2f,
+                0.5f + long / 2f / cal.frameWidth, 0.2f + side / cal.frameHeight)
+            assertEquals("mendatar d=$d", d, hz, d * 0.01f)
+            assertEquals(0f, est.lastX, 0.01f)
+            // tegak, di kanan
+            val vt = est.estimate(6, 0.7f, 0.1f, 0.7f + side / cal.frameWidth, 0.1f + long / cal.frameHeight)
+            assertEquals("tegak d=$d", d, vt, d * 0.01f)
+            assertTrue(est.lastX > 0f)
+        }
+        assertEquals(-1f, est.estimate(6, 0.5f, 0.5f, 0.5f, 0.6f), 0f)
+    }
+
     @Test
     fun realWidth_table() {
         assertEquals(1.75f, DistanceEstimator.realWidthM(1), 0f)

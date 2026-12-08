@@ -487,7 +487,7 @@ private fun AlertEdges(state: HudState, blink: State<Float>, edge: Dp) {
         val w = edge.toPx()
         if (fcw > 0) {
             val c = if (fcw == 2) HudRed else HudAmber.copy(alpha = 0.6f)
-            edgeLeft(c, w); edgeRight(c, w); edgeTop(c, w); edgeBottom(c, w)
+            edgeFrame(c, w)
         } else {
             if (ldwL) edgeLeft(HudRed, w * 1.4f)
             if (ldwR) edgeRight(HudRed, w * 1.4f)
@@ -500,11 +500,32 @@ private fun DrawScope.edgeLeft(c: Color, w: Float) =
 private fun DrawScope.edgeRight(c: Color, w: Float) =
     drawRect(Brush.horizontalGradient(listOf(Color.Transparent, c), startX = size.width - w, endX = size.width),
         topLeft = Offset(size.width - w, 0f), size = Size(w, size.height))
-private fun DrawScope.edgeTop(c: Color, w: Float) =
-    drawRect(Brush.verticalGradient(listOf(c, Color.Transparent), startY = 0f, endY = w), size = Size(size.width, w))
-private fun DrawScope.edgeBottom(c: Color, w: Float) =
-    drawRect(Brush.verticalGradient(listOf(Color.Transparent, c), startY = size.height - w, endY = size.height),
-        topLeft = Offset(0f, size.height - w), size = Size(size.width, w))
+/**
+ * v1.9.2: bingkai cahaya di keempat sisi tanpa sudut bertumpuk. Pita sisi hanya di antara sudut; tiap sudut w×w diisi
+ * gradasi melingkar berpusat di titik dalam (w, w) dengan radius w → di garis batas sudut/pita intensitasnya sama
+ * persis (1 − jarak/w), jadi cahaya membelok mulus mengikuti sudut, tidak ada kotak lebih terang di pojok.
+ */
+private fun DrawScope.edgeFrame(c: Color, w0: Float) {
+    val wd = size.width; val ht = size.height
+    val w = minOf(w0, wd / 2f, ht / 2f)
+    val t = Color.Transparent
+    // sisi
+    drawRect(Brush.horizontalGradient(listOf(c, t), startX = 0f, endX = w),
+        topLeft = Offset(0f, w), size = Size(w, ht - 2f * w))
+    drawRect(Brush.horizontalGradient(listOf(t, c), startX = wd - w, endX = wd),
+        topLeft = Offset(wd - w, w), size = Size(w, ht - 2f * w))
+    drawRect(Brush.verticalGradient(listOf(c, t), startY = 0f, endY = w),
+        topLeft = Offset(w, 0f), size = Size(wd - 2f * w, w))
+    drawRect(Brush.verticalGradient(listOf(t, c), startY = ht - w, endY = ht),
+        topLeft = Offset(w, ht - w), size = Size(wd - 2f * w, w))
+    // sudut: pusat gradasi = titik dalam, transparan di pusat → warna penuh di radius w (dan lebih jauh, Clamp)
+    val cs = Size(w, w)
+    drawRect(Brush.radialGradient(listOf(t, c), center = Offset(w, w), radius = w), topLeft = Offset(0f, 0f), size = cs)
+    drawRect(Brush.radialGradient(listOf(t, c), center = Offset(wd - w, w), radius = w), topLeft = Offset(wd - w, 0f), size = cs)
+    drawRect(Brush.radialGradient(listOf(t, c), center = Offset(w, ht - w), radius = w), topLeft = Offset(0f, ht - w), size = cs)
+    drawRect(Brush.radialGradient(listOf(t, c), center = Offset(wd - w, ht - w), radius = w),
+        topLeft = Offset(wd - w, ht - w), size = cs)
+}
 
 /** v1.2: rambu batas kecepatan; v1.3.1: berdenyut pelan saat lewat batas. */
 @Composable

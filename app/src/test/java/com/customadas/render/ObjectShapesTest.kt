@@ -11,7 +11,7 @@ class ObjectShapesTest {
     // dimensi kelas sama dengan BirdEyeRenderer (lebar, panjang, tinggi)
     private val dimW = floatArrayOf(0.6f, 1.85f, 2.5f, 2.55f, 0.8f, 0.6f, 0.4f, 0.75f)
     private val dimL = floatArrayOf(0.6f, 4.5f, 8.0f, 11.0f, 2.0f, 1.8f, 0.4f, 0.15f)
-    private val dimH = floatArrayOf(1.75f, 1.5f, 3.3f, 3.2f, 1.4f, 1.5f, 3.0f, 2.2f)
+    private val dimH = floatArrayOf(1.75f, 1.5f, 3.3f, 3.2f, 1.4f, 1.5f, 3.5f, 2.2f)
 
     private fun build(cls: Int, lowPoly: Boolean, buf: FloatBuffer = FloatBuffer.allocate(64 * F), cap: Int = 64) =
         ObjectShapes.add(buf, 0, cap, cls, 3f, 20f, dimW[cls], dimL[cls], dimH[cls], 0.5f, 0.6f, 0.7f, lowPoly)
@@ -74,6 +74,79 @@ class ObjectShapesTest {
         for (cls in 0..7) assertEquals(cap, build(cls, false, buf, cap).coerceAtMost(cap))
         assertEquals(cap, ObjectShapes.add(buf, cap, cap, 2, 0f, 0f, 2.5f, 8f, 3.3f, 1f, 1f, 1f, false))
     }
+
+    // ── v1.9.2 lampu lalu lintas dua tipe ──
+
+    @Test
+    fun trafficLight_typeFromBboxAspect_withHysteresis() {
+        // rumah mendatar: 3 lampu berjajar → kotak ±3× lebih lebar (dalam piksel)
+        assertTrue(ObjectShapes.trafficLightOverhead(false, 0.06f, 0.034f))          // aspek 3,1
+        assertTrue(!ObjectShapes.trafficLightOverhead(true, 0.02f, 0.11f))           // tegak, aspek 0,32
+        // hampir persegi → pertahankan tipe sebelumnya
+        assertTrue(ObjectShapes.trafficLightOverhead(true, 0.03f, 0.053f))           // aspek ~1,0
+        assertTrue(!ObjectShapes.trafficLightOverhead(false, 0.03f, 0.053f))
+        assertTrue(ObjectShapes.trafficLightOverhead(true, 0f, 0.05f))               // kotak rusak → tetap
+    }
+
+    @Test
+    fun trafficLight_overhead_poleAtLeftKerb_houseHigh() {
+        val buf = FloatBuffer.allocate(16 * F)
+        val n = ObjectShapes.trafficLight(buf, 0, 16, 0f, 25f, overhead = true, active = 0)
+        assertTrue(n in 4..ObjectShapes.MAX_PARTS)
+        // bagian 0 = tiang: di tepi kiri, berdiri di tanah, setinggi lengan
+        assertEquals(ObjectShapes.TL_KERB_X, buf[0], 1e-4f)
+        assertEquals(0f, buf[2], 0f)
+        assertTrue(buf[5] > ObjectShapes.TL_ARM_Z)
+        // rumah (bagian 2) mendatar di atas jalan
+        assertTrue(buf[2 * F + 3] > buf[2 * F + 5] * 2f)
+        assertEquals(ObjectShapes.TL_ARM_Z, buf[2 * F + 2] + buf[2 * F + 5] / 2f, 0.01f)
+        // lengan menyambung tiang → rumah
+        val armL = buf[F] - buf[F + 3] / 2f
+        val armR = buf[F] + buf[F + 3] / 2f
+        assertTrue(armL <= buf[0] && armR >= 0f)
+        // lampu di kiri jauh → tiang lebih kiri lagi, lengan tetap 2,5..8 m
+        assertEquals(-8.5f, ObjectShapes.trafficArmPoleX(-6f), 1e-4f)
+        assertEquals(-4.5f, ObjectShapes.trafficArmPoleX(3f), 1e-4f)
+        assertEquals(1f, ObjectShapes.trafficArmPoleX(9f), 1e-4f)
+        // lowPoly: satu kotak, tetap menggantung
+        assertEquals(1, ObjectShapes.trafficLight(buf, 0, 16, 0f, 25f, overhead = true, active = 1, lowPoly = true))
+        assertTrue(buf[2] > 5f)
+    }
+
+    @Test
+    fun trafficLight_activeColorGlows_othersDim() {
+        for (overhead in listOf(false, true)) for (active in 1..3) {
+            val buf = FloatBuffer.allocate(16 * F)
+            val n = ObjectShapes.trafficLight(buf, 0, 16, 2f, 20f, overhead, active)
+            val lamps = (0 until n).filter { buf[it * F + 3] == 0.2f && buf[it * F + 4] == 0.04f }
+            assertEquals(3, lamps.size)
+            val glowing = lamps.filter { maxOf(buf[it * F + 6], buf[it * F + 7]) > 1f }
+            assertEquals("overhead=$overhead active=$active", 1, glowing.size)
+            val i = glowing[0] * F
+            when (active) {
+                1 -> assertTrue(buf[i + 6] > 1f && buf[i + 7] < 0.5f)               // merah
+                2 -> assertTrue(buf[i + 6] > 1f && buf[i + 7] > 1f)                 // kuning
+                3 -> assertTrue(buf[i + 7] > 1f && buf[i + 6] < 0.5f)               // hijau
+            }
+            for (j in lamps) if (j != glowing[0]) assertTrue(maxOf(buf[j * F + 6], buf[j * F + 7]) < 0.3f)
+        }
+        // tidak diketahui: tidak ada yang memancar
+        val buf = FloatBuffer.allocate(16 * F)
+        val n = ObjectShapes.trafficLight(buf, 0, 16, 0f, 20f, false, 0)
+        assertTrue((0 until n).none { buf[it * F + 6] > 1f || buf[it * F + 7] > 1f })
+    }
+
+    @Test
+    fun trafficLight_standing_redOnTop() {
+        val buf = FloatBuffer.allocate(16 * F)
+        val n = ObjectShapes.trafficLight(buf, 0, 16, 0f, 20f, overhead = false, active = 1)
+        val lamps = (0 until n).filter { buf[it * F + 3] == 0.2f && buf[it * F + 4] == 0.04f }
+        val top = lamps.maxByOrNull { buf[it * F + 2] }!!
+        assertTrue(buf[top * F + 6] > 1f)
+        var maxZ = 0f
+        for (i in 0 until n) maxZ = maxOf(maxZ, buf[i * F + 2] + buf[i * F + 5])
+        assertEquals(ObjectShapes.TL_POLE_H, maxZ, 0.01f)
+    }
 }
 
 /** v1.6: sudut tumpul — radius dijepit, ban silinder, tidak ada bagian kotak tajam. */
@@ -81,7 +154,7 @@ class ObjectShapesRoundTest {
     private val F = ObjectShapes.INST_FLOATS
     private val dimW = floatArrayOf(0.6f, 1.85f, 2.5f, 2.55f, 0.8f, 0.6f, 0.4f, 0.75f)
     private val dimL = floatArrayOf(0.6f, 4.5f, 8.0f, 11.0f, 2.0f, 1.8f, 0.4f, 0.15f)
-    private val dimH = floatArrayOf(1.75f, 1.5f, 3.3f, 3.2f, 1.4f, 1.5f, 3.0f, 2.2f)
+    private val dimH = floatArrayOf(1.75f, 1.5f, 3.3f, 3.2f, 1.4f, 1.5f, 3.5f, 2.2f)
 
     @Test
     fun radiiClampedToHalfSize_andNonNegative() {

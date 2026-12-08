@@ -44,6 +44,18 @@ class DistanceEstimator(private val projector: GroundProjector) {
         val wPx = (right - left) * frameW
         val cxN = (left + right) / 2f
 
+        // v1.9.2: lampu lalu lintas menggantung di udara → proyeksi tanah (bawah bbox) salah.
+        // Ukuran dari SISI PENDEK kotak (diameter lampu ±0,35 m): rumah mendatar lebar ±1,1 m
+        // tapi tingginya tetap satu lampu, jadi lebar bbox memberi jarak ±3× terlalu jauh.
+        if (classId == CLASS_TRAFFIC_LIGHT) {
+            val sidePx = minOf(wPx, (bottom - top) * frameH)
+            if (sidePx <= 2f) return -1f
+            val z = focalPx * LAMP_SIDE_M / sidePx * scale
+            lastX = ((cxN - 0.5f) * frameW / focalPx) * z
+            lastY = z
+            return z
+        }
+
         var groundOk = projector.normToGround(cxN, bottom, tmp)
         val gx = tmp[0]
         val gy = tmp[1]
@@ -65,6 +77,10 @@ class DistanceEstimator(private val projector: GroundProjector) {
     }
 
     companion object {
+        const val CLASS_TRAFFIC_LIGHT = 6
+        /** Sisi pendek rumah lampu lalu lintas (m) = satu lampu + bingkai. */
+        const val LAMP_SIDE_M = 0.35f
+
         /** Lebar fisik tipikal (m) per kelas jalan (indeks = Detection.classId). */
         private val REAL_WIDTH_M = floatArrayOf(
             0.5f,  // 0 person

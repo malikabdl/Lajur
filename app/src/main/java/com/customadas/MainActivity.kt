@@ -179,6 +179,10 @@ class MainActivity : ComponentActivity() {
                     // v1.7: lampu mobil (malam matahari / kamera gelap / manual) — 10 Hz, hysteresis di Headlights
                     birdEye.renderer.headlightsOn = app.headlights.update(System.currentTimeMillis(), prefs.headlightMode,
                         sunNight, if (pipeline.demoMode) Float.NaN else pipeline.frameLuma)
+                    // v1.9.2: warna lampu lalu lintas terbaca → lampu terdekat di 3D (basi > 1 s / replay = tidak diketahui)
+                    birdEye.renderer.trafficLightColor =
+                        if (System.nanoTime() - pipeline.lightNs < 1_000_000_000L &&
+                            !pipeline.replay.isRunning) pipeline.lightColor else 0
                     // tema + jalan peta tiap ~2 s
                     if (n % 20 == 0) {
                         val nowMs = System.currentTimeMillis()

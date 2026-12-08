@@ -38,16 +38,17 @@ object ObjectShapes {
      */
     fun add(
         buf: FloatBuffer, n: Int, cap: Int, cls: Int, x: Float, y: Float,
-        w: Float, l: Float, h: Float, r: Float, g: Float, b: Float, lowPoly: Boolean, lit: Boolean = false
+        w: Float, l: Float, h: Float, r: Float, g: Float, b: Float, lowPoly: Boolean, lit: Boolean = false,
+        tlOverhead: Boolean = false, tlActive: Int = 0
     ): Int = when (cls) {
         1 -> car(buf, n, cap, x, y, w, l, h, r, g, b, lowPoly, lit)
         2 -> truck(buf, n, cap, x, y, w, l, h, r, g, b, lowPoly, lit)
         3 -> bus(buf, n, cap, x, y, w, l, h, r, g, b, lowPoly, lit)
+        6 -> trafficLight(buf, n, cap, x, y, tlOverhead, tlActive, lowPoly)
         else -> if (lowPoly) box(buf, n, cap, x, y, 0f, w, l, h, r, g, b) else when (cls) {
             0 -> person(buf, n, cap, x, y, w, l, h, r, g, b)
             4 -> twoWheeler(buf, n, cap, x, y, l, r, g, b, motor = true)
             5 -> twoWheeler(buf, n, cap, x, y, l, r, g, b, motor = false)
-            6 -> trafficLight(buf, n, cap, x, y, h)
             7 -> stopSign(buf, n, cap, x, y, w, h)
             else -> box(buf, n, cap, x, y, 0f, w, l, h, r, g, b)
         }
@@ -231,16 +232,100 @@ object ObjectShapes {
             r * 0.5f + 0.45f, g * 0.5f + 0.4f, b * 0.5f + 0.35f, 0.5f, 0.5f, 0.5f)
     }
 
-    /** Lampu lalu lintas: tiang + rumah lampu + 3 lampu (merah/kuning/hijau redup; status tidak diketahui). */
-    private fun trafficLight(buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, h: Float): Int {
+    // v1.9.2 lampu lalu lintas dua tipe
+    /** Tinggi tengah rumah lampu tipe lengan (menggantung di atas jalan), meter. */
+    const val TL_ARM_Z = 5.5f
+    /** Tinggi puncak rumah lampu tipe tiang berdiri, meter. */
+    const val TL_POLE_H = 3.5f
+    /** Tiang tipe lengan berdiri di tepi kiri jalan (lajur kiri): paling kanan di x ini, lengan 2,5–8 m. */
+    const val TL_KERB_X = -4.5f
+    const val TL_ARM_MIN = 2.5f
+    const val TL_ARM_MAX = 8f
+    /** Hysteresis rasio lebar/tinggi bbox (piksel) untuk memilih tipe lengan (rumah mendatar). */
+    const val TL_WIDE_ON = 1.3f
+    const val TL_WIDE_OFF = 0.77f
+
+    /**
+     * Rumah lampu mendatar (tipe lengan)? [bw], [bh] = lebar/tinggi bbox ternormalisasi, [frameAspect] = lebar/tinggi
+     * frame kamera (1280×720 → 16:9). Kotak yang lebih lebar daripada tingginya = rumah mendatar; di antara
+     * [TL_WIDE_OFF]..[TL_WIDE_ON] tipe sebelumnya dipertahankan ([prev]) → tidak berkedip saat kotak hampir persegi.
+     */
+    fun trafficLightOverhead(prev: Boolean, bw: Float, bh: Float, frameAspect: Float = 16f / 9f): Boolean {
+        if (bw <= 0f || bh <= 0f) return prev
+        val a = bw * frameAspect / bh
+        return when {
+            a >= TL_WIDE_ON -> true
+            a <= TL_WIDE_OFF -> false
+            else -> prev
+        }
+    }
+
+    /** x tiang tipe lengan untuk lampu di [x]: di tepi kiri, lengan [TL_ARM_MIN]..[TL_ARM_MAX]. */
+    fun trafficArmPoleX(x: Float): Float = minOf(x - TL_ARM_MIN, TL_KERB_X).coerceAtLeast(x - TL_ARM_MAX)
+
+    /**
+     * Lampu lalu lintas. [active] = warna terbaca kamera (TrafficLightColor: 1 merah, 2 kuning, 3 hijau, 0 = tidak
+     * diketahui): lampu itu memancar (warna > 1), dua lainnya redup; 0 = ketiganya setengah terang (perilaku lama).
+     * [overhead] = tipe lengan: tiang di tepi kiri jalan, lengan menjulur, rumah mendatar di [TL_ARM_Z]
+     * (merah di ujung dekat tengah jalan, seperti lajur kiri); selain itu tiang berdiri [TL_POLE_H] dengan rumah tegak
+     * (merah di atas). Maksimal 6 bagian.
+     */
+    fun trafficLight(
+        buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, overhead: Boolean, active: Int, lowPoly: Boolean = false
+    ): Int {
+        val houseC = 0.1f
+        if (overhead) {
+            val houseW = 1.1f; val houseH = 0.38f
+            val z0 = TL_ARM_Z - houseH / 2f
+            if (lowPoly) return box(buf, n0, cap, x, y, z0, houseW, 0.32f, houseH, houseC, houseC, houseC * 1.2f)
+            val px = trafficArmPoleX(x)
+            val armZ = TL_ARM_Z + 0.32f
+            var n = rbox(buf, n0, cap, px, y, 0f, 0.2f, 0.2f, armZ + 0.12f, POLE, POLE, POLE, 0.1f, 0.1f, 0f)
+            val armEnd = x + houseW * 0.25f
+            n = rbox(buf, n, cap, (px + armEnd) / 2f, y, armZ - 0.06f, armEnd - px, 0.12f, 0.12f,
+                POLE, POLE, POLE, 0.02f, 0.06f, 0.06f)
+            n = rbox(buf, n, cap, x, y, z0, houseW, 0.32f, houseH, houseC, houseC, houseC * 1.2f, 0.08f, 0.08f, 0.08f)
+            val ly = y - 0.17f
+            val lz = z0 + 0.09f
+            n = lamp(buf, n, cap, x - 0.34f, ly, lz, 3, active)
+            n = lamp(buf, n, cap, x, ly, lz, 2, active)
+            return lamp(buf, n, cap, x + 0.34f, ly, lz, 1, active)
+        }
         val houseH = 0.95f
-        val z0 = h - houseH
+        val z0 = TL_POLE_H - houseH
+        if (lowPoly) return box(buf, n0, cap, x, y, 0f, 0.38f, 0.32f, TL_POLE_H, houseC, houseC, houseC * 1.2f)
         var n = rbox(buf, n0, cap, x, y, 0f, 0.12f, 0.12f, z0, POLE, POLE, POLE, 0.06f, 0.06f, 0f)   // tiang silinder
-        n = rbox(buf, n, cap, x, y, z0, 0.38f, 0.32f, houseH, 0.1f, 0.1f, 0.12f, 0.08f, 0.08f, 0.08f)
+        n = rbox(buf, n, cap, x, y, z0, 0.38f, 0.32f, houseH, houseC, houseC, houseC * 1.2f, 0.08f, 0.08f, 0.08f)
         val ly = y - 0.17f
-        n = rbox(buf, n, cap, x, ly, z0 + 0.07f, 0.2f, 0.04f, 0.2f, 0.2f, 0.75f, 0.32f, 0.1f, 0.015f, 0.1f)  // lampu bulat
-        n = rbox(buf, n, cap, x, ly, z0 + 0.37f, 0.2f, 0.04f, 0.2f, 0.8f, 0.6f, 0.12f, 0.1f, 0.015f, 0.1f)
-        return rbox(buf, n, cap, x, ly, z0 + 0.67f, 0.2f, 0.04f, 0.2f, 0.8f, 0.16f, 0.16f, 0.1f, 0.015f, 0.1f)
+        n = lamp(buf, n, cap, x, ly, z0 + 0.07f, 3, active)
+        n = lamp(buf, n, cap, x, ly, z0 + 0.37f, 2, active)
+        return lamp(buf, n, cap, x, ly, z0 + 0.67f, 1, active)
+    }
+
+    /** Satu lampu bulat (cakram menghadap kamera) warna [which] (1 merah, 2 kuning, 3 hijau). */
+    private fun lamp(buf: FloatBuffer, n: Int, cap: Int, x: Float, y: Float, z: Float, which: Int, active: Int): Int {
+        val level = when {
+            active == 0 -> 1      // tidak diketahui: setengah terang
+            active == which -> 2  // memancar
+            else -> 0             // redup
+        }
+        val c = lampColor(which, level)
+        return rbox(buf, n, cap, x, y, z, 0.2f, 0.04f, 0.2f, c[0], c[1], c[2], 0.1f, 0.015f, 0.1f)
+    }
+
+    private val LAMP_TMP = FloatArray(3)
+
+    /** Warna lampu [which] pada [level]: 0 redup, 1 setengah (lama), 2 memancar (> 1). Satu thread (GL). */
+    internal fun lampColor(which: Int, level: Int): FloatArray {
+        val o = LAMP_TMP
+        when (which) {
+            1 -> { o[0] = 0.8f; o[1] = 0.16f; o[2] = 0.16f }
+            2 -> { o[0] = 0.8f; o[1] = 0.6f; o[2] = 0.12f }
+            else -> { o[0] = 0.2f; o[1] = 0.75f; o[2] = 0.32f }
+        }
+        val m = when (level) { 2 -> 2f; 1 -> 1f; else -> 0.3f }
+        o[0] *= m; o[1] *= m; o[2] *= m
+        return o
     }
 
     /** Rambu stop: tiang + pelat segi delapan (2 kotak bersilang) + strip putih "STOP". */

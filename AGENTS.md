@@ -898,4 +898,13 @@ Permintaan pengguna: fitur 1–4 dari usulan (lampu lalu lintas, data OBD, kamer
   DENY `publish_public.py`** — aset pihak ketiga, JANGAN di-commit/dibagikan) → `ego_mazda2.bin` (dimodelkan sendiri
   di Blender, tanpa logo, ±3 rb segitiga, ikut repo) → kotak `ObjectShapes.egoMazda2`; lowPoly (HOT/CRITICAL) = kotak.
   Dijaga `EgoMeshTest` (uji `ego_local` dilewati bila file tidak ada).
+- **Lampu lalu lintas v1.9.2**: jarak = `f · 0,35 m / sisi pendek bbox` (`DistanceEstimator`, tanpa proyeksi tanah —
+  lampu menggantung; lebar rumah mendatar ±1,1 m dulu memberi jarak ±3× terlalu jauh). Di 3D dua tipe
+  (`ObjectShapes.trafficLight`): bbox lebih lebar daripada tinggi (aspek piksel ≥ 1,3, kembali ≤ 0,77, per track) =
+  **lengan** (tiang di tepi kiri x ≤ −4,5, lengan 2,5–8 m, rumah mendatar di 5,5 m, merah di ujung dekat tengah jalan),
+  selain itu **tiang berdiri** 3,5 m (merah di atas). Warna terbaca (`pipeline.lightColor`, segar < 1 s, bukan replay →
+  `renderer.trafficLightColor`) menyala di lampu TERDEKAT, dua lainnya redup. Lampu/rambu (kelas 6/7) tidak lagi
+  dihitung "mobil depan" (`HudState.leadOf`, sorot renderer). Tepi peringatan FCW: sudut = gradasi melingkar
+  (`edgeFrame`, tanpa pita bertumpuk). Pantulan lampu belakang: pusat y −1,75 (di bawah bemper), memanjang 0,95 m,
+  lebih redup. Pratinjau (Demio, lokal saja): `app/build/preview_demio/v192_*.png`.
 - Uji perangkat nanti: warna lampu dengan `session_view.py` pada rekaman persimpangan (siang/malam), OBD dengan ELM327 nyata (PID didukung?), Camera2 di head unit tanpa F-Vision / kamera USB yang dikenali sistem.
