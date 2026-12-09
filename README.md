@@ -92,7 +92,7 @@ where your lane is, where you're going, and what the weather is doing — all on
 </tr>
 <tr>
 <td><img src="docs/preview/v110_tol_siang.png" alt="Toll gate"><br><sub><b>Toll gate ahead</b> — from OpenStreetMap, drawn across the road, spoken 500 m before</sub></td>
-<td><img src="docs/readme/v19_green_light_night.png" alt="Green light"><br><sub><b>"The light is green"</b> — when you are stopped and the light ahead turns green</sub></td>
+<td><img src="docs/preview/v19_green_light_night.png" alt="Green light"><br><sub><b>"The light is green"</b> — when you are stopped and the light ahead turns green</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/preview/v110_kalibrasi.png" alt="Calibration preview"><br><sub><b>Camera calibration you can see</b> — default values read a car at 8 m as 22 m; after measuring, 8.1 m (illustration, synthetic road)</sub></td>
@@ -111,9 +111,9 @@ where your lane is, where you're going, and what the weather is doing — all on
 | Home-screen card mode | 3D models: boxes vs rounded |
 | <img src="docs/preview/v15_g1_daftar_belokan_malam.png" alt="Turn list"> | <img src="docs/preview/v11_widget.png" alt="Widget"> |
 | Upcoming turns list | Home-screen widget |
-| <img src="docs/readme/v19_speed_camera_rain.png" alt="Speed camera"> | <img src="docs/readme/v19_check_engine_night.png" alt="Check engine"> |
+| <img src="docs/preview/v19_speed_camera_rain.png" alt="Speed camera"> | <img src="docs/preview/v19_check_engine_night.png" alt="Check engine"> |
 | Speed camera ahead, in the rain | OBD fault code warning |
-| <img src="docs/preview/v110_tol_malam.png" alt="Toll gate at night"> | <img src="docs/readme/v19_settings_obd_night.png" alt="OBD settings"> |
+| <img src="docs/preview/v110_tol_malam.png" alt="Toll gate at night"> | <img src="docs/preview/v19_settings_obd_night.png" alt="OBD settings"> |
 | Toll gate at night | OBD engine data in Settings |
 
 Full gallery: [`docs/preview/galeri_ui.html`](docs/preview/galeri_ui.html) (open in a browser).

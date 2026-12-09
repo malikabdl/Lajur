@@ -92,7 +92,7 @@ tujuan Anda, dan bagaimana cuacanya — semuanya diproses di perangkat, disetel 
 </tr>
 <tr>
 <td><img src="docs/preview/v110_tol_siang.png" alt="Gerbang tol"><br><sub><b>Gerbang tol di depan</b> — dari OpenStreetMap, digambar melintang jalan, diumumkan 500 m sebelumnya</sub></td>
-<td><img src="docs/readme/v19_green_light_night.png" alt="Lampu hijau"><br><sub><b>"Lampu sudah hijau"</b> — saat berhenti dan lampu di depan berganti hijau</sub></td>
+<td><img src="docs/preview/v19_green_light_night.png" alt="Lampu hijau"><br><sub><b>"Lampu sudah hijau"</b> — saat berhenti dan lampu di depan berganti hijau</sub></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/preview/v110_kalibrasi.png" alt="Pratinjau kalibrasi"><br><sub><b>Kalibrasi kamera yang terlihat</b> — nilai bawaan membaca mobil 8 m sebagai 22 m; setelah diukur, 8,1 m (ilustrasi, jalan sintetis)</sub></td>
@@ -111,9 +111,9 @@ tujuan Anda, dan bagaimana cuacanya — semuanya diproses di perangkat, disetel 
 | Mode kartu homescreen | Model 3D: kotak vs sudut tumpul |
 | <img src="docs/preview/v15_g1_daftar_belokan_malam.png" alt="Daftar belokan"> | <img src="docs/preview/v11_widget.png" alt="Widget"> |
 | Daftar belokan berikutnya | Widget homescreen |
-| <img src="docs/readme/v19_speed_camera_rain.png" alt="Kamera kecepatan"> | <img src="docs/readme/v19_check_engine_night.png" alt="Periksa mesin"> |
+| <img src="docs/preview/v19_speed_camera_rain.png" alt="Kamera kecepatan"> | <img src="docs/preview/v19_check_engine_night.png" alt="Periksa mesin"> |
 | Kamera kecepatan di depan, saat hujan | Peringatan kode kerusakan OBD |
-| <img src="docs/preview/v110_tol_malam.png" alt="Gerbang tol malam"> | <img src="docs/readme/v19_settings_obd_night.png" alt="Pengaturan OBD"> |
+| <img src="docs/preview/v110_tol_malam.png" alt="Gerbang tol malam"> | <img src="docs/preview/v19_settings_obd_night.png" alt="Pengaturan OBD"> |
 | Gerbang tol malam hari | Data mesin OBD di Pengaturan |
 
 Galeri lengkap: [`docs/preview/galeri_ui.html`](docs/preview/galeri_ui.html) (buka di browser).
