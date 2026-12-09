@@ -907,4 +907,31 @@ Permintaan pengguna: fitur 1–4 dari usulan (lampu lalu lintas, data OBD, kamer
   dihitung "mobil depan" (`HudState.leadOf`, sorot renderer). Tepi peringatan FCW: sudut = gradasi melingkar
   (`edgeFrame`, tanpa pita bertumpuk). Pantulan lampu belakang: pusat y −1,75 (di bawah bemper), memanjang 0,95 m,
   lebih redup. Pratinjau (Demio, lokal saja): `app/build/preview_demio/v192_*.png`.
+- **Lampu merah lama v1.9.3** (`TrafficLightMonitor` `Alert.LONG_RED`, pref `longRedReminder`, nyala bawaan):
+  berhenti (< 3 km/h) dan MERAH stabil terlihat terus ≥ 60 s → sekali per berhenti `AlertSounder.soft()` (generator
+  kedua, volume 35, tanpa suara TTS) + banner hijau "siap-siap jalan" 4 s; hilang ≤ 5 s (tertutup kendaraan) tetap
+  lampu yang sama, hilang lebih lama / sempat kuning-hijau = hitung dari nol; lepas > 8 km/h. Dijaga `TrafficLightTest`.
+- **Gerbang tol v1.10** (pref `tollGates`, nyala bawaan, Pengaturan → Asisten): kueri Overpass yang sama + node
+  `barrier=toll_booth` (`OverpassClient.parseTolls`, cache **`cellv3_*`**, `cellv2_`/`cell_` dipakai sampai diunduh
+  ulang) → `MapRoads.tolls` (`assist/TollGate.kt` `TollPoints`: ENU + nama + arah ruas terdekat ≤ 40 m). Suara + banner
+  kuning "Gerbang tol 500 meter lagi[, nama]" sekali (≥ 20 km/h, ≤ 500 m di depan lewat `SpeedCameraMatcher`; node loket
+  dalam 150 m = satu gerbang, `TollGateAlerter`). 3D: gerbang terdekat 600 m di depan … 20 m di belakang
+  (`ObjectShapes.tollGate`, 38 bagian: 6 lajur × 3,6 m, kanopi putih 5,6 m + list biru, pulau loket + tiang, palang
+  merah, lampu lajur hijau menyala saat malam), tegak lurus ruas (`tollCross`; ruas menyilang > 40° tidak digambar);
+  bagian tetap sejajar sumbu ego → kanopi bertingkat sedikit bila jalan menyerong; > 60 m / lowPoly = kubus (lowPoly
+  satu kotak). Jumlah lajur nyata tidak dibaca dari OSM. Dijaga `TollGateTest`. Pratinjau (Demio, lokal):
+  `app/build/preview_demio/v110_tol_*.png`.
+- **Kalibrasi jarak dari jarak ukur v1.10** (`util/GroundFit.kt`, Pengaturan → Kalibrasi kamera → 3 Jarak): kalibrasi
+  bawaan (HFOV 100°, horizon 0,500) di TS10s memberi motor 8 m = 21 m (bawah kotak hanya 22 px di bawah tengah).
+  Dulu langkah ini hanya skala 0,5–2 (tak bisa membetulkan horizon). Kini objek acuan = deteksi YOLO kelas 0–5 di
+  tengah (pusat 0,3–0,7, bawah terendah; `GroundFit.targetIndex`, tanpa jarak terestimasi) → "Tambah titik" = median
+  bawah kotak 1,5 s + jarak meteran (2–40 m) → 1 titik: horizon (HFOV tetap) · ≥ 2 titik berbeda ≥ 1,5× & ≥ 12 px:
+  HFOV (pindai 40–140°) + horizon; skala jarak direset ke 1. Butuh tinggi kamera benar; objek di aspal yang sama
+  (bukan teras/trotoar). Rentang slider HFOV kini 40–140°. Dijaga `GroundFitTest`.
+  **Pratinjau kalibrasi** (`ui/CalibPreview.kt`, `util/CalibOverlay.kt`, langkah 1–3): gambar dashcam ±5 fps
+  (`ring.copyLatest` → I420 → ARGB 640×360, buffer & 2 bitmap sekali alokasi, hanya saat grup Kalibrasi terbuka)
+  + garis dari kalibrasi DRAFT: horizon kuning (langkah 2: tarik vertikal di gambar), garis jarak 5/10/15/20/30 m &
+  tepi lajur hijau, objek acuan biru + jaraknya menurut draft → slider langsung terlihat sebelum Simpan. Pratinjau
+  native vendor (`CameraPreviewView`) tidak bisa di dalam Pengaturan. Dijaga `CalibOverlayTest`. Diuji di TS10s
+  (parkir): gambar & garis tampil, tarik horizon jalan, tanpa crash.
 - Uji perangkat nanti: warna lampu dengan `session_view.py` pada rekaman persimpangan (siang/malam), OBD dengan ELM327 nyata (PID didukung?), Camera2 di head unit tanpa F-Vision / kamera USB yang dikenali sistem.

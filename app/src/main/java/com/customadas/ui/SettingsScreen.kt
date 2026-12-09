@@ -1,5 +1,10 @@
 package com.customadas.ui
 
+import com.customadas.camera.FrameRingBuffer
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberUpdatedState
+import com.customadas.util.GroundProjector
+import com.customadas.util.GroundFit
 import androidx.compose.foundation.border
 import com.customadas.util.I18n
 import com.customadas.util.fmt
@@ -98,6 +103,10 @@ fun SettingsScreen(
     onReplay: (String?) -> Unit,          // nama folder sesi, null = kembali ke kamera
     liveLeadDistanceM: Float,        // -1 bila tidak ada objek di depan
     liveLaneWidthM: Float,           // -1 bila lajur belum terdeteksi
+    /** v1.10: objek acuan kalibrasi jarak ([GroundFit.targetIndex]), null bila tidak ada. */
+    liveTarget: GroundFit.Target? = null,
+    /** v1.10: sumber gambar dashcam untuk pratinjau kalibrasi ([CalibPreview]). */
+    frameRing: FrameRingBuffer? = null,
     onSave: (Calibration, AdasConfig, AppPrefs) -> Unit,
     onReset: () -> Unit,
     onClose: () -> Unit,
@@ -177,9 +186,18 @@ fun SettingsScreen(
                         SettingsCatalog.RECORD -> RecordGroup(prefs, session, eventsInfo, onToggleSessionRec, onReplay, setPrefs)
                         SettingsCatalog.CALIB -> {
                             Segmented(null, CAL_STEPS, calStep, null) { calStep = it; info = "" }
+                            // v1.10: gambar dashcam + garis dari draft — slider langsung terlihat sebelum Simpan
+                            if (calStep in 0..2) {
+                                CalibPreview(frameRing, draft, liveTarget, if (calStep == 1) { d ->
+                                    draft = draft.copy(horizonY = (draft.horizonY + d).coerceIn(0.30f, 0.70f)); dirty = true
+                                } else null)
+                                Text(tr("Yellow = horizon · green = distance lines and lane edges · blue = object ahead with the distance these settings give.",
+                                    "Kuning = horizon · hijau = garis jarak & tepi lajur · biru = objek di depan dengan jarak menurut setelan ini."),
+                                    color = c.dim, fontSize = HudType.Caption)
+                            }
                             CalibrationStep(
                                 calStep, draft, { draft = it; dirty = true }, prefs, setPrefs, intrinsic, cameraStreaming,
-                                autoHorizon, autoHorizonSamples, liveLeadDistanceM, liveLaneWidthM
+                                autoHorizon, autoHorizonSamples, liveLeadDistanceM, liveLaneWidthM, liveTarget?.bottom ?: -1f
                             ) { info = it }
                             Spacer(Modifier.height(8.dp))
                             PillButton2(tr("Reset calibration to default", "Kembalikan kalibrasi default"), primary = false, onClick = {
@@ -248,11 +266,17 @@ private fun AssistGroup(prefs: AppPrefs, trips: List<Trip>, onChange: (AppPrefs)
     ToggleRow(tr("\"The light is green\"", "\"Lampu sudah hijau\""), tr("When stopped at a red traffic light and it turns green", "Saat berhenti di lampu merah lalu lampu berganti hijau"), prefs.greenLight) {
         onChange(prefs.copy(greenLight = it))
     }
+    ToggleRow(tr("Long red light: get ready", "Lampu merah lama: siap-siap"), tr("A soft tone when stopped at the same red light for a minute", "Nada pelan bila sudah semenit berhenti di lampu merah yang sama"), prefs.longRedReminder) {
+        onChange(prefs.copy(longRedReminder = it))
+    }
     ToggleRow(tr("Red light ahead (experimental)", "Lampu merah di depan (eksperimental)"), tr("Above 30 km/h when a nearby traffic light is red. May be wrong — the road comes first", "Di atas 30 km/h bila lampu lalu lintas dekat berwarna merah. Bisa keliru — jalan tetap yang utama"), prefs.redLightWarning) {
         onChange(prefs.copy(redLightWarning = it))
     }
     ToggleRow(tr("Speed cameras from OSM", "Kamera kecepatan dari OSM"), tr("Spoken about 400 m before a speed camera recorded in OpenStreetMap", "Diucapkan ±400 m sebelum kamera kecepatan yang tercatat di OpenStreetMap"), prefs.speedCameras) {
         onChange(prefs.copy(speedCameras = it))
+    }
+    ToggleRow(tr("Toll gates from OSM", "Gerbang tol dari OSM"), tr("Drawn in 3D and spoken about 500 m before a toll gate recorded in OpenStreetMap", "Digambar di 3D dan diucapkan ±500 m sebelum gerbang tol yang tercatat di OpenStreetMap"), prefs.tollGates) {
+        onChange(prefs.copy(tollGates = it))
     }
     ToggleRow(tr("Rest reminder", "Pengingat istirahat"), tr("After 2 hours of driving or frequent lane drifting", "Setelah 2 jam menyetir atau sering keluar lajur"), prefs.restReminder) {
         onChange(prefs.copy(restReminder = it))
@@ -415,6 +439,7 @@ private fun CalibrationStep(
     autoHorizonSamples: Int,
     liveLeadDistanceM: Float,
     liveLaneWidthM: Float,
+    liveTargetBottomN: Float,
     setInfo: (String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -423,14 +448,17 @@ private fun CalibrationStep(
     var boardCols by remember { mutableIntStateOf(intrinsic.calibrator.cols) }
     var boardRows by remember { mutableIntStateOf(intrinsic.calibrator.rows) }
     var squareMm by remember { mutableFloatStateOf((intrinsic.calibrator.squareM * 1000).toFloat()) }
-    var trueDistance by remember { mutableFloatStateOf(10f) }
+    var trueDistance by remember { mutableFloatStateOf(8f) }
+    // v1.10: titik ukur kalibrasi jarak (baris bawah objek ternormalisasi + jarak meteran)
+    var fitPoints by remember { mutableStateOf<List<Pair<Float, Float>>>(emptyList()) }
+    val targetBottom by rememberUpdatedState(liveTargetBottomN)
 
     when (step) {
         0 -> {
             Hint(tr("Quick: set the HFOV by hand (F-Vision is usually 100–110°). Accurate: checkerboard calibration — print a ", "Cara cepat: atur HFOV manual (F-Vision umumnya 100–110°). Cara akurat: kalibrasi papan catur — cetak papan ") +
                 tr("checkerboard, stick it on a FLAT board, show it to the dashcam from ${CheckerboardCalibrator.MIN_VIEWS}+ different positions ", "catur, tempel di papan RATA, tunjukkan ke dashcam dari ${CheckerboardCalibrator.MIN_VIEWS}+ posisi berbeda ") +
                 tr("(centre, all four corners, tilted), press Capture at each, then Compute.", "(tengah, keempat pojok, miring), tekan Ambil tiap posisi, lalu Hitung."))
-            LabeledSlider("HFOV", draft.hfovDeg, 60f..140f, "%.1f°") { setDraft(draft.copy(hfovDeg = it)) }
+            LabeledSlider("HFOV", draft.hfovDeg, GroundFit.MIN_HFOV..GroundFit.MAX_HFOV, "%.1f°") { setDraft(draft.copy(hfovDeg = it)) }
             Value("Focal length", String.format(Locale.US, "%.0f px", draft.focalPx))
             Value(
                 tr("Distortion k1 / k2", "Distorsi k1 / k2"),
@@ -477,7 +505,7 @@ private fun CalibrationStep(
                                 setInfo(tr("Calibration failed.", "Kalibrasi gagal."))
                             } else {
                                 setDraft(draft.copy(
-                                    hfovDeg = r.hfovDeg.toFloat().coerceIn(60f, 140f),
+                                    hfovDeg = r.hfovDeg.toFloat().coerceIn(GroundFit.MIN_HFOV, GroundFit.MAX_HFOV),
                                     k1 = r.k1.toFloat(), k2 = r.k2.toFloat(),
                                     principalX = (r.cx / 1280.0).toFloat().coerceIn(0.3f, 0.7f),
                                     principalY = (r.cy / 720.0).toFloat().coerceIn(0.3f, 0.7f),
@@ -503,8 +531,8 @@ private fun CalibrationStep(
             }
         }
         1 -> {
-            Hint(tr("Measure the lens height above the ground. Move the horizon line onto the vanishing point of a straight road in the ", "Ukur tinggi lensa dari tanah. Geser garis horizon sampai sama dengan titik hilang jalan lurus pada ") +
-                tr("camera preview (Camera button in the dock).", "pratinjau kamera (tombol Kamera di dock)."))
+            Hint(tr("Measure the lens height above the ground. Drag the yellow line in the picture (or the slider) onto the vanishing point of a straight road; ", "Ukur tinggi lensa dari tanah. Tarik garis kuning di gambar (atau slider) ke titik hilang jalan lurus; ") +
+                tr("the green 5–30 m lines should then sit at the real distances.", "garis hijau 5–30 m lalu harus jatuh di jarak sebenarnya."))
             LabeledSlider(tr("Camera height", "Tinggi kamera"), draft.cameraHeightM, 0.8f..2.2f, "%.2f m") { setDraft(draft.copy(cameraHeightM = it)) }
             LabeledSlider(tr("Horizon (Y, 0 = top)", "Horizon (Y, 0 = atas)"), draft.horizonY, 0.30f..0.70f, "%.3f") { setDraft(draft.copy(horizonY = it)) }
             Value(
@@ -534,30 +562,62 @@ private fun CalibrationStep(
             LabeledSlider(tr("Vehicle width", "Lebar kendaraan"), draft.vehicleWidthM, 1.4f..2.2f, "%.2f m") { setDraft(draft.copy(vehicleWidthM = it)) }
         }
         2 -> {
-            Hint(tr("Park straight behind a car. Measure the real distance (tape), set it on the slider, then press Compute. ", "Parkir lurus di belakang mobil. Ukur jarak sebenarnya (meteran), pilih di slider, lalu tekan Hitung. ") +
-                tr("Repeat at 5, 10, 20, 30 m — the scale is averaged automatically.", "Ulangi di 5, 10, 20, 30 m — skala dirata-rata otomatis."))
-            Value(tr("Measured distance now", "Jarak terukur sekarang"),
-                if (liveLeadDistanceM > 0f) String.format(Locale.US, "%.1f m", liveLeadDistanceM) else tr("no object", "tidak ada objek"))
-            LabeledSlider(tr("Real distance", "Jarak sebenarnya"), trueDistance, 5f..30f, "%.0f m", steps = 4) { trueDistance = it }
-            Value(tr("Distance scale", "Skala jarak"), String.format(Locale.US, "%.3f", draft.distanceScale))
+            // v1.10: dulu hanya skala jarak (0,5–2) — tidak bisa membetulkan horizon/HFOV yang salah (21 m vs 8 m nyata).
+            // Kini baris bawah objek + jarak meteran → horizon (1 titik) atau HFOV + horizon (≥ 2 titik). Lihat GroundFit.
+            Hint(tr("Measure the camera height first (step 2). Park on flat asphalt with a car, motorbike or person straight ahead ", "Ukur tinggi kamera dulu (langkah 2). Parkir di aspal datar, taruh mobil, motor atau orang lurus di depan ") +
+                tr("ON THE SAME GROUND as your car (not on a kerb or porch). Measure from the camera lens to the bottom-rear of the object, ", "DI ASPAL YANG SAMA dengan mobil (bukan di trotoar/teras). Ukur dari lensa kamera ke bagian bawah-belakang objek, ") +
+                tr("set it, press Add point. Two points far apart (e.g. 5 m and 15 m) also compute the HFOV. Then Compute and Save.", "pilih di slider, tekan Tambah titik. Dua titik berjauhan (mis. 5 m dan 15 m) sekaligus menghitung HFOV. Lalu Hitung dan Simpan."))
+            Value(tr("Object ahead", "Objek di depan"),
+                if (liveTargetBottomN > 0f) String.format(Locale.US, tr("bottom at %.3f · now %s", "bawah di %.3f · sekarang %s"), liveTargetBottomN,
+                    if (liveLeadDistanceM > 0f) String.format(Locale.US, "%.1f m", liveLeadDistanceM) else "–")
+                else tr("no object in the centre", "tidak ada objek di tengah"))
+            LabeledSlider(tr("Real distance", "Jarak sebenarnya"), trueDistance, 2f..40f, "%.0f m", steps = 37) { trueDistance = it }
+            Value(tr("Measured points", "Titik ukur"),
+                if (fitPoints.isEmpty()) tr("none yet", "belum ada")
+                else fitPoints.joinToString("  ·  ") { String.format(Locale.US, "%.0f m (%.3f)", it.second, it.first) })
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PillButton2(tr("Compute", "Hitung"), primary = false, onClick = {
-                    if (liveLeadDistanceM > 0.5f) {
-                        val ratio = trueDistance / liveLeadDistanceM
-                        // rata-rata eksponensial supaya beberapa titik ukur saling melengkapi
-                        val target = (draft.distanceScale * ratio).coerceIn(0.5f, 2f)
-                        val blended = if (draft.isCalibrated) (draft.distanceScale + target) / 2f else target
-                        setDraft(draft.copy(distanceScale = blended, isCalibrated = true))
-                        setInfo(String.format(Locale.US, tr("Scale -> %.3f (ratio %.2f)", "Skala -> %.3f (rasio %.2f)"), blended, ratio))
-                    } else {
-                        setInfo(tr("No object detected ahead yet.", "Belum ada objek terdeteksi di depan."))
+                PillButton2(if (busy) "…" else tr("Add point", "Tambah titik"), primary = false, onClick = {
+                    if (busy) return@PillButton2
+                    if (targetBottom <= 0f) { setInfo(tr("No object detected in the centre yet.", "Belum ada objek terdeteksi di tengah.")); return@PillButton2 }
+                    busy = true
+                    scope.launch {
+                        // median ±1,5 s supaya kotak YOLO yang bergoyang tidak menggeser titik
+                        val samples = ArrayList<Float>()
+                        repeat(15) { if (targetBottom > 0f) samples.add(targetBottom); delay(100) }
+                        busy = false
+                        if (samples.size < 5) { setInfo(tr("Object lost — try again.", "Objek hilang — coba lagi.")); return@launch }
+                        samples.sort()
+                        val v = samples[samples.size / 2]
+                        fitPoints = fitPoints.filter { kotlin.math.abs(it.second - trueDistance) > 0.5f } + (v to trueDistance)
+                        setInfo(String.format(Locale.US, tr("Point %.0f m added (bottom %.3f).", "Titik %.0f m ditambah (bawah %.3f)."), trueDistance, v))
                     }
                 })
-                PillButton2(tr("Scale = 1", "Skala = 1"), primary = false, onClick = {
-                    setDraft(draft.copy(distanceScale = 1f))
-                    setInfo(tr("Scale reset.", "Skala direset."))
+                PillButton2(tr("Compute", "Hitung"), primary = true, onClick = {
+                    val proj = GroundProjector().also { it.configure(draft) }
+                    val tmp = FloatArray(2)
+                    val pts = fitPoints.mapNotNull { (vN, d) ->
+                        if (proj.undistortPixel(0.5f * draft.frameWidth, vN * draft.frameHeight, tmp)) GroundFit.Point(tmp[1], d) else null
+                    }
+                    val r = GroundFit.fit(pts, draft.frameWidth, draft.frameHeight, draft.principalY, draft.cameraHeightM, draft.hfovDeg)
+                    when {
+                        pts.isEmpty() -> setInfo(tr("Add at least one point first.", "Tambah minimal satu titik dulu."))
+                        r == null || r.horizonY !in 0.30f..0.70f -> setInfo(tr("Result not plausible — check the camera height and the measured distances.", "Hasil tidak masuk akal — cek tinggi kamera dan jarak yang diukur."))
+                        else -> {
+                            setDraft(draft.copy(hfovDeg = r.hfovDeg, horizonY = r.horizonY, distanceScale = 1f, isCalibrated = true))
+                            setInfo(String.format(Locale.US,
+                                if (r.fittedFov) tr("HFOV %.1f° · horizon %.3f · pitch %.1f° · error %.1f px (press Save)", "HFOV %.1f° · horizon %.3f · pitch %.1f° · galat %.1f px (tekan Simpan)")
+                                else tr("Horizon %.3f · pitch %.1f° (HFOV kept: add a 2nd point far from the 1st) — press Save", "Horizon %.3f · pitch %.1f° (HFOV tetap: tambah titik ke-2 yang jauh beda) — tekan Simpan"),
+                                *(if (r.fittedFov) arrayOf<Any>(r.hfovDeg, r.horizonY, r.pitchDeg, r.rmsPx) else arrayOf<Any>(r.horizonY, r.pitchDeg))))
+                        }
+                    }
                 })
+                PillButton2(tr("Clear points", "Hapus titik"), primary = false, onClick = { fitPoints = emptyList(); setInfo("") })
             }
+            Value(tr("Distance scale", "Skala jarak"), String.format(Locale.US, "%.3f", draft.distanceScale))
+            PillButton2(tr("Scale = 1", "Skala = 1"), primary = false, onClick = {
+                setDraft(draft.copy(distanceScale = 1f))
+                setInfo(tr("Scale reset.", "Skala direset."))
+            })
         }
         else -> {
             Hint(tr("Drive straight in the middle of the lane with ADAS on, then press Capture. ", "Berkendara lurus di tengah lajur dengan ADAS aktif, lalu tekan Ambil. ") +

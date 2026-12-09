@@ -90,7 +90,7 @@ object TrafficLightColor {
 }
 
 class TrafficLightMonitor {
-    enum class Alert { NONE, GREEN_GO, RED_AHEAD }
+    enum class Alert { NONE, GREEN_GO, RED_AHEAD, LONG_RED }
 
     var stable = TrafficLightColor.NONE
         private set
@@ -102,18 +102,29 @@ class TrafficLightMonitor {
     private var sawRedWhileStopped = false
     private var greenFired = false
     private var redFired = false
+    // v1.9.3 merah lama: sejak kapan MERAH stabil terlihat terus selama berhenti
+    private var redSince = Long.MIN_VALUE
+    private var redLastMs = Long.MIN_VALUE / 2
+    private var longRedFired = false
+
+    /** Lama (ms) lampu merah sudah terlihat terus selama berhenti; 0 bila tidak sedang merah. */
+    fun redHeldMs(nowMs: Long): Long = if (redSince == Long.MIN_VALUE) 0L else nowMs - redSince
 
     fun reset() {
         stable = TrafficLightColor.NONE; candidate = TrafficLightColor.NONE
         stoppedSince = Long.MIN_VALUE; sawRedWhileStopped = false; greenFired = false; redFired = false
         lastSeenMs = Long.MIN_VALUE / 2
+        redSince = Long.MIN_VALUE; redLastMs = Long.MIN_VALUE / 2; longRedFired = false
     }
 
     /**
      * @param color warna lampu terbaru ([TrafficLightColor.NONE] = tidak ada / basi).
      * @param height tinggi kotak lampu (pecahan frame), 0 bila tidak ada.
+     * @param longRed v1.9.3: beri [Alert.LONG_RED] sekali per berhenti bila MERAH yang sama terlihat terus
+     *   ≥ [LONG_RED_MS] (hilang sebentar ≤ [RED_GAP_MS], mis. tertutup truk, tidak mengulang hitungan; berganti
+     *   kuning/hijau atau hilang lebih lama = lampu lain/siklus baru → mulai dari nol).
      */
-    fun update(color: Int, height: Float, egoKmh: Float, redWarning: Boolean, nowMs: Long): Alert {
+    fun update(color: Int, height: Float, egoKmh: Float, redWarning: Boolean, nowMs: Long, longRed: Boolean = false): Alert {
         // ---- warna stabil ----
         if (color != TrafficLightColor.NONE) lastSeenMs = nowMs
         if (color != candidate) { candidate = color; candidateSince = nowMs }
@@ -128,8 +139,19 @@ class TrafficLightMonitor {
             if (!greenFired && sawRedWhileStopped && stable == TrafficLightColor.GREEN &&
                 nowMs - stoppedSince >= STOP_ARM_MS
             ) { greenFired = true; alert = Alert.GREEN_GO }
+            // ---- merah lama: siap-siap jalan ----
+            if (stable == TrafficLightColor.RED) {
+                if (redSince == Long.MIN_VALUE) redSince = nowMs
+                redLastMs = nowMs
+            } else if (stable != TrafficLightColor.NONE || nowMs - redLastMs > RED_GAP_MS) {
+                redSince = Long.MIN_VALUE
+            }
+            if (longRed && !longRedFired && alert == Alert.NONE && redSince != Long.MIN_VALUE &&
+                nowMs - redSince >= LONG_RED_MS
+            ) { longRedFired = true; alert = Alert.LONG_RED }
         } else if (egoKmh > RESET_KMH) {
             stoppedSince = Long.MIN_VALUE; sawRedWhileStopped = false; greenFired = false
+            redSince = Long.MIN_VALUE; longRedFired = false
         }
 
         // ---- lampu merah di depan (eksperimental) ----
@@ -150,5 +172,9 @@ class TrafficLightMonitor {
         const val RED_MIN_HEIGHT = 0.03f
         const val RED_REARM_MS = 5000L
         const val RED_REARM_KMH = 10f
+        /** v1.9.3: merah terlihat terus selama ini saat berhenti → nada pelan "siap-siap jalan". */
+        const val LONG_RED_MS = 60_000L
+        /** Celah hilang (tertutup kendaraan) yang masih dianggap lampu merah yang sama. */
+        const val RED_GAP_MS = 5_000L
     }
 }

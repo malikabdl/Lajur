@@ -33,13 +33,17 @@ object SpeedCameraMatcher {
     const val MAX_LATERAL_M = 30f
 
     /** @return indeks kamera terdekat di depan, atau −1. Jaraknya ditulis ke [outDist] [0]. */
-    fun ahead(cams: CameraPoints, x: Float, y: Float, headingDeg: Float, outDist: FloatArray): Int {
+    fun ahead(cams: CameraPoints, x: Float, y: Float, headingDeg: Float, outDist: FloatArray): Int =
+        ahead(cams.x, cams.y, cams.count, x, y, headingDeg, outDist)
+
+    /** Sama, untuk titik apa pun (v1.10: gerbang tol). */
+    fun ahead(px: FloatArray, py: FloatArray, count: Int, x: Float, y: Float, headingDeg: Float, outDist: FloatArray): Int {
         val h = Math.toRadians(headingDeg.toDouble())
         val fx = sin(h).toFloat(); val fy = cos(h).toFloat()     // arah maju (timur, utara)
         var best = -1
         var bestD = Float.MAX_VALUE
-        for (i in 0 until cams.count) {
-            val dx = cams.x[i] - x; val dy = cams.y[i] - y
+        for (i in 0 until count) {
+            val dx = px[i] - x; val dy = py[i] - y
             val d = sqrt(dx * dx + dy * dy)
             if (d > AHEAD_M || d < 1f) continue
             val along = dx * fx + dy * fy

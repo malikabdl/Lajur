@@ -6,6 +6,8 @@ import android.util.Log
 import com.customadas.assist.CameraPoints
 import com.customadas.assist.LimitSegments
 import com.customadas.assist.SpeedCam
+import com.customadas.assist.TollGate
+import com.customadas.assist.TollPoints
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -28,6 +30,8 @@ class MapRoads(cacheRoot: File) {
     val limits = AtomicReference<LimitSegments?>(null)
     /** v1.9: kamera kecepatan OSM di sekitar ego. */
     val cameras = AtomicReference<CameraPoints?>(null)
+    /** v1.10: gerbang tol OSM di sekitar ego (+ arah jalan untuk gambar 3D). */
+    val tolls = AtomicReference<TollPoints?>(null)
 
     @Volatile var status: String = "-"
         private set
@@ -59,6 +63,7 @@ class MapRoads(cacheRoot: File) {
         val center = OverpassClient.cellOf(lat, lon)
         val ways = ArrayList<RoadWay>()
         val cams = ArrayList<SpeedCam>()
+        val tollList = ArrayList<TollGate>()
         var missing = 0
         // unduhan dibatasi: maks 1 percobaan per 20 s (aturan pakai Overpass publik)
         val now = System.currentTimeMillis()
@@ -69,13 +74,14 @@ class MapRoads(cacheRoot: File) {
             val dl = mayDownload && !client.isCached(cell)
             if (dl) { lastAttemptMs = now; mayDownload = false }   // satu sel per siklus
             val w = client.load(cell, allowDownload = dl)
-            if (w == null) missing++ else { ways.addAll(w.ways); cams.addAll(w.cameras) }
+            if (w == null) missing++ else { ways.addAll(w.ways); cams.addAll(w.cameras); tollList.addAll(w.tolls) }
         }
         pendingDownload = missing > 0 && allowDownload
         val mesh = RoadGeometry.build(ways, lat, lon, RADIUS_M, MAX_VERTS, ++version)
         latest.set(mesh)
         limits.set(LimitBuilder.build(ways, lat, lon, LIMIT_RADIUS_M))
         cameras.set(buildCameras(cams, lat, lon))
+        tolls.set(buildTolls(tollList, ways, lat, lon))
         status = "${ways.size} ruas · ${mesh.vertCount / 3} segitiga · terdekat ${mesh.nearestM.toInt()} m" +
             if (missing > 0) tr(" · $missing cells missing", " · $missing sel belum ada") else ""
         Log.i(TAG, "mesh v$version: $status")
@@ -90,6 +96,27 @@ class MapRoads(cacheRoot: File) {
             m[i] = cams[i].maxKmh; la[i] = cams[i].lat; lo[i] = cams[i].lon
         }
         return CameraPoints(lat, lon, x, y, m, la, lo, n)
+    }
+
+    private fun buildTolls(gates: List<TollGate>, ways: List<RoadWay>, lat: Double, lon: Double): TollPoints {
+        // jaga-jaga: buang node dengan posisi sama
+        val uniq = gates.distinctBy { Math.round(it.lat * 1e6) * 31 + Math.round(it.lon * 1e6) }
+        val n = uniq.size
+        val x = FloatArray(n); val y = FloatArray(n); val deg = FloatArray(n)
+        val la = DoubleArray(n); val lo = DoubleArray(n)
+        val names = Array(n) { uniq[it].name }
+        // ruas dalam meter lokal hanya bila ada gerbang (umumnya tidak ada)
+        val lines = if (n == 0) emptyList() else ways.map { w ->
+            val c = w.coords
+            DoubleArray(c.size) { k -> if (k % 2 == 0) RoadGeometry.eastM(c[k + 1], lon, lat) else RoadGeometry.northM(c[k - 1], lat) }
+        }
+        for (i in 0 until n) {
+            val g = uniq[i]
+            val gx = RoadGeometry.eastM(g.lon, lon, lat); val gy = RoadGeometry.northM(g.lat, lat)
+            x[i] = gx.toFloat(); y[i] = gy.toFloat(); la[i] = g.lat; lo[i] = g.lon
+            deg[i] = TollPoints.roadBearing(gx, gy, lines)
+        }
+        return TollPoints(lat, lon, x, y, deg, la, lo, names, n)
     }
 
     fun shutdown() = exec.shutdownNow()

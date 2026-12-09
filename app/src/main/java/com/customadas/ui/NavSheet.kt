@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import com.customadas.nav.GeocodeClient
 import com.customadas.nav.Place
 import com.customadas.nav.PlaceStore
@@ -116,7 +118,9 @@ fun NavSheet(
                 .widthIn(max = 760.dp).fillMaxWidth(0.62f).fillMaxHeight(0.88f)
                 .background(pal.card, RoundedCornerShape(24.dp))
                 .border(1.dp, pal.cardBorder, RoundedCornerShape(24.dp))
-                .clickable(enabled = false) {}
+                // ketukan di dalam kartu tidak menutup lembar. JANGAN clickable(enabled = false): itu menambah target
+                // fokus non-aktif di atas kolom teks → TextField tidak pernah dapat fokus → keyboard tidak keluar (v1.10)
+                .pointerInput(Unit) { detectTapGestures { } }
                 .imePadding()
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)

@@ -10,6 +10,8 @@ object AlertPhrases {
     val REST_LDW get() = tr("Drifting out of lane often, take a break", "Sering keluar lajur, sebaiknya istirahat")
 
     val GREEN_LIGHT get() = tr("The light is green", "Lampu sudah hijau")
+    /** v1.9.3: banner saat lampu merah sudah ±1 menit (hanya nada pelan, tidak diucapkan). */
+    val LONG_RED get() = tr("Red for a minute — get ready", "Sudah semenit merah — siap-siap jalan")
     val RED_LIGHT get() = tr("Red light ahead", "Lampu merah di depan")
     val CHARGING_LOW get() = tr("Battery is not charging well", "Pengisian aki lemah")
     val BATTERY_LOW get() = tr("Car battery is low", "Aki mobil lemah")
@@ -22,6 +24,13 @@ object AlertPhrases {
         val d = (distM / 50).coerceAtLeast(1) * 50
         return if (limitKmh > 0) tr("Speed camera in $d metres, limit $limitKmh", "Kamera kecepatan $d meter lagi, batas $limitKmh")
         else tr("Speed camera in $d metres", "Kamera kecepatan $d meter lagi")
+    }
+
+    /** "Toll gate in 500 metres" / "Gerbang tol 500 meter lagi" (+ nama gerbang bila ada di OSM). */
+    fun tollGate(distM: Int, name: String): String {
+        val d = ((distM + 25) / 50).coerceAtLeast(1) * 50          // dibulatkan terdekat: 498 → 500
+        return if (name.isNotEmpty()) tr("Toll gate in $d metres, $name", "Gerbang tol $d meter lagi, $name")
+        else tr("Toll gate in $d metres", "Gerbang tol $d meter lagi")
     }
 
     fun ldw(state: Int): String = when (state) {

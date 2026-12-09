@@ -6,6 +6,7 @@ import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.util.Log
 import android.os.SystemClock
+import com.customadas.assist.TollPoints
 import com.customadas.fusion.FusedObject
 import com.customadas.fusion.WorldState
 import com.customadas.weather.WeatherFx
@@ -110,6 +111,10 @@ class BirdEyeRenderer(
     @Volatile var mapSource: AtomicReference<RoadMesh?>? = null
     /** v1.0: navigasi (garis rute biru + panah belokan berikutnya); null = tanpa navigasi. */
     @Volatile var navSource: NavigationManager? = null
+    /** v1.10: gerbang tol OSM (MapRoads.tolls) digambar sebagai bangunan 3D; null = tidak. */
+    @Volatile var tollSource: AtomicReference<TollPoints?>? = null
+    private var posePresent = false
+    private val tollUv = FloatArray(2)
     /** Diagnostik STATS `map=`: 0 tanpa pose GPS · 1 tanpa sumber · 4 mesh belum ada · 2 mesh kosong · 3 tergambar. */
     @Volatile var mapState = 0
         private set
@@ -427,6 +432,7 @@ class BirdEyeRenderer(
         GLES30.glUniform3f(uFogAxis, 0f, 1f, 0f)
         buildDynamic(world, pal, mapDrawn)
         drawDynamic()
+        posePresent = poseOk
         drawObjects(world, pal)
         drawLeadGlow(world, pal)
         if ((rainAmt > 0f || snowAmt > 0f || fogAmt > 0f || flash > 0f) && !lowPoly) drawWeather(pal)
@@ -1077,6 +1083,32 @@ class BirdEyeRenderer(
             if (lowPoly || far) nf = ObjectShapes.add(instFar, nf, MAX_INSTANCES, cls, x, y, wM, lM, hM, r, g, b, lowPoly, lit, tlOver, tlActive)
             else n = ObjectShapes.add(instData, n, MAX_INSTANCES, cls, x, y, wM, lM, hM, r, g, b, false, lit, tlOver, tlActive)
         }
+        // v1.10: gerbang tol terdekat di depan (≤ TOLL_VIEW_M) sebagai bangunan
+        val tp = if (posePresent) tollSource?.get() else null
+        if (tp != null && tp.count > 0) {
+            val oE = RoadGeometry.eastM(tp.originLon, poseOriginLon, poseOriginLat) - dispE
+            val oN = RoadGeometry.northM(tp.originLat, poseOriginLat) - dispN
+            val hr = Math.toRadians(dispHeading.toDouble())
+            val c = cos(hr); val s = sin(hr)
+            var best = -1; var bx = 0f; var by = Float.MAX_VALUE
+            for (i in 0 until tp.count) {
+                val e = oE + tp.x[i]; val nn = oN + tp.y[i]
+                val gx = (e * c - nn * s).toFloat(); val gy = (e * s + nn * c).toFloat()
+                if (gy < TOLL_BEHIND_M || gy > TOLL_VIEW_M || abs(gx) > TOLL_SIDE_M || gy >= by) continue
+                best = i; bx = gx; by = gy
+            }
+            if (best >= 0 && ObjectShapes.tollCross(tp.roadDeg[best], dispHeading, tollUv) &&
+                inFrustum(bx, by, ObjectShapes.TOLL_CANOPY_Z / 2f)) {
+                val fade = ((by - FAR_FADE_START_M) / FAR_FADE_LEN_M).coerceIn(0f, FAR_FADE_MAX)
+                if ((lowPoly || by > TOLL_NEAR_M) && nf + ObjectShapes.TOLL_PARTS <= MAX_INSTANCES) {
+                    nf = ObjectShapes.tollGate(instFar, nf, MAX_INSTANCES, bx, by, tollUv[0], tollUv[1], lit, lowPoly,
+                        fade, pal.bg[0], pal.bg[1], pal.bg[2])
+                } else if (n + ObjectShapes.TOLL_PARTS <= MAX_INSTANCES) {
+                    n = ObjectShapes.tollGate(instData, n, MAX_INSTANCES, bx, by, tollUv[0], tollUv[1], lit, false,
+                        fade, pal.bg[0], pal.bg[1], pal.bg[2])
+                }
+            }
+        }
         updateLeadScreen(bestD > 0f)
         // dekat: sudut tumpul (300 segitiga/bagian)
         if (n > 0) drawBoxes(0, 2, instData, n, true)
@@ -1285,6 +1317,11 @@ class BirdEyeRenderer(
         private const val FAR_FADE_START_M = 25f
         private const val FAR_FADE_LEN_M = 60f
         private const val FAR_FADE_MAX = 0.5f
+        /** v1.10 gerbang tol: tampil dari 600 m di depan sampai 20 m di belakang; > 60 m = kubus (LOD). */
+        private const val TOLL_VIEW_M = 600f
+        private const val TOLL_BEHIND_M = -20f
+        private const val TOLL_SIDE_M = 60f
+        private const val TOLL_NEAR_M = 60f
         /** Sama dengan HudState.leadOf: setengah koridor lajur ego untuk "mobil depan". */
         private const val LEAD_HALF_CORRIDOR_M = 1.6f
         /**

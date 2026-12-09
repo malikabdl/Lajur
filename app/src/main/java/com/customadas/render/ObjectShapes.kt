@@ -302,6 +302,78 @@ object ObjectShapes {
         return lamp(buf, n, cap, x, ly, z0 + 0.67f, 1, active)
     }
 
+    // ---- v1.10 gerbang tol (dari OSM barrier=toll_booth) ----
+    const val TOLL_LANES = 6
+    const val TOLL_LANE_W = 3.6f
+    const val TOLL_CANOPY_Z = 5.6f
+    const val TOLL_CANOPY_L = 10f
+    /** Instance satu gerbang: (lajur+1) pulau × 2 + lajur × 4. */
+    const val TOLL_PARTS = (TOLL_LANES + 1) * 2 + TOLL_LANES * 4
+    /** Gerbang yang ruas jalannya menyilang lebih dari ini terhadap arah mobil tidak digambar (jalan lain). */
+    const val TOLL_MAX_SKEW_DEG = 40f
+
+    /**
+     * Sumbu melintang gerbang di frame ego (x kanan, y maju) dari arah ruas [roadDeg] (0..180 dari utara, NaN = tegak
+     * lurus arah mobil) dan arah mobil [headingDeg]: [out] = (ux, uy) satuan. @return false bila ruas terlalu menyilang.
+     */
+    fun tollCross(roadDeg: Float, headingDeg: Float, out: FloatArray): Boolean {
+        var rel = if (roadDeg.isNaN()) 0f else roadDeg - headingDeg
+        while (rel > 90f) rel -= 180f
+        while (rel < -90f) rel += 180f
+        if (kotlin.math.abs(rel) > TOLL_MAX_SKEW_DEG) return false
+        val r = Math.toRadians(rel.toDouble())
+        out[0] = kotlin.math.cos(r).toFloat(); out[1] = (-kotlin.math.sin(r)).toFloat()
+        return true
+    }
+
+    /**
+     * Gerbang tol berpusat di (cx, cy), melintang searah (ux, uy): kanopi putih di [TOLL_CANOPY_Z] dengan list biru di
+     * muka depan, [TOLL_LANES] lajur (palang merah setinggi 1 m + lampu lajur hijau di bawah kanopi), pulau loket +
+     * tiang di antara lajur. Tiap bagian tetap sejajar sumbu ego (instance tanpa rotasi) — gerbang hampir selalu
+     * dilihat dari depan ([tollCross] menolak yang menyilang). [fade] 0..1 = memudar ke ([bgR],[bgG],[bgB]).
+     * lowPoly = satu kotak kanopi. Maksimal [TOLL_PARTS] bagian.
+     */
+    fun tollGate(
+        buf: FloatBuffer, n0: Int, cap: Int, cx: Float, cy: Float, ux: Float, uy: Float, lit: Boolean, lowPoly: Boolean,
+        fade: Float = 0f, bgR: Float = 0f, bgG: Float = 0f, bgB: Float = 0f
+    ): Int {
+        val fx = -uy; val fy = ux                                  // arah jalan (maju)
+        val half = TOLL_LANES * TOLL_LANE_W / 2f
+        val wx = kotlin.math.abs(ux) * TOLL_LANE_W + kotlin.math.abs(fx) * TOLL_CANOPY_L * 0.15f
+        fun m(c: Float, bg: Float) = c + (bg - c) * fade
+        val cw = 0.9f; val cr = m(cw, bgR); val cg = m(cw, bgG); val cb = m(cw * 1.02f, bgB)
+        if (lowPoly) {
+            return box(buf, n0, cap, cx, cy, TOLL_CANOPY_Z, TOLL_LANES * TOLL_LANE_W * kotlin.math.abs(ux) + 2f,
+                TOLL_CANOPY_L, 0.7f, cr, cg, cb)
+        }
+        var n = n0
+        // pulau loket + tiang
+        for (k in 0..TOLL_LANES) {
+            val a = -half + k * TOLL_LANE_W
+            val px = cx + a * ux; val py = cy + a * uy
+            n = rbox(buf, n, cap, px, py, 0f, 1.3f, 4.2f, 2.5f, m(0.72f, bgR), m(0.74f, bgG), m(0.78f, bgB), 0.25f, 0.6f, 0.12f)
+            n = rbox(buf, n, cap, px + fx * 1.4f, py + fy * 1.4f, 2.5f, 0.45f, 0.45f, TOLL_CANOPY_Z - 2.5f,
+                m(POLE, bgR), m(POLE, bgG), m(POLE, bgB), 0.22f, 0.22f, 0f)
+        }
+        // per lajur: kanopi, list depan, palang, lampu lajur
+        val lc = lampColor(3, if (lit) 2 else 1)
+        val lr = m(lc[0], bgR); val lg = m(lc[1], bgG); val lb = m(lc[2], bgB)
+        for (k in 0 until TOLL_LANES) {
+            val a = -half + (k + 0.5f) * TOLL_LANE_W
+            val px = cx + a * ux; val py = cy + a * uy
+            n = rbox(buf, n, cap, px, py, TOLL_CANOPY_Z, wx + 0.04f, TOLL_CANOPY_L, 0.7f, cr, cg, cb, 0.02f, 0.3f, 0.2f)
+            val front = -TOLL_CANOPY_L / 2f - 0.05f
+            n = rbox(buf, n, cap, px + fx * front, py + fy * front, TOLL_CANOPY_Z + 0.12f, wx + 0.04f, 0.1f, 0.42f,
+                m(0.16f, bgR), m(0.4f, bgG), m(0.82f, bgB), 0.02f, 0.04f, 0.04f)
+            val gate = -1.6f
+            n = rbox(buf, n, cap, px - ux * 0.2f + fx * gate, py - uy * 0.2f + fy * gate, 0.95f, TOLL_LANE_W * 0.62f,
+                0.09f, 0.09f, m(0.92f, bgR), m(0.18f, bgG), m(0.18f, bgB), 0.03f, 0.04f, 0.04f)
+            n = rbox(buf, n, cap, px + fx * (front + 0.4f), py + fy * (front + 0.4f), TOLL_CANOPY_Z - 0.3f,
+                0.36f, 0.06f, 0.3f, lr, lg, lb, 0.12f, 0.02f, 0.12f)
+        }
+        return n
+    }
+
     /** Satu lampu bulat (cakram menghadap kamera) warna [which] (1 merah, 2 kuning, 3 hijau). */
     private fun lamp(buf: FloatBuffer, n: Int, cap: Int, x: Float, y: Float, z: Float, which: Int, active: Int): Int {
         val level = when {

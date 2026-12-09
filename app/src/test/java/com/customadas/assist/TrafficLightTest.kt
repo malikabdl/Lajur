@@ -3,6 +3,7 @@ package com.customadas.assist
 import com.customadas.yolo.BBox
 import com.customadas.yolo.Detection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrafficLightTest {
@@ -100,5 +101,56 @@ class TrafficLightTest {
         // lampu jauh (kotak kecil) → tidak
         val far = TrafficLightMonitor()
         repeat(20) { assertEquals(TrafficLightMonitor.Alert.NONE, far.update(TrafficLightColor.RED, 0.01f, 50f, true, t)); t += 100 }
+    }
+
+    // ── v1.9.3 lampu merah lama ──
+
+    private fun run(m: TrafficLightMonitor, t0: Long, ms: Long, c: Int, kmh: Float = 0f, on: Boolean = true): List<TrafficLightMonitor.Alert> {
+        val out = ArrayList<TrafficLightMonitor.Alert>()
+        var t = t0
+        while (t < t0 + ms) { out += m.update(c, 0.05f, kmh, false, t, on); t += 100 }
+        return out
+    }
+
+    @Test
+    fun longRed_onceAfterSixtySeconds() {
+        val m = TrafficLightMonitor()
+        val a = run(m, 0, 59_000, TrafficLightColor.RED)
+        assertEquals(0, a.count { it == TrafficLightMonitor.Alert.LONG_RED })      // stabil sesudah 0,5 s → belum 60 s
+        val b = run(m, 59_000, 60_000, TrafficLightColor.RED)
+        assertEquals(1, b.count { it == TrafficLightMonitor.Alert.LONG_RED })      // sekali, tidak diulang
+        assertTrue(m.redHeldMs(119_000) >= 118_000)
+    }
+
+    @Test
+    fun longRed_toleratesShortOcclusion_resetsOnLongLossOrColor() {
+        // tertutup truk 3 s di tengah → tetap lampu yang sama
+        val m = TrafficLightMonitor()
+        var a = run(m, 0, 30_000, TrafficLightColor.RED) + run(m, 30_000, 3_000, TrafficLightColor.NONE) +
+            run(m, 33_000, 28_000, TrafficLightColor.RED)
+        assertEquals(1, a.count { it == TrafficLightMonitor.Alert.LONG_RED })
+        // hilang 10 s → lampu lain / hitung ulang dari nol
+        val m2 = TrafficLightMonitor()
+        a = run(m2, 0, 40_000, TrafficLightColor.RED) + run(m2, 40_000, 10_000, TrafficLightColor.NONE) +
+            run(m2, 50_000, 40_000, TrafficLightColor.RED)
+        assertEquals(0, a.count { it == TrafficLightMonitor.Alert.LONG_RED })
+        // sempat kuning → siklus baru
+        val m3 = TrafficLightMonitor()
+        a = run(m3, 0, 40_000, TrafficLightColor.RED) + run(m3, 40_000, 2_000, TrafficLightColor.YELLOW) +
+            run(m3, 42_000, 40_000, TrafficLightColor.RED)
+        assertEquals(0, a.count { it == TrafficLightMonitor.Alert.LONG_RED })
+    }
+
+    @Test
+    fun longRed_offOrMoving_noAlert_rearmsAfterDriving() {
+        assertEquals(0, run(TrafficLightMonitor(), 0, 70_000, TrafficLightColor.RED, on = false)
+            .count { it == TrafficLightMonitor.Alert.LONG_RED })
+        assertEquals(0, run(TrafficLightMonitor(), 0, 70_000, TrafficLightColor.RED, kmh = 20f)
+            .count { it == TrafficLightMonitor.Alert.LONG_RED })
+        // berhenti → nada → jalan (> 8 km/h) → berhenti lagi di lampu berikutnya → nada lagi
+        val m = TrafficLightMonitor()
+        val a = run(m, 0, 61_000, TrafficLightColor.RED) + run(m, 61_000, 5_000, TrafficLightColor.GREEN, kmh = 30f) +
+            run(m, 66_000, 62_000, TrafficLightColor.RED)
+        assertEquals(2, a.count { it == TrafficLightMonitor.Alert.LONG_RED })
     }
 }

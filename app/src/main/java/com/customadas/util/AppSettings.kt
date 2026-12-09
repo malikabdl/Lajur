@@ -68,8 +68,12 @@ data class AppPrefs(
     val greenLight: Boolean = true,
     /** Eksperimental: "Lampu merah di depan" saat melaju ≥ 30 km/h. */
     val redLightWarning: Boolean = false,
+    /** v1.9.3: nada pelan "siap-siap jalan" bila lampu merah terlihat terus ≥ 60 s saat berhenti. */
+    val longRedReminder: Boolean = true,
     /** Peringatan kamera kecepatan dari OSM `highway=speed_camera`. */
     val speedCameras: Boolean = true,
+    /** v1.10: gerbang tol OSM — suara ±500 m sebelumnya + gambar 3D. */
+    val tollGates: Boolean = true,
     /** Peringatan mesin dari OBD: suhu tinggi, aki/pengisian lemah, kode kerusakan baru. */
     val engineAlerts: Boolean = true,
     /** Sumber kamera: [CAM_AUTO] (F-Vision bila pustakanya ada, selain itu kamera Android) / [CAM_FVISION] / [CAM_ANDROID]. */
@@ -132,7 +136,9 @@ class AppSettings(context: Context) {
             language = prefs.getString(K_LANG, d.language) ?: d.language,
             greenLight = prefs.getBoolean(K_GREEN, d.greenLight),
             redLightWarning = prefs.getBoolean(K_RED, d.redLightWarning),
+            longRedReminder = prefs.getBoolean(K_LONG_RED, d.longRedReminder),
             speedCameras = prefs.getBoolean(K_SPEED_CAM, d.speedCameras),
+            tollGates = prefs.getBoolean(K_TOLL, d.tollGates),
             engineAlerts = prefs.getBoolean(K_ENGINE, d.engineAlerts),
             cameraSource = prefs.getString(K_CAM_SRC, d.cameraSource) ?: d.cameraSource
         )
@@ -179,7 +185,9 @@ class AppSettings(context: Context) {
             .putString(K_LANG, p.language)
             .putBoolean(K_GREEN, p.greenLight)
             .putBoolean(K_RED, p.redLightWarning)
+            .putBoolean(K_LONG_RED, p.longRedReminder)
             .putBoolean(K_SPEED_CAM, p.speedCameras)
+            .putBoolean(K_TOLL, p.tollGates)
             .putBoolean(K_ENGINE, p.engineAlerts)
             .putString(K_CAM_SRC, p.cameraSource)
             .apply()
@@ -218,7 +226,9 @@ class AppSettings(context: Context) {
         const val K_LANG = "language"
         const val K_GREEN = "green_light"
         const val K_RED = "red_light_warning"
+        const val K_LONG_RED = "long_red_reminder"
         const val K_SPEED_CAM = "speed_cameras"
+        const val K_TOLL = "toll_gates"
         const val K_ENGINE = "engine_alerts"
         const val K_CAM_SRC = "camera_source"
     }

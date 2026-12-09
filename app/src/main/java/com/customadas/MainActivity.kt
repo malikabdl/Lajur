@@ -1,5 +1,6 @@
 package com.customadas
 
+import com.customadas.util.GroundFit
 import com.customadas.util.tr
 
 import android.Manifest
@@ -147,6 +148,7 @@ class MainActivity : ComponentActivity() {
             var settingsPaused by remember { mutableStateOf(false) }
             var showCamera by remember { mutableStateOf(false) }
             var laneWidth by remember { mutableStateOf(-1f) }
+            var calibTarget by remember { mutableStateOf<GroundFit.Target?>(null) }   // v1.10: kalibrasi jarak (Pengaturan)
             var mapPose by remember { mutableStateOf(MapPose()) }
             var dayTheme by remember { mutableStateOf(false) }
             var sunNight by remember { mutableStateOf(false) }
@@ -206,11 +208,19 @@ class MainActivity : ComponentActivity() {
                             birdEye.renderer.mapSource = app.mapRoads.latest
                             app.mapRoads.update(sp.lat, sp.lon, allowDownload = !hot)
                         } else birdEye.renderer.mapSource = null
+                        // v1.10: gerbang tol 3D memakai data peta yang sama (diunduh hanya bila peta / asisten aktif)
+                        birdEye.renderer.tollSource = if (prefs.tollGates) app.mapRoads.tolls else null
                     }
                     val world = pipeline.latestWorld.get()
                     hud = buildHud(world, showCamera, dayTheme).copy(weatherLabel = rainLabel)
                     navRoute = app.nav.route.get()
                     laneWidth = measureLaneWidth(world)
+                    calibTarget = if (!showSettings) null else GroundFit.targetIndex(world.objects).let { i ->
+                        if (i < 0) null else world.objects[i].let { o ->
+                            fun r(v: Float) = Math.round(v * 1000f) / 1000f
+                            GroundFit.Target(o.classId, r(o.bbox.left), r(o.bbox.top), r(o.bbox.right), r(o.bbox.bottom))
+                        }
+                    }
                     // Baris STATS tiap 5 s -> diparse scripts/benchmark.*
                     if (++n % 50 == 0) logStats(hud)
                     delay(100)
@@ -380,6 +390,8 @@ class MainActivity : ComponentActivity() {
                         obdStats = engineStats(),
                         liveLeadDistanceM = hud.leadDistanceM,
                         liveLaneWidthM = laneWidth,
+                        liveTarget = calibTarget,
+                        frameRing = pipeline.ring,
                         onSave = { cal, adasCfg, prefs ->
                             app.calibration.update(cal)
                             pipeline.updateAdasConfig(adasCfg)
