@@ -927,7 +927,7 @@ Permintaan pengguna: fitur 1–4 dari usulan (lampu lalu lintas, data OBD, kamer
   tengah (pusat 0,3–0,7, bawah terendah; `GroundFit.targetIndex`, tanpa jarak terestimasi) → "Tambah titik" = median
   bawah kotak 1,5 s + jarak meteran (2–40 m) → 1 titik: horizon (HFOV tetap) · ≥ 2 titik berbeda ≥ 1,5× & ≥ 12 px:
   HFOV (pindai 40–140°) + horizon; skala jarak direset ke 1. Butuh tinggi kamera benar; objek di aspal yang sama
-  (bukan teras/trotoar). Rentang slider HFOV kini 40–140°. Dijaga `GroundFitTest`.
+  (bukan teras/trotoar). Rentang slider HFOV kini 40–140°, horizon 0,20–0,80 (`HorizonAutoApplier.MIN_Y/MAX_Y`, dipakai juga oleh Pengaturan; dashcam yang menunduk ±8° punya horizon ±0,29). versionCode 26, `1.10.0`; 262 unit test. Dijaga `GroundFitTest`.
   **Pratinjau kalibrasi** (`ui/CalibPreview.kt`, `util/CalibOverlay.kt`, langkah 1–3): gambar dashcam ±5 fps
   (`ring.copyLatest` → I420 → ARGB 640×360, buffer & 2 bitmap sekali alokasi, hanya saat grup Kalibrasi terbuka)
   + garis dari kalibrasi DRAFT: horizon kuning (langkah 2: tarik vertikal di gambar), garis jarak 5/10/15/20/30 m &

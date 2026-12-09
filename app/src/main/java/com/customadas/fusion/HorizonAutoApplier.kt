@@ -54,7 +54,8 @@ class HorizonAutoApplier(
         // sama dengan rentang slider Pengaturan langkah 2
         const val MIN_X = 0.35f
         const val MAX_X = 0.65f
-        const val MIN_Y = 0.30f
-        const val MAX_Y = 0.70f
+        // v1.10: 0,30–0,70 → 0,20–0,80 — dashcam TS10s menunduk ±8° (horizon ±0,29, di luar rentang lama)
+        const val MIN_Y = 0.20f
+        const val MAX_Y = 0.80f
     }
 }

@@ -8,13 +8,13 @@
 
 [Features](#-features) · [Demo](#-demo) · [Quick start](#-quick-start) · [Architecture](#%EF%B8%8F-architecture) · [Roadmap](#%EF%B8%8F-roadmap) · [FAQ](#-faq)
 
-![Version](https://img.shields.io/badge/version-1.9.0-2f7bff?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.10.0-2f7bff?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white)
 ![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-555?style=flat-square)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white)
 ![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white)
 ![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white)
-![Tests](https://img.shields.io/badge/unit%20tests-229%20passing-success?style=flat-square)
+![Tests](https://img.shields.io/badge/unit%20tests-262%20passing-success?style=flat-square)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)
 
 **Turn an ordinary dashcam and an Android head unit into a live 3D driver assistant —<br>
@@ -67,9 +67,10 @@ where your lane is, where you're going, and what the weather is doing — all on
 |:---:|---|---|
 | 🚗 | **3D road view** | Cars, trucks, buses, motorbikes, pedestrians, and traffic lights on real OpenStreetMap roads. Chase or top-down camera, rounded models with distance LOD. |
 | 🎯 | **On-device detection** | YOLOv8n INT8 on the Mali-G52 GPU, Kalman tracking, distance and relative speed from one camera. |
+| 📐 | **Visual calibration** | The live dashcam picture in Settings with the horizon and 5–30 m lines from the values you are editing. Measure an object with a tape and Lajur fits the field of view and horizon for you. |
 | ⚠️ | **Collision & lane warnings** | FCW and LDW with spoken alerts, red/orange screen edges, and a big "REM!" (brake!) banner. |
 | 🧭 | **Navigation** | Address search, routing, turn cards with a "then …" preview, voice guidance; can mirror Google Maps / Waze. |
-| 🚦 | **Smart co-driver** | OSM speed limits, "the car ahead has moved off", rest reminders, automatic incident clips, trip summaries. |
+| 🚦 | **Smart co-driver** | OSM speed limits, "the car ahead has moved off", traffic lights ("it's green", long red), speed cameras and toll gates ahead, rest reminders, incident clips, trip summaries. |
 | 🌧️ | **Live weather & lights** | Rain, drizzle, fog, overcast, thunderstorms, and snow on screen; headlights switch on at night or in tunnels. |
 | 🌓 | **Day / night** | Theme fades with the real sun position. |
 | 🪟 | **Card & widget** | Lives in the head unit's home-screen map card, plus a 4×2 widget. |
@@ -89,6 +90,13 @@ where your lane is, where you're going, and what the weather is doing — all on
 <td><img src="docs/preview/v17_hujan_malam.png" alt="Rain at night"><br><sub><b>Heavy rain at night</b> — headlight beams, glowing tail lights</sub></td>
 <td><img src="docs/preview/v12_night_over.png" alt="Speed limit"><br><sub><b>Over the limit</b> — sign from OpenStreetMap, speed turns red</sub></td>
 </tr>
+<tr>
+<td><img src="docs/preview/v110_tol_siang.png" alt="Toll gate"><br><sub><b>Toll gate ahead</b> — from OpenStreetMap, drawn across the road, spoken 500 m before</sub></td>
+<td><img src="docs/readme/v19_green_light_night.png" alt="Green light"><br><sub><b>"The light is green"</b> — when you are stopped and the light ahead turns green</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/preview/v110_kalibrasi.png" alt="Calibration preview"><br><sub><b>Camera calibration you can see</b> — default values read a car at 8 m as 22 m; after measuring, 8.1 m (illustration, synthetic road)</sub></td>
+</tr>
 </table>
 
 <details>
@@ -103,6 +111,10 @@ where your lane is, where you're going, and what the weather is doing — all on
 | Home-screen card mode | 3D models: boxes vs rounded |
 | <img src="docs/preview/v15_g1_daftar_belokan_malam.png" alt="Turn list"> | <img src="docs/preview/v11_widget.png" alt="Widget"> |
 | Upcoming turns list | Home-screen widget |
+| <img src="docs/readme/v19_speed_camera_rain.png" alt="Speed camera"> | <img src="docs/readme/v19_check_engine_night.png" alt="Check engine"> |
+| Speed camera ahead, in the rain | OBD fault code warning |
+| <img src="docs/preview/v110_tol_malam.png" alt="Toll gate at night"> | <img src="docs/readme/v19_settings_obd_night.png" alt="OBD settings"> |
+| Toll gate at night | OBD engine data in Settings |
 
 Full gallery: [`docs/preview/galeri_ui.html`](docs/preview/galeri_ui.html) (open in a browser).
 
@@ -287,7 +299,8 @@ No accounts, generic User-Agent. Trips, incidents, and recordings are stored on 
 - [x] Rounded 3D models, weather effects, automatic headlights
 - [x] Traffic lights ("the light is green"), OSM speed cameras, OBD engine data (temperature, RPM, battery, fault codes)
 - [x] Agent-guided setup ([`PROMPT.md`](PROMPT.md)), device probe and device list
-- [ ] Road test of v1.2.2 – v1.9.0 on the TS10s
+- [x] Toll gates from OSM, camera calibration with a live dashcam preview
+- [ ] Road test of v1.2.2 – v1.10.0 on the TS10s
 - [ ] YOLO fine-tuned on Indonesian roads (motorbike-dense traffic, angkot)
 - [x] Any Android camera (Camera2) when there is no F-Vision dashcam: object detection only
 - [ ] Generic build: own lane detection, 64-bit
@@ -313,6 +326,15 @@ No. OpenStreetMap, OSRM, Nominatim, and Open-Meteo are used without accounts or 
 
 Measured while parked (v1.2.1): camera 15 fps, ADAS 10 fps, YOLO 7–8 fps (65–122 ms on GPU), 3D render 18–20 fps,
 55–59 °C.
+</details>
+
+<details>
+<summary><b>The distance to the car ahead is wrong. What do I do?</b></summary>
+
+Calibrate the camera once, parked: Settings → Camera calibration. Set the camera height, then in step 3 put a car or
+motorbike on the road in front at two distances you measured with a tape (for example 5 m and 15 m) and press
+Compute. The dashcam picture shows the horizon and 5–30 m lines as you go. Uncalibrated, one TS10s read a motorbike at
+8 m as 21 m.
 </details>
 
 <details>

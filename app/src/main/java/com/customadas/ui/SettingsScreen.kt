@@ -1,5 +1,6 @@
 package com.customadas.ui
 
+import com.customadas.fusion.HorizonAutoApplier
 import com.customadas.camera.FrameRingBuffer
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberUpdatedState
@@ -189,7 +190,7 @@ fun SettingsScreen(
                             // v1.10: gambar dashcam + garis dari draft — slider langsung terlihat sebelum Simpan
                             if (calStep in 0..2) {
                                 CalibPreview(frameRing, draft, liveTarget, if (calStep == 1) { d ->
-                                    draft = draft.copy(horizonY = (draft.horizonY + d).coerceIn(0.30f, 0.70f)); dirty = true
+                                    draft = draft.copy(horizonY = (draft.horizonY + d).coerceIn(HorizonAutoApplier.MIN_Y, HorizonAutoApplier.MAX_Y)); dirty = true
                                 } else null)
                                 Text(tr("Yellow = horizon · green = distance lines and lane edges · blue = object ahead with the distance these settings give.",
                                     "Kuning = horizon · hijau = garis jarak & tepi lajur · biru = objek di depan dengan jarak menurut setelan ini."),
@@ -534,7 +535,7 @@ private fun CalibrationStep(
             Hint(tr("Measure the lens height above the ground. Drag the yellow line in the picture (or the slider) onto the vanishing point of a straight road; ", "Ukur tinggi lensa dari tanah. Tarik garis kuning di gambar (atau slider) ke titik hilang jalan lurus; ") +
                 tr("the green 5–30 m lines should then sit at the real distances.", "garis hijau 5–30 m lalu harus jatuh di jarak sebenarnya."))
             LabeledSlider(tr("Camera height", "Tinggi kamera"), draft.cameraHeightM, 0.8f..2.2f, "%.2f m") { setDraft(draft.copy(cameraHeightM = it)) }
-            LabeledSlider(tr("Horizon (Y, 0 = top)", "Horizon (Y, 0 = atas)"), draft.horizonY, 0.30f..0.70f, "%.3f") { setDraft(draft.copy(horizonY = it)) }
+            LabeledSlider(tr("Horizon (Y, 0 = top)", "Horizon (Y, 0 = atas)"), draft.horizonY, HorizonAutoApplier.MIN_Y..HorizonAutoApplier.MAX_Y, "%.3f") { setDraft(draft.copy(horizonY = it)) }
             Value(
                 tr("Automatic horizon (from lanes)", "Horizon otomatis (dari lajur)"),
                 if (autoHorizon != null) String.format(
@@ -547,7 +548,7 @@ private fun CalibrationStep(
                 } else {
                     val nd = draft.copy(
                         horizonX = autoHorizon.u.coerceIn(0.35f, 0.65f),
-                        horizonY = autoHorizon.v.coerceIn(0.30f, 0.70f)
+                        horizonY = autoHorizon.v.coerceIn(HorizonAutoApplier.MIN_Y, HorizonAutoApplier.MAX_Y)
                     )
                     setDraft(nd)
                     setInfo(String.format(Locale.US, tr("Horizon -> X %.3f Y %.3f (press Save)", "Horizon -> X %.3f Y %.3f (tekan Simpan)"), nd.horizonX, nd.horizonY))
@@ -601,7 +602,7 @@ private fun CalibrationStep(
                     val r = GroundFit.fit(pts, draft.frameWidth, draft.frameHeight, draft.principalY, draft.cameraHeightM, draft.hfovDeg)
                     when {
                         pts.isEmpty() -> setInfo(tr("Add at least one point first.", "Tambah minimal satu titik dulu."))
-                        r == null || r.horizonY !in 0.30f..0.70f -> setInfo(tr("Result not plausible — check the camera height and the measured distances.", "Hasil tidak masuk akal — cek tinggi kamera dan jarak yang diukur."))
+                        r == null || r.horizonY !in HorizonAutoApplier.MIN_Y..HorizonAutoApplier.MAX_Y -> setInfo(tr("Result not plausible — check the camera height and the measured distances.", "Hasil tidak masuk akal — cek tinggi kamera dan jarak yang diukur."))
                         else -> {
                             setDraft(draft.copy(hfovDeg = r.hfovDeg, horizonY = r.horizonY, distanceScale = 1f, isCalibrated = true))
                             setInfo(String.format(Locale.US,

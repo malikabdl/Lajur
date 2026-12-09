@@ -8,13 +8,13 @@
 
 [Fitur](#-fitur) · [Demo](#-demo) · [Mulai cepat](#-mulai-cepat) · [Arsitektur](#%EF%B8%8F-arsitektur) · [Rencana](#%EF%B8%8F-rencana) · [Tanya jawab](#-tanya-jawab)
 
-![Versi](https://img.shields.io/badge/versi-1.9.0-2f7bff?style=flat-square)
+![Versi](https://img.shields.io/badge/versi-1.10.0-2f7bff?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white)
 ![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-555?style=flat-square)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white)
 ![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white)
 ![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white)
-![Test](https://img.shields.io/badge/unit%20test-229%20lulus-success?style=flat-square)
+![Test](https://img.shields.io/badge/unit%20test-262%20lulus-success?style=flat-square)
 ![License](https://img.shields.io/badge/lisensi-AGPL--3.0-blue?style=flat-square)
 
 **Ubah dashcam biasa dan head unit Android menjadi asisten mengemudi 3D —<br>
@@ -67,9 +67,10 @@ tujuan Anda, dan bagaimana cuacanya — semuanya diproses di perangkat, disetel 
 |:---:|---|---|
 | 🚗 | **Tampilan jalan 3D** | Mobil, truk, bus, motor, orang, dan lampu lalu lintas di jalan OpenStreetMap asli. Kamera tampak belakang atau atas, model sudut tumpul dengan LOD jarak. |
 | 🎯 | **Deteksi di perangkat** | YOLOv8n INT8 di GPU Mali-G52, tracking Kalman, jarak & kecepatan relatif dari satu kamera. |
+| 📐 | **Kalibrasi yang terlihat** | Gambar dashcam langsung di Pengaturan dengan horizon dan garis 5–30 m dari nilai yang sedang diatur. Ukur satu objek pakai meteran, Lajur menghitung sudut pandang dan horizon sendiri. |
 | ⚠️ | **Peringatan tabrakan & lajur** | FCW dan LDW dengan suara, tepi layar merah/oranye, dan banner besar "REM!". |
 | 🧭 | **Navigasi** | Cari alamat, rute, kartu belokan dengan "lalu …", suara petunjuk; bisa mengikuti Google Maps / Waze. |
-| 🚦 | **Asisten pintar** | Batas kecepatan OSM, "mobil depan sudah jalan", pengingat istirahat, rekam kejadian otomatis, ringkasan perjalanan. |
+| 🚦 | **Asisten pintar** | Batas kecepatan OSM, "mobil depan sudah jalan", lampu lalu lintas ("lampu sudah hijau", merah lama), kamera kecepatan & gerbang tol di depan, pengingat istirahat, rekam kejadian, ringkasan perjalanan. |
 | 🌧️ | **Cuaca & lampu langsung** | Hujan, gerimis, kabut, mendung, badai petir, dan salju di layar; lampu menyala saat malam atau di terowongan. |
 | 🌓 | **Siang / malam** | Tema berganti halus mengikuti posisi matahari. |
 | 🪟 | **Kartu & widget** | Tampil di kartu peta homescreen head unit, plus widget 4×2. |
@@ -89,6 +90,13 @@ tujuan Anda, dan bagaimana cuacanya — semuanya diproses di perangkat, disetel 
 <td><img src="docs/preview/v17_hujan_malam.png" alt="Hujan malam"><br><sub><b>Hujan lebat malam</b> — sorot lampu depan, lampu belakang menyala</sub></td>
 <td><img src="docs/preview/v12_night_over.png" alt="Batas kecepatan"><br><sub><b>Lewat batas</b> — rambu dari OpenStreetMap, angka kecepatan merah</sub></td>
 </tr>
+<tr>
+<td><img src="docs/preview/v110_tol_siang.png" alt="Gerbang tol"><br><sub><b>Gerbang tol di depan</b> — dari OpenStreetMap, digambar melintang jalan, diumumkan 500 m sebelumnya</sub></td>
+<td><img src="docs/readme/v19_green_light_night.png" alt="Lampu hijau"><br><sub><b>"Lampu sudah hijau"</b> — saat berhenti dan lampu di depan berganti hijau</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/preview/v110_kalibrasi.png" alt="Pratinjau kalibrasi"><br><sub><b>Kalibrasi kamera yang terlihat</b> — nilai bawaan membaca mobil 8 m sebagai 22 m; setelah diukur, 8,1 m (ilustrasi, jalan sintetis)</sub></td>
+</tr>
 </table>
 
 <details>
@@ -103,6 +111,10 @@ tujuan Anda, dan bagaimana cuacanya — semuanya diproses di perangkat, disetel 
 | Mode kartu homescreen | Model 3D: kotak vs sudut tumpul |
 | <img src="docs/preview/v15_g1_daftar_belokan_malam.png" alt="Daftar belokan"> | <img src="docs/preview/v11_widget.png" alt="Widget"> |
 | Daftar belokan berikutnya | Widget homescreen |
+| <img src="docs/readme/v19_speed_camera_rain.png" alt="Kamera kecepatan"> | <img src="docs/readme/v19_check_engine_night.png" alt="Periksa mesin"> |
+| Kamera kecepatan di depan, saat hujan | Peringatan kode kerusakan OBD |
+| <img src="docs/preview/v110_tol_malam.png" alt="Gerbang tol malam"> | <img src="docs/readme/v19_settings_obd_night.png" alt="Pengaturan OBD"> |
+| Gerbang tol malam hari | Data mesin OBD di Pengaturan |
 
 Galeri lengkap: [`docs/preview/galeri_ui.html`](docs/preview/galeri_ui.html) (buka di browser).
 
@@ -288,7 +300,8 @@ Tanpa akun, User-Agent generik. Perjalanan, kejadian, dan rekaman hanya disimpan
 - [x] Model 3D sudut tumpul, efek cuaca, lampu otomatis
 - [x] Lampu lalu lintas ("lampu sudah hijau"), kamera kecepatan OSM, data mesin OBD (suhu, RPM, aki, kode kerusakan)
 - [x] Setup dipandu agent ([`PROMPT.id.md`](PROMPT.id.md)), pemeriksaan perangkat, dan daftar perangkat
-- [ ] Uji jalan v1.2.2 – v1.9.0 di TS10s
+- [x] Gerbang tol dari OSM, kalibrasi kamera dengan pratinjau dashcam langsung
+- [ ] Uji jalan v1.2.2 – v1.10.0 di TS10s
 - [ ] YOLO di-fine-tune untuk jalan Indonesia (motor padat, angkot)
 - [x] Kamera Android apa pun (Camera2) bila tidak ada dashcam F-Vision: deteksi objek saja
 - [ ] Versi umum: deteksi lajur sendiri, 64-bit
@@ -314,6 +327,14 @@ Tidak. OpenStreetMap, OSRM, Nominatim, dan Open-Meteo dipakai tanpa akun atau ku
 
 Diukur saat parkir (v1.2.1): kamera 15 fps, ADAS 10 fps, YOLO 7–8 fps (65–122 ms di GPU), render 3D 18–20 fps,
 55–59 °C.
+</details>
+
+<details>
+<summary><b>Jarak ke mobil depan salah. Harus bagaimana?</b></summary>
+
+Kalibrasi kamera sekali saat parkir: Pengaturan → Kalibrasi kamera. Isi tinggi kamera, lalu di langkah 3 taruh mobil
+atau motor di jalan depan pada dua jarak yang diukur pakai meteran (misalnya 5 m dan 15 m) dan tekan Hitung. Gambar
+dashcam menampilkan horizon dan garis 5–30 m selama mengatur. Tanpa kalibrasi, satu TS10s membaca motor 8 m sebagai 21 m.
 </details>
 
 <details>
