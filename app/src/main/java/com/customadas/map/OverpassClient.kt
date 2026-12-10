@@ -25,14 +25,19 @@ class OverpassClient(private val cacheDir: File) {
         val west get() = lonIdx * CELL_DEG
         val north get() = south + CELL_DEG
         val east get() = west + CELL_DEG
-        /** v1.10: cache berisi jalan + kamera kecepatan + gerbang tol. */
-        val key get() = "cellv3_${latIdx}_$lonIdx"
-        /** Cache lama (v1.9: tanpa gerbang tol; v0.9–v1.8: jalan saja), dipakai selama sel belum diunduh ulang. */
-        val oldKeys get() = listOf("cellv2_${latIdx}_$lonIdx", "cell_${latIdx}_$lonIdx")
+        /** v1.17: cache berisi jalan + kamera + gerbang tol + titik jalan + zona sekolah & hazard. */
+        val key get() = "cellv5_${latIdx}_$lonIdx"
+        /** Cache lama (v1.11–v1.16 cellv4, v1.10 cellv3, v1.9 cellv2, v0.9 cell), dipakai selama sel belum diunduh ulang. */
+        val oldKeys get() = listOf("cellv4_${latIdx}_$lonIdx", "cellv3_${latIdx}_$lonIdx", "cellv2_${latIdx}_$lonIdx", "cell_${latIdx}_$lonIdx")
     }
 
     /** Isi sel: ruas jalan + kamera kecepatan + gerbang tol (v1.10). */
-    class CellData(val ways: List<RoadWay>, val cameras: List<SpeedCam>, val tolls: List<TollGate> = emptyList())
+    class CellData(
+        val ways: List<RoadWay>,
+        val cameras: List<SpeedCam>,
+        val tolls: List<TollGate> = emptyList(),
+        val features: List<RoadFeature> = emptyList()
+    )
 
     /** Isi sel; dari cache bila segar, atau unduh bila [allowDownload]. null = tidak tersedia. */
     fun load(cell: Cell, allowDownload: Boolean, nowMs: Long = System.currentTimeMillis()): CellData? {
@@ -64,7 +69,16 @@ class OverpassClient(private val cacheDir: File) {
     private fun download(cell: Cell): String? {
         val bbox = String.format(Locale.US, "%.4f,%.4f,%.4f,%.4f", cell.south, cell.west, cell.north, cell.east)
         val q = "[out:json][timeout:25];(way[\"highway\"~\"$HIGHWAY_RE\"]($bbox);" +
-            "node[\"highway\"=\"speed_camera\"]($bbox);node[\"barrier\"=\"toll_booth\"]($bbox););out geom;"
+            "node[\"highway\"=\"speed_camera\"]($bbox);node[\"barrier\"=\"toll_booth\"]($bbox);" +
+            // v1.11: lampu, penyeberangan, exit tol, perlintasan kereta, polisi tidur, rest area
+            "node[\"highway\"~\"^(traffic_signals|crossing|motorway_junction)$\"]($bbox);" +
+            "node[\"railway\"=\"level_crossing\"]($bbox);" +
+            "node[\"traffic_calming\"~\"^(bump|hump|table|cushion)$\"]($bbox);" +
+            "node[\"hazard\"]($bbox);" +
+            ");out geom;" +
+            // rest area & sekolah: hanya titik pusat (poligon besar tidak masuk cache)
+            "nwr[\"highway\"~\"^(rest_area|services)$\"]($bbox);out center;" +
+            "nwr[\"amenity\"=\"school\"]($bbox);out center;"
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
@@ -116,7 +130,216 @@ class OverpassClient(private val cacheDir: File) {
 
         fun cellOf(lat: Double, lon: Double) = Cell(floor(lat / CELL_DEG).toInt(), floor(lon / CELL_DEG).toInt())
 
-        fun parseCell(json: String): CellData = CellData(parse(json), parseCameras(json), parseTolls(json))
+        fun parseCell(json: String): CellData = CellData(parse(json), parseCameras(json), parseTolls(json), parseFeatures(json))
+
+        /** Penyeberangan tanpa marka tidak digambar sebagai zebra. */
+        private val UNMARKED = setOf("unmarked", "no", "informal")
+
+        /**
+         * v1.11: titik jalan ([FeatureKind]). Node biasa; rest area/services juga way/relation → pusat `bounds`
+         * (atau rata-rata `geometry`). Ruas jalan biasa (way highway=…) tidak ikut.
+         */
+        fun parseFeatures(json: String): List<RoadFeature> {
+            val els = JSONObject(json).optJSONArray("elements") ?: return emptyList()
+            val out = ArrayList<RoadFeature>()
+            for (i in 0 until els.length()) {
+                val e = els.optJSONObject(i) ?: continue
+                val tags = e.optJSONObject("tags") ?: continue
+                val hw = tags.optString("highway")
+                if (hw == "rest_area" || hw == "services") {
+                    val c = centerOf(e) ?: continue
+                    out.add(RoadFeature(FeatureKind.REST, c.first, c.second, tags.optString("name").trim()))
+                    continue
+                }
+                if (tags.optString("amenity") == "school") {
+                    val c = centerOf(e) ?: continue
+                    out.add(RoadFeature(FeatureKind.SCHOOL, c.first, c.second, tags.optString("name").trim()))
+                    continue
+                }
+                if (e.optString("type") != "node" || !e.has("lat") || !e.has("lon")) continue
+                val lat = e.getDouble("lat"); val lon = e.getDouble("lon")
+                val hz = tags.optString("hazard").trim().lowercase()
+                val kind = when {
+                    hw == "traffic_signals" -> FeatureKind.SIGNAL
+                    hw == "crossing" -> if (tags.optString("crossing") in UNMARKED) -1 else FeatureKind.CROSSING
+                    hw == "motorway_junction" -> FeatureKind.EXIT
+                    tags.optString("railway") == "level_crossing" -> FeatureKind.RAIL
+                    tags.optString("traffic_calming").isNotEmpty() -> FeatureKind.BUMP
+                    hz.isNotEmpty() -> FeatureKind.HAZARD
+                    else -> -1
+                }
+                if (kind < 0) continue
+                val text = when (kind) {
+                    FeatureKind.EXIT -> exitText(tags)
+                    FeatureKind.HAZARD -> hz
+                    else -> ""
+                }
+                out.add(RoadFeature(kind, lat, lon, text))
+            }
+            return out
+        }
+
+        /** "14 · Cikampek": ref (nomor exit) + name / exit_to / destination. */
+        fun exitText(tags: JSONObject): String {
+            val ref = tags.optString("ref").trim()
+            val name = listOf("name", "exit_to", "destination").map { tags.optString(it).trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+            return listOf(ref, name).filter { it.isNotEmpty() }.joinToString(" · ")
+        }
+
+        private fun centerOf(e: JSONObject): Pair<Double, Double>? {
+            if (e.has("lat") && e.has("lon")) return e.getDouble("lat") to e.getDouble("lon")
+            e.optJSONObject("center")?.let { c -> if (c.has("lat")) return c.getDouble("lat") to c.getDouble("lon") }
+            e.optJSONObject("bounds")?.let { b ->
+                return (b.getDouble("minlat") + b.getDouble("maxlat")) / 2 to (b.getDouble("minlon") + b.getDouble("maxlon")) / 2
+            }
+            val g = e.optJSONArray("geometry") ?: return null
+            var la = 0.0; var lo = 0.0; var n = 0
+            for (k in 0 until g.length()) {
+                val p = g.optJSONObject(k) ?: continue
+                if (!p.has("lat")) continue
+                la += p.getDouble("lat"); lo += p.getDouble("lon"); n++
+            }
+            return if (n == 0) null else la / n to lo / n
+        }
+
+        /** Angka pertama dari tag `lanes` ("3", "2;3" → 2); 0 = tidak ada/tidak valid. Mendukung 1..12 lajur. */
+        fun lanesOf(raw: String?): Int = raw?.trim()?.takeWhile { it.isDigit() }?.toIntOrNull()?.takeIf { it in 1..12 } ?: 0
+
+        /** Lebar fisik jalan OSM dalam meter ("12.8", "7.5 m", "10" → float); 0 = tidak ada / di luar rentang wajar mobil (2,5..42 m). */
+        fun widthOf(raw: String?): Float {
+            if (raw.isNullOrBlank()) return 0f
+            val s = raw.trim().lowercase().removeSuffix("m").trim()
+            val v = s.toFloatOrNull() ?: return 0f
+            return if (v in 2.5f..42f) v else 0f
+        }
+
+        /** v1.14: tingkat elevasi relatif OSM `layer` (−5..+5); otomatis +1 untuk jembatan / −1 untuk terowongan tanpa tag layer. */
+        fun layerOf(raw: String?, bridge: Boolean, tunnel: Boolean): Int {
+            val parsed = raw?.trim()?.toIntOrNull()
+            if (parsed != null) return parsed.coerceIn(-5, 5)
+            return when {
+                bridge -> 1
+                tunnel -> -1
+                else -> 0
+            }
+        }
+
+        /** v1.15: bitmask sisi trotoar / jalur sepeda OSM (1 = kiri, 2 = kanan, 3 = keduanya). */
+        fun sideMaskOf(tags: JSONObject?, key: String): Int {
+            if (tags == null) return 0
+            fun on(v: String?): Boolean {
+                val s = v?.trim()?.lowercase() ?: return false
+                return s.isNotEmpty() && s != "no" && s != "none" && s != "separate"
+            }
+            var m = 0
+            when (tags.optString(key).trim().lowercase()) {
+                "both", "yes", "lane", "track", "shared_lane" -> m = 3
+                "left" -> m = m or 1
+                "right" -> m = m or 2
+            }
+            if (on(tags.optString("$key:left"))) m = m or 1
+            if (on(tags.optString("$key:right"))) m = m or 2
+            if (on(tags.optString("$key:both"))) m = 3
+            return m
+        }
+
+        /** v1.15: bitmask lajur khusus bus/TransJakarta (bit k = 1 bila lajur ke-k dari kiri khusus bus/PSV). */
+        fun busLaneMaskOf(tags: JSONObject?, totalLanes: Int): Int {
+            if (tags == null || totalLanes <= 0) return 0
+            val raw = listOf("bus:lanes", "bus:lanes:forward", "psv:lanes", "psv:lanes:forward")
+                .map { tags.optString(it).trim() }.firstOrNull { it.isNotEmpty() }
+            if (raw != null) {
+                val parts = raw.split('|')
+                var mask = 0
+                for (i in parts.indices) {
+                    if (i >= totalLanes) break
+                    val v = parts[i].trim().lowercase()
+                    if (v == "designated" || v == "yes" || v == "only") mask = mask or (1 shl i)
+                }
+                if (mask != 0) return mask
+            }
+            val bw = tags.optString("busway").trim().lowercase()
+            val bwL = tags.optString("busway:left").trim().lowercase()
+            val bwR = tags.optString("busway:right").trim().lowercase()
+            val busCount = lanesOf(tags.optString("lanes:bus"))
+            var mask = 0
+            if (bw == "lane" || bw == "yes" || bwR == "lane" || bwR == "yes" || busCount > 0) {
+                mask = mask or (1 shl (totalLanes - 1).coerceAtLeast(0))
+            }
+            if (bwL == "lane" || bwL == "yes") mask = mask or 1
+            return mask
+        }
+
+        /** v1.15: parsing `turn:lanes` / `turn:lanes:forward` → bitmask arah per lajur (`RoadGeometry.TURN_*`), null bila kosong. */
+        fun turnLanesOf(tags: JSONObject?): ByteArray? {
+            if (tags == null) return null
+            val raw = listOf("turn:lanes:forward", "turn:lanes")
+                .map { tags.optString(it).trim() }.firstOrNull { it.isNotEmpty() } ?: return null
+            val parts = raw.split('|')
+            if (parts.isEmpty() || parts.size > RoadGeometry.MAX_LANES) return null
+            val out = ByteArray(parts.size)
+            var any = false
+            for (i in parts.indices) {
+                var m = 0
+                for (tok in parts[i].lowercase().split(';')) {
+                    when (tok.trim()) {
+                        "left", "slight_left", "sharp_left" -> m = m or RoadGeometry.TURN_LEFT
+                        "through" -> m = m or RoadGeometry.TURN_THROUGH
+                        "right", "slight_right", "sharp_right" -> m = m or RoadGeometry.TURN_RIGHT
+                        "reverse" -> m = m or RoadGeometry.TURN_REVERSE
+                    }
+                }
+                out[i] = m.toByte()
+                if (m != 0) any = true
+            }
+            return if (any) out else null
+        }
+
+        /** v1.16: penerangan jalan (PJU) OSM `lit`: 1 = ya, −1 = tidak, 0 = tidak diketahui. */
+        fun litOf(raw: String?): Byte = when (raw?.trim()?.lowercase()) {
+            "yes", "24/7", "automatic", "sunset-sunrise" -> 1
+            "no", "disused" -> -1
+            else -> 0
+        }
+
+        /** v1.16: kondisi permukaan rusak parah (`smoothness`). */
+        fun roughOf(raw: String?): Boolean = when (raw?.trim()?.lowercase()) {
+            "bad", "very_bad", "horrible", "very_horrible", "impassable" -> true
+            else -> false
+        }
+
+        /** v1.17: batas tinggi kolong OSM `maxheight` ("4.2", "3.5 m" → float meter 1,5..8,0; 0 = tidak ada/tidak valid). */
+        fun maxHeightOf(raw: String?): Float {
+            if (raw.isNullOrBlank()) return 0f
+            val s = raw.trim().lowercase().removeSuffix("m").trim()
+            val v = s.toFloatOrNull() ?: return 0f
+            return if (v in 1.5f..8.0f) v else 0f
+        }
+
+        /** v1.16: tanjakan/turunan curam (`incline`): −1 = turunan curam (≤ −8% / "down"), +1 = tanjakan curam (≥ 8% / "up"), 0 = normal. */
+        fun steepInclineOf(raw: String?): Byte {
+            val s = raw?.trim()?.lowercase() ?: return 0
+            if (s.isEmpty()) return 0
+            if (s == "down") return -1
+            if (s == "up") return 1
+            val num = s.removeSuffix("%").removeSuffix("°").trim().toFloatOrNull() ?: return 0
+            return when {
+                num <= -8f -> -1
+                num >= 8f -> 1
+                else -> 0
+            }
+        }
+
+        /** v1.14: jenis permukaan jalan OSM → konstanta `RoadGeometry.SURFACE_*`. */
+        fun surfaceOf(raw: String?): Int = when (raw?.trim()?.lowercase()) {
+            "concrete", "concrete:plates", "concrete:lanes" -> RoadGeometry.SURFACE_CONCRETE
+            "paving_stones", "cobblestone", "sett", "unhewn_cobblestone", "brick" -> RoadGeometry.SURFACE_PAVING
+            "unpaved", "gravel", "fine_gravel", "compacted", "dirt", "earth", "mud", "sand", "ground", "grass", "pebblestone" ->
+                RoadGeometry.SURFACE_UNPAVED
+            else -> RoadGeometry.SURFACE_ASPHALT
+        }
+
+        private fun yes(v: String?): Boolean = v != null && v != "no" && v != "false" && v.isNotEmpty()
 
         /** v1.10: node `barrier=toll_booth` → gerbang tol (tag name bila ada). Way toll_booth diabaikan. */
         fun parseTolls(json: String): List<TollGate> {
@@ -157,13 +380,42 @@ class OverpassClient(private val cacheDir: File) {
                 val tags = e.optJSONObject("tags")
                 val type = tags?.optString("highway").orEmpty()
                 val geom = e.optJSONArray("geometry") ?: continue
-                if (type.isEmpty() || geom.length() < 2) continue
+                if (type.isEmpty() || geom.length() < 2 || type == "rest_area" || type == "services") continue
                 val c = DoubleArray(geom.length() * 2)
                 for (k in 0 until geom.length()) {
                     val g = geom.getJSONObject(k)
                     c[2 * k] = g.getDouble("lat"); c[2 * k + 1] = g.getDouble("lon")
                 }
-                out.add(limitsOf(type, tags).let { (f, b) -> RoadWay(type, c, f, b) })
+                var lanes = lanesOf(tags?.optString("lanes"))
+                var lanesFwd = lanesOf(tags?.optString("lanes:forward"))
+                var lanesBwd = lanesOf(tags?.optString("lanes:backward"))
+                if (lanes == 0 && (lanesFwd > 0 || lanesBwd > 0)) {
+                    lanes = (lanesFwd + lanesBwd).coerceIn(1, 12)
+                } else if (lanes > 0) {
+                    if (lanesFwd > 0 && lanesBwd == 0 && lanes > lanesFwd) lanesBwd = lanes - lanesFwd
+                    else if (lanesBwd > 0 && lanesFwd == 0 && lanes > lanesBwd) lanesFwd = lanes - lanesBwd
+                }
+                val laneMarkings = tags?.optString("lane_markings")?.lowercase() != "no"
+                val widthM = widthOf(tags?.optString("width"))
+                val bridge = yes(tags?.optString("bridge")?.takeIf { it.isNotEmpty() })
+                val tunnel = yes(tags?.optString("tunnel")?.takeIf { it.isNotEmpty() && it != "building_passage" })
+                val layer = layerOf(tags?.optString("layer")?.takeIf { it.isNotEmpty() }, bridge, tunnel)
+                val surface = surfaceOf(tags?.optString("surface"))
+                val effLanes = RoadGeometry.effectiveLanes(type, lanes)
+                val busMask = busLaneMaskOf(tags, effLanes)
+                val swMask = sideMaskOf(tags, "sidewalk")
+                val cwMask = sideMaskOf(tags, "cycleway")
+                val turns = turnLanesOf(tags)
+                val lit = litOf(tags?.optString("lit"))
+                val roundabout = tags?.optString("junction")?.equals("roundabout", ignoreCase = true) == true
+                val roughRoad = roughOf(tags?.optString("smoothness"))
+                val steepIncline = steepInclineOf(tags?.optString("incline"))
+                val tollRoad = yes(tags?.optString("toll")?.takeIf { it.isNotEmpty() })
+                val maxHeightM = maxHeightOf(tags?.optString("maxheight"))
+                out.add(limitsOf(type, tags).let { (f, b) ->
+                    RoadWay(type, c, f, b, lanes, bridge, tunnel, lanesFwd, lanesBwd, laneMarkings, widthM, layer, surface,
+                        busMask, swMask, cwMask, turns, lit, roundabout, roughRoad, steepIncline, tollRoad, maxHeightM)
+                })
             }
             return out
         }

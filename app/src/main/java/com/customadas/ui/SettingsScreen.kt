@@ -41,6 +41,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,6 +60,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -130,6 +133,8 @@ fun SettingsScreen(
     var prefs by remember { mutableStateOf(initialPrefs) }
     var info by remember { mutableStateOf("") }
     var dirty by remember { mutableStateOf(false) }
+    var confirmClose by remember { mutableStateOf(false) }
+    LaunchedEffect(confirmClose) { if (confirmClose) { kotlinx.coroutines.delay(3000); confirmClose = false } }
 
     val matches = SettingsCatalog.filter(query)
     val shown = SettingsCatalog.effective(group, matches)
@@ -157,11 +162,20 @@ fun SettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SearchField(query, { query = it }, Modifier.weight(1f))
                     Spacer(Modifier.width(16.dp))
-                    PillButton2(tr("Close", "Tutup"), primary = false, onClick = onClose)
+                    PillButton2(
+                        if (confirmClose) tr("Discard?", "Buang?") else tr("Close", "Tutup"),
+                        primary = false,
+                        onClick = {
+                            if (dirty && !confirmClose) confirmClose = true
+                            else { confirmClose = false; onClose() }
+                        }
+                    )
                     Spacer(Modifier.width(10.dp))
                     PillButton2(tr("Save", "Simpan"), primary = true, onClick = {
-                        onSave(draft.copy(isCalibrated = true), adas, prefs)
-                        dirty = false
+                        // v1.12 (P0-3): hanya tandai isCalibrated=true bila parameter kalibrasi memang diubah
+                        val calOut = if (draft != initial) draft.copy(isCalibrated = true) else draft
+                        onSave(calOut, adas, prefs)
+                        dirty = false; confirmClose = false
                         info = tr("Saved.", "Tersimpan.")
                     })
                 }
@@ -279,6 +293,45 @@ private fun AssistGroup(prefs: AppPrefs, trips: List<Trip>, onChange: (AppPrefs)
     ToggleRow(tr("Toll gates from OSM", "Gerbang tol dari OSM"), tr("Drawn in 3D and spoken about 500 m before a toll gate recorded in OpenStreetMap", "Digambar di 3D dan diucapkan ±500 m sebelum gerbang tol yang tercatat di OpenStreetMap"), prefs.tollGates) {
         onChange(prefs.copy(tollGates = it))
     }
+    // v1.11: titik OSM lain
+    ToggleRow(tr("Railway crossings", "Perlintasan kereta"), tr("Spoken about 400 m before a level crossing recorded in OpenStreetMap", "Diucapkan ±400 m sebelum perlintasan kereta yang tercatat di OpenStreetMap"), prefs.railAlerts) {
+        onChange(prefs.copy(railAlerts = it))
+    }
+    ToggleRow(tr("Junctions with traffic lights", "Persimpangan berlampu"), tr("Spoken about 200 m before traffic lights (can be frequent in cities)", "Diucapkan ±200 m sebelum lampu lalu lintas (di kota bisa sering)"), prefs.signalAhead) {
+        onChange(prefs.copy(signalAhead = it))
+    }
+    ToggleRow(tr("Toll rest areas", "Rest area tol"), tr("Spoken about 1 km before a rest area on toll roads and highways", "Diucapkan ±1 km sebelum rest area di jalan tol dan jalan utama"), prefs.restAreaAlerts) {
+        onChange(prefs.copy(restAreaAlerts = it))
+    }
+    ToggleRow(tr("Speed bumps", "Polisi tidur"), tr("Spoken just before a speed bump recorded in OpenStreetMap (data is sparse)", "Diucapkan sesaat sebelum polisi tidur yang tercatat di OpenStreetMap (datanya masih sedikit)"), prefs.bumpAlerts) {
+        onChange(prefs.copy(bumpAlerts = it))
+    }
+    ToggleRow(tr("Toll exits", "Exit tol"), tr("Spoken about 1 km before a toll exit (navigation already guides your own exit)", "Diucapkan ±1 km sebelum exit tol (navigasi sudah memandu exit Anda sendiri)"), prefs.exitAlerts) {
+        onChange(prefs.copy(exitAlerts = it))
+    }
+    ToggleRow(tr("Steep descents & climbs", "Turunan & tanjakan curam"), tr("Spoken when entering a steep road (≥ 8%) recorded in OpenStreetMap", "Diucapkan saat memasuki jalan curam (≥ 8%) yang tercatat di OpenStreetMap"), prefs.inclineAlerts) {
+        onChange(prefs.copy(inclineAlerts = it))
+    }
+    ToggleRow(tr("Rough road surface", "Jalan rusak"), tr("Spoken on roads tagged bad/horrible smoothness in OpenStreetMap", "Diucapkan di ruas yang ditandai rusak parah di OpenStreetMap"), prefs.roughRoadAlerts) {
+        onChange(prefs.copy(roughRoadAlerts = it))
+    }
+    ToggleRow(tr("Roundabouts", "Bundaran"), tr("Spoken when entering a roundabout recorded in OpenStreetMap", "Diucapkan saat memasuki bundaran yang tercatat di OpenStreetMap"), prefs.roundaboutAlerts) {
+        onChange(prefs.copy(roundaboutAlerts = it))
+    }
+    ToggleRow(tr("School zones", "Zona sekolah"), tr("Spoken on school hours (Mon–Sat 06:00–16:00) near schools in OpenStreetMap", "Diucapkan pada jam sekolah (Sen–Sab 06.00–16.00) di dekat sekolah pada OpenStreetMap"), prefs.schoolZoneAlerts) {
+        onChange(prefs.copy(schoolZoneAlerts = it))
+    }
+    ToggleRow(tr("Hazard zones", "Area rawan"), tr("Sharp curves, flood-prone, or landslide areas recorded in OpenStreetMap", "Tikungan tajam, rawan banjir, atau longsor yang tercatat di OpenStreetMap"), prefs.hazardAlerts) {
+        onChange(prefs.copy(hazardAlerts = it))
+    }
+    val hOpts = listOf(0f, 2.2f, 2.8f, 3.5f)
+    val hSel = hOpts.indices.minByOrNull { kotlin.math.abs(hOpts[it] - prefs.vehicleHeightM) } ?: 0
+    Segmented(
+        title = tr("Vehicle height limit (maxheight)", "Batas tinggi kendaraan"),
+        options = listOf(tr("Off", "Mati"), "2.2 m", "2.8 m", "3.5 m"),
+        selected = hSel,
+        sub = tr("Off for normal cars; set if using a roofbox, van, or truck", "Mati untuk mobil biasa; isi bila memakai roofbox, van, atau truk")
+    ) { onChange(prefs.copy(vehicleHeightM = hOpts[it])) }
     ToggleRow(tr("Rest reminder", "Pengingat istirahat"), tr("After 2 hours of driving or frequent lane drifting", "Setelah 2 jam menyetir atau sering keluar lajur"), prefs.restReminder) {
         onChange(prefs.copy(restReminder = it))
     }
@@ -330,6 +383,10 @@ private fun DisplayGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
         onChange(prefs.copy(weatherEnabled = it))
     }
     Hint(tr("Weather data: Open-Meteo.com (CC BY 4.0)", "Data cuaca: Open-Meteo.com (CC BY 4.0)"))
+    ToggleRow(tr("Road objects from the map", "Objek jalan dari peta"),
+        tr("Zebra crossings, railway crossings, traffic light poles, toll exit signs, bridge and tunnel walls, road width by lanes (OpenStreetMap)",
+            "Zebra cross, perlintasan kereta, tiang lampu, papan exit tol, dinding jembatan & terowongan, lebar jalan sesuai lajur (OpenStreetMap)"),
+        prefs.osmMarkings) { onChange(prefs.copy(osmMarkings = it)) }
     Divider()
     Hint(tr("Rear / top view and the map panel width are set on the main screen (dock, double-tap, drag the map edge).", "Tampak belakang / atas dan lebar panel peta diatur langsung di layar utama (dock, ketuk ganda, seret tepi peta)."))
 }
@@ -338,8 +395,47 @@ private fun DisplayGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
 private fun MapNavGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
     ToggleRow(tr("OSM map", "Peta OSM"), tr("Map panel on the left + map roads in 3D. Your GPS position is sent to OpenStreetMap servers when fetching the map", "Panel peta di kiri + jalan dari peta di 3D. Posisi GPS terkirim ke server OpenStreetMap saat mengambil peta"),
         prefs.mapEnabled) { onChange(prefs.copy(mapEnabled = it)) }
+    if (prefs.mapEnabled) CartoKeyField(prefs.cartoKey) { onChange(prefs.copy(cartoKey = it)) }
+    if (prefs.mapEnabled && MapTiles.cleanKey(prefs.cartoKey).isNotEmpty()) {
+        ToggleRow(tr("Street names on the map", "Nama jalan di peta"),
+            tr("Off = clean map: roads and route only, no text spinning with the map. Street names stay on the turn card",
+                "Mati = peta bersih: hanya jalan dan rute, tanpa teks yang ikut berputar. Nama jalan tetap di kartu belokan"),
+            prefs.mapLabels) { onChange(prefs.copy(mapLabels = it)) }
+    }
     Divider()
     NavSettings(prefs, onChange)
+}
+
+/** v1.11: key CARTO milik pengguna (gratis non-komersial). Disimpan hanya di perangkat; kosong = peta Mapnik. */
+@Composable
+private fun CartoKeyField(value: String, onChange: (String) -> Unit) {
+    val c = LocalSet.current
+    var show by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(tr("Map style: CARTO key", "Gaya peta: key CARTO"), color = c.text, fontSize = HudType.Title, fontWeight = FontWeight.Bold)
+        Text(tr("Clean day and dark night maps. Free for personal use: request your own key at carto.com/basemaps/apikey and enter it here. Empty = standard OSM map. Map tile areas are then also sent to CARTO.",
+                "Peta siang yang bersih dan peta malam gelap. Gratis untuk pribadi: minta key sendiri di carto.com/basemaps/apikey lalu isi di sini. Kosong = peta OSM standar. Area peta lalu juga terkirim ke CARTO."),
+            color = c.dim, fontSize = HudType.Caption, lineHeight = 18.sp)
+        Row(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).height(52.dp).background(c.seg, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Text(tr("No key (OSM map)", "Belum ada key (peta OSM)"), color = c.dim, fontSize = HudType.Body)
+                BasicTextField(
+                    value = value, onValueChange = { onChange(it.trim()) }, singleLine = true,
+                    textStyle = TextStyle(color = c.text, fontSize = HudType.Body),
+                    cursorBrush = SolidColor(c.accent),
+                    visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (value.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                PillButton2(if (show) tr("Hide", "Sembunyikan") else tr("Show", "Tampilkan"), primary = false, onClick = { show = !show })
+                Spacer(Modifier.width(8.dp))
+                PillButton2(tr("Clear", "Hapus"), primary = false, onClick = { onChange("") })
+            }
+        }
+    }
 }
 
 @Composable
@@ -621,10 +717,12 @@ private fun CalibrationStep(
             })
         }
         else -> {
-            Hint(tr("Drive straight in the middle of the lane with ADAS on, then press Capture. ", "Berkendara lurus di tengah lajur dengan ADAS aktif, lalu tekan Ambil. ") +
+            // v1.12 (P0-3): Pengaturan otomatis dijeda di > 8 km/h → lebar lajur direkam otomatis saat melaju lurus ≥ 30 km/h
+            Hint(tr("Drive straight at ≥ 30 km/h with ADAS on — lane width is sampled automatically. When stopped, open this step and press Capture. ",
+                "Berkendara lurus ≥ 30 km/h dengan ADAS aktif — lebar lajur direkam otomatis. Saat berhenti, buka langkah ini lalu tekan Ambil. ") +
                 tr("Or set it by hand (motorways ±3.6 m, city roads ±3.0 m).", "Atau atur manual (tol Indonesia ±3,6 m, jalan kota ±3,0 m)."))
-            Value(tr("Detected lane width", "Lebar lajur terdeteksi"),
-                if (liveLaneWidthM > 0f) String.format(Locale.US, "%.2f m", liveLaneWidthM) else tr("not detected yet", "belum terdeteksi"))
+            Value(tr("Sampled lane width", "Lebar lajur terekam"),
+                if (liveLaneWidthM > 0f) String.format(Locale.US, "%.2f m", liveLaneWidthM) else tr("not sampled yet", "belum terekam"))
             LabeledSlider(tr("Lane width", "Lebar lajur"), draft.laneWidthM, 2.5f..4.5f, "%.2f m") { setDraft(draft.copy(laneWidthM = it)) }
             PillButton2(tr("Capture", "Ambil"), primary = false, onClick = {
                 if (liveLaneWidthM in 2.3f..4.8f) {
@@ -721,8 +819,8 @@ private fun SideItem(index: Int, title: String, selected: Boolean, onClick: () -
             .padding(horizontal = 14.dp, vertical = 3.dp)
             .fillMaxWidth()
             .height(52.dp)
-            .background(bg, RoundedCornerShape(12.dp))
             .pressable(onClick = onClick)
+            .background(bg, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -749,7 +847,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        if (value.isNotEmpty()) Box(Modifier.size(36.dp).pressable { onChange("") }, contentAlignment = Alignment.Center) {
+        if (value.isNotEmpty()) Box(Modifier.size(48.dp).pressable { onChange("") }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(16.dp)) { drawHudIcon(HudIcon.CLOSE, c.dim) }
         }
     }
@@ -793,9 +891,9 @@ private fun Segmented(title: String?, options: List<String>, selected: Int, sub:
                 Box(
                     Modifier
                         .widthIn(min = 112.dp)
-                        .height(44.dp)
-                        .background(if (on) c.accent else Color.Transparent, RoundedCornerShape(10.dp))
+                        .height(52.dp)
                         .pressable(o, if (on) tr("selected", "dipilih") else null) { onSelect(i) }
+                        .background(if (on) c.accent else Color.Transparent, RoundedCornerShape(10.dp))
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -813,10 +911,10 @@ private fun PillButton2(label: String, primary: Boolean, onClick: () -> Unit) {
     val c = LocalSet.current
     Box(
         Modifier
-            .height(48.dp)
+            .height(52.dp)
             .widthIn(min = 104.dp)
-            .background(if (primary) c.accent else c.seg, RoundedCornerShape(24.dp))
             .pressable(onClick = onClick)
+            .background(if (primary) c.accent else c.seg, RoundedCornerShape(26.dp))
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -828,7 +926,7 @@ private fun PillButton2(label: String, primary: Boolean, onClick: () -> Unit) {
 private fun ListRow(title: String, action: String, active: Boolean, onClick: () -> Unit) {
     val c = LocalSet.current
     Row(
-        Modifier.fillMaxWidth().height(52.dp).background(c.card, RoundedCornerShape(12.dp)).pressable(onClick = onClick).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().height(52.dp).pressable(onClick = onClick).background(c.card, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(title, color = c.text, fontSize = HudType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -852,17 +950,17 @@ private fun Stepper(title: String, sub: String?, value: Int, spec: StepperSpec, 
             val canDec = value > spec.min
             val canInc = value < spec.max
             Box(
-                Modifier.size(width = 60.dp, height = 48.dp)
-                    .background(if (canDec) c.segOn else Color.Transparent, RoundedCornerShape(10.dp))
-                    .then(if (canDec) Modifier.pressable { onChange(spec.dec(value)) } else Modifier),
+                Modifier.size(width = 60.dp, height = 52.dp)
+                    .then(if (canDec) Modifier.pressable { onChange(spec.dec(value)) } else Modifier)
+                    .background(if (canDec) c.segOn else Color.Transparent, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) { Text("−", color = if (canDec) c.text else c.dim, fontSize = HudType.H4, fontWeight = FontWeight.Bold) }
             Text("$value", color = c.text, fontSize = HudType.Title, fontWeight = FontWeight.Bold, style = HudNumberStyle,
                 modifier = Modifier.widthIn(min = 96.dp).padding(horizontal = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Box(
-                Modifier.size(width = 60.dp, height = 48.dp)
-                    .background(if (canInc) c.segOn else Color.Transparent, RoundedCornerShape(10.dp))
-                    .then(if (canInc) Modifier.pressable { onChange(spec.inc(value)) } else Modifier),
+                Modifier.size(width = 60.dp, height = 52.dp)
+                    .then(if (canInc) Modifier.pressable { onChange(spec.inc(value)) } else Modifier)
+                    .background(if (canInc) c.segOn else Color.Transparent, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) { Text("+", color = if (canInc) c.text else c.dim, fontSize = HudType.H4, fontWeight = FontWeight.Bold) }
         }

@@ -37,7 +37,8 @@ object SpeedCameraMatcher {
         ahead(cams.x, cams.y, cams.count, x, y, headingDeg, outDist)
 
     /** Sama, untuk titik apa pun (v1.10: gerbang tol). */
-    fun ahead(px: FloatArray, py: FloatArray, count: Int, x: Float, y: Float, headingDeg: Float, outDist: FloatArray): Int {
+    fun ahead(px: FloatArray, py: FloatArray, count: Int, x: Float, y: Float, headingDeg: Float, outDist: FloatArray,
+              maxM: Float = AHEAD_M, lateralM: Float = MAX_LATERAL_M): Int {
         val h = Math.toRadians(headingDeg.toDouble())
         val fx = sin(h).toFloat(); val fy = cos(h).toFloat()     // arah maju (timur, utara)
         var best = -1
@@ -45,12 +46,13 @@ object SpeedCameraMatcher {
         for (i in 0 until count) {
             val dx = px[i] - x; val dy = py[i] - y
             val d = sqrt(dx * dx + dy * dy)
-            if (d > AHEAD_M || d < 1f) continue
+            if (d > maxM || d < 1f) continue
             val along = dx * fx + dy * fy
             if (along <= 0f) continue
             val lateral = abs(dx * fy - dy * fx)
-            if (lateral > MAX_LATERAL_M) continue
-            if (SpeedLimit.angleDiff(SpeedLimit.bearingOf(dx, dy), headingDeg) > MAX_ANGLE_DEG && d > 60f) continue
+            if (lateral > lateralM) continue
+            // titik jauh di samping (rest area) diperiksa lewat batas samping saja
+            if (lateralM <= MAX_LATERAL_M && SpeedLimit.angleDiff(SpeedLimit.bearingOf(dx, dy), headingDeg) > MAX_ANGLE_DEG && d > 60f) continue
             if (d < bestD) { bestD = d; best = i }
         }
         outDist[0] = if (best >= 0) bestD else Float.NaN

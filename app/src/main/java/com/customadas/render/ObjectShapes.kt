@@ -24,8 +24,8 @@ object ObjectShapes {
     const val AUTO_R = 0.06f
     private const val AUTO_FRAC = 0.25f
 
-    /** Jumlah instance maksimum satu objek (truk penuh). */
-    const val MAX_PARTS = 10
+    /** Jumlah instance maksimum satu objek (truk penuh: muatan, kabin, kaca depan, 6 roda, 2 lampu belakang). */
+    const val MAX_PARTS = 11
 
     // Warna bagian netral
     private const val TIRE = 0.10f
@@ -39,33 +39,41 @@ object ObjectShapes {
     fun add(
         buf: FloatBuffer, n: Int, cap: Int, cls: Int, x: Float, y: Float,
         w: Float, l: Float, h: Float, r: Float, g: Float, b: Float, lowPoly: Boolean, lit: Boolean = false,
-        tlOverhead: Boolean = false, tlActive: Int = 0
+        tlOverhead: Boolean = false, tlActive: Int = 0, kerbX: Float = TL_KERB_X, oncoming: Boolean = false
     ): Int = when (cls) {
-        1 -> car(buf, n, cap, x, y, w, l, h, r, g, b, lowPoly, lit)
-        2 -> truck(buf, n, cap, x, y, w, l, h, r, g, b, lowPoly, lit)
-        3 -> bus(buf, n, cap, x, y, w, l, h, r, g, b, lowPoly, lit)
-        6 -> trafficLight(buf, n, cap, x, y, tlOverhead, tlActive, lowPoly)
+        1 -> car(buf, n, cap, x, y, w, l, h, r, g, b, lowPoly, lit, oncoming)
+        2 -> truck(buf, n, cap, x, y, w, l, h, r, g, b, lowPoly, lit, oncoming)
+        3 -> bus(buf, n, cap, x, y, w, l, h, r, g, b, lowPoly, lit, oncoming)
+        6 -> trafficLight(buf, n, cap, x, y, tlOverhead, tlActive, lowPoly, kerbX)
         else -> if (lowPoly) box(buf, n, cap, x, y, 0f, w, l, h, r, g, b) else when (cls) {
             0 -> person(buf, n, cap, x, y, w, l, h, r, g, b)
-            4 -> twoWheeler(buf, n, cap, x, y, l, r, g, b, motor = true)
-            5 -> twoWheeler(buf, n, cap, x, y, l, r, g, b, motor = false)
+            4 -> twoWheeler(buf, n, cap, x, y, l, r, g, b, motor = true, lit = lit, oncoming = oncoming)
+            5 -> twoWheeler(buf, n, cap, x, y, l, r, g, b, motor = false, lit = false, oncoming = oncoming)
             7 -> stopSign(buf, n, cap, x, y, w, h)
             else -> box(buf, n, cap, x, y, 0f, w, l, h, r, g, b)
         }
     }
 
-    /** Mobil: badan + kabin + 4 roda + 2 lampu belakang. */
+    /** Mobil: badan + kabin + 4 roda + lampu belakang (atau kaca depan, gril & lampu depan bila [oncoming]). */
     fun car(
         buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, w: Float, l: Float, h: Float,
-        r: Float, g: Float, b: Float, lowPoly: Boolean, lit: Boolean = false
+        r: Float, g: Float, b: Float, lowPoly: Boolean, lit: Boolean = false, oncoming: Boolean = false
     ): Int {
         var n = rbox(buf, n0, cap, x, y, 0.25f, w, l, h * 0.5f, r, g, b, 0.22f, 0.45f, 0.14f)
         if (lowPoly) return n
-        // kabin sedikit masuk ke badan (tanpa celah di sudut bawah yang membulat), meruncing ke atas
-        n = rbox(buf, n, cap, x, y - l * 0.05f, 0.2f + h * 0.5f, w * 0.84f, l * 0.5f, h * 0.42f + 0.05f,
-            r * 0.75f, g * 0.75f, b * 0.8f, 0.14f, 0.35f, 0.08f, 0.12f, 0.3f, -0.12f)
+        // kabin sedikit masuk ke badan (tanpa celah di sudut bawah yang membulat), puncak tepat di tinggi h
+        val cabZ = 0.2f + h * 0.5f
+        val cabH = (h - cabZ).coerceAtLeast(h * 0.3f)
+        val dir = if (oncoming) -1f else 1f
+        n = rbox(buf, n, cap, x, y - l * 0.05f * dir, cabZ, w * 0.84f, l * 0.5f, cabH,
+            r * 0.75f, g * 0.75f, b * 0.8f, 0.14f, 0.35f, 0.08f, 0.12f, 0.3f, -0.12f * dir)
         n = wheels(buf, n, cap, x, y, w, l * 0.32f, 0.22f, 0.62f)
-        return tailLights(buf, n, cap, x, y, w, l, 0.25f + h * 0.3f, lit)
+        if (!oncoming) return tailLights(buf, n, cap, x, y, w, l, 0.25f + h * 0.3f, lit)
+        // tampak depan: kaca depan gelap menghadap kamera (-y), gril depan, dan 2 lampu depan putih-kuning
+        n = rbox(buf, n, cap, x, y - l * 0.14f, cabZ + 0.04f, w * 0.74f, 0.28f, cabH * 0.82f,
+            DARK_GLASS, DARK_GLASS + 0.03f, DARK_GLASS + 0.07f, 0.08f, 0.08f, 0.06f, 0.10f, 0.15f, 0.10f)
+        n = rbox(buf, n, cap, x, y - l / 2f + 0.01f, 0.36f, w * 0.44f, 0.05f, 0.20f, 0.12f, 0.13f, 0.15f, 0.04f, 0.02f, 0.04f)
+        return headLights(buf, n, cap, x, y, w, l, 0.25f + h * 0.26f, lit)
     }
 
     // Mazda 2 DE (2007–2014) hatchback 5 pintu: P 3,885 · L 1,695 · T 1,475 m, jarak sumbu 2,49 m, ban 185/55R15.
@@ -150,7 +158,8 @@ object ObjectShapes {
     const val LIT_R = 1.45f
     const val LIT_G = 0.42f
     const val LIT_B = 0.34f
-    const val HEAD_LIT = 1.5f
+    /** Selaras EgoMesh.MAT_HEAD: muka depan punya shade 0,5 → 2,2 × 0,5 > 1 (putih terang). */
+    const val HEAD_LIT = 2.2f
 
     private const val GLASS_R = 0.12f
     private const val GLASS_SX = 0.12f
@@ -167,68 +176,94 @@ object ObjectShapes {
         return rbox(buf, n, cap, x + hx, y, 0.11f, 0.03f, 0.38f, 0.38f, 0.72f, 0.74f, 0.77f, 0.01f, 0.19f, 0.19f)
     }
 
-    /** Truk: kotak muatan (belakang) + kabin (depan) + 3 gandar roda + lampu belakang. */
+    /** Truk: kotak muatan (belakang) + kabin + kaca depan (depan) + 3 gandar roda kiri/kanan + lampu belakang. */
+    /** Truk: bak muatan + kabin + kaca depan + 3 gandar roda kiri/kanan + lampu (dibalik saat [oncoming]). */
     private fun truck(
         buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, w: Float, l: Float, h: Float,
-        r: Float, g: Float, b: Float, lowPoly: Boolean, lit: Boolean
+        r: Float, g: Float, b: Float, lowPoly: Boolean, lit: Boolean, oncoming: Boolean = false
     ): Int {
         if (lowPoly) return box(buf, n0, cap, x, y, 0.45f, w, l, h - 0.45f, r, g, b)
+        val dir = if (oncoming) -1f else 1f
         val cab = minOf(2.2f, l * 0.28f)
         val cargoL = l - cab - 0.15f
-        var n = rbox(buf, n0, cap, x, y - l / 2f + cargoL / 2f, 0.55f, w, cargoL, h - 0.55f,
-            r * 0.85f + 0.1f, g * 0.85f + 0.1f, b * 0.85f + 0.1f, 0.08f, 0.08f, 0.08f)
-        n = rbox(buf, n, cap, x, y + l / 2f - cab / 2f, 0.45f, w * 0.95f, cab, h * 0.85f - 0.45f, r, g, b,
-            0.18f, 0.3f, 0.2f, 0.06f, 0.1f, -0.08f)
-        n = tire(buf, n, cap, x, y + l / 2f - cab * 0.5f, 0f, w * 0.97f + 0.06f, 0.95f)
-        n = tire(buf, n, cap, x, y - l * 0.15f, 0f, w * 0.97f + 0.06f, 0.95f)
-        n = tire(buf, n, cap, x, y - l * 0.38f, 0f, w * 0.97f + 0.06f, 0.95f)
-        return tailLights(buf, n, cap, x, y, w, l, 0.75f, lit)
+        val cabY = y + (l / 2f - cab / 2f) * dir
+        val cabH = h * 0.85f - 0.45f
+        var n = rbox(buf, n0, cap, x, y + (-l / 2f + cargoL / 2f) * dir, 0.55f, w, cargoL, h - 0.55f,
+            (r * 0.72f + 0.24f).coerceAtMost(0.95f), (g * 0.72f + 0.24f).coerceAtMost(0.95f), (b * 0.72f + 0.22f).coerceAtMost(0.95f),
+            0.08f, 0.08f, 0.08f)
+        n = rbox(buf, n, cap, x, cabY, 0.45f, w * 0.95f, cab, cabH, r, g, b,
+            0.18f, 0.3f, 0.2f, 0.06f, 0.1f, -0.08f * dir)
+        // kaca depan & samping atas kabin (saat oncoming menghadap kamera di sisi -y)
+        n = rbox(buf, n, cap, x, cabY + cab * 0.08f * dir, 0.45f + cabH * 0.52f, w * 0.96f, cab * 0.82f, cabH * 0.32f,
+            DARK_GLASS, DARK_GLASS + 0.03f, DARK_GLASS + 0.07f, 0.12f, 0.18f, 0.08f, 0.06f, 0.1f, -0.04f * dir)
+        // 3 gandar roda kiri/kanan terpisah
+        n = axlePair(buf, n, cap, x, y + (l / 2f - cab * 0.5f) * dir, w, 0.32f, 0.95f)
+        n = axlePair(buf, n, cap, x, y - l * 0.15f * dir, w, 0.36f, 0.95f)
+        n = axlePair(buf, n, cap, x, y - l * 0.38f * dir, w, 0.36f, 0.95f)
+        return if (oncoming) headLights(buf, n, cap, x, y, w, l, 0.65f, lit)
+        else tailLights(buf, n, cap, x, y, w, l, 0.75f, lit)
     }
 
-    /** Bus: badan + pita jendela (samping & belakang) + 2 gandar roda + lampu belakang. */
+    /** Bus: badan + pita jendela + kaca belakang (atau kaca depan lebar + lampu depan saat [oncoming]). */
     private fun bus(
         buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, w: Float, l: Float, h: Float,
-        r: Float, g: Float, b: Float, lowPoly: Boolean, lit: Boolean
+        r: Float, g: Float, b: Float, lowPoly: Boolean, lit: Boolean, oncoming: Boolean = false
     ): Int {
         val bodyH = h - 0.35f
-        var n = rbox(buf, n0, cap, x, y, 0.35f, w, l, bodyH, r, g, b, 0.22f, 0.45f, 0.25f)
+        // v1.12 (P2-3): nada bodi bus sedikit lebih sejuk & kaca lebih tinggi agar jelas berbeda dari truk
+        var n = rbox(buf, n0, cap, x, y, 0.35f, w, l, bodyH, r * 0.92f, g * 0.96f, (b * 1.08f).coerceAtMost(1f), 0.22f, 0.45f, 0.25f)
         if (lowPoly) return n
-        val winZ = 0.35f + bodyH * 0.55f
-        n = rbox(buf, n, cap, x, y + l * 0.02f, winZ, w + 0.05f, l * 0.9f, bodyH * 0.28f, 0.15f, 0.18f, 0.24f, 0.12f, 0.2f, 0.1f)
-        n = rbox(buf, n, cap, x, y - l / 2f - 0.01f, winZ, w * 0.8f, 0.04f, bodyH * 0.28f, 0.15f, 0.18f, 0.24f, 0.15f, 0.02f, 0.15f)
-        n = tire(buf, n, cap, x, y + l * 0.32f, 0f, w * 0.97f + 0.06f, 1.0f)
-        n = tire(buf, n, cap, x, y - l * 0.32f, 0f, w * 0.97f + 0.06f, 1.0f)
-        return tailLights(buf, n, cap, x, y, w, l, 0.6f, lit)
+        val winZ = 0.35f + bodyH * 0.53f
+        val dir = if (oncoming) -1f else 1f
+        n = rbox(buf, n, cap, x, y + l * 0.02f * dir, winZ, w + 0.05f, l * 0.9f, bodyH * 0.30f, 0.15f, 0.18f, 0.24f, 0.12f, 0.2f, 0.1f)
+        val endWinZ = if (oncoming) winZ - bodyH * 0.08f else winZ
+        val endWinH = if (oncoming) bodyH * 0.44f else bodyH * 0.34f
+        n = rbox(buf, n, cap, x, y - l / 2f - 0.01f, endWinZ, w * 0.84f, 0.04f, endWinH, 0.15f, 0.18f, 0.24f, 0.15f, 0.02f, 0.15f)
+        n = axlePair(buf, n, cap, x, y + l * 0.32f, w, 0.34f, 1.0f)
+        n = axlePair(buf, n, cap, x, y - l * 0.32f, w, 0.34f, 1.0f)
+        return if (oncoming) headLights(buf, n, cap, x, y, w, l, 0.55f, lit)
+        else tailLights(buf, n, cap, x, y, w, l, 0.6f, lit)
     }
 
-    /** Pejalan kaki: kaki + badan + 2 lengan + kepala. */
+    /** Pejalan kaki: kaki + badan + 2 lengan (menempel bahu) + kepala bulat proporsional. */
     private fun person(
         buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, w: Float, l: Float, h: Float,
         r: Float, g: Float, b: Float
     ): Int {
         var n = rbox(buf, n0, cap, x, y, 0f, w * 0.5f, l * 0.3f, h * 0.47f, r * 0.55f, g * 0.55f, b * 0.6f, 0.07f, 0.07f, 0.05f)
-        n = rbox(buf, n, cap, x, y, h * 0.47f, w * 0.62f, l * 0.4f, h * 0.34f, r, g, b, 0.12f, 0.1f, 0.12f, 0.1f, 0f, 0f)
-        val ax = w * 0.31f + 0.06f
+        n = rbox(buf, n, cap, x, y, h * 0.47f, w * 0.62f, l * 0.4f, h * 0.35f, r, g, b, 0.12f, 0.1f, 0.12f, 0.1f, 0f, 0f)
+        val ax = w * 0.31f + 0.04f
         n = rbox(buf, n, cap, x - ax, y, h * 0.5f, 0.1f, 0.12f, h * 0.3f, r * 0.85f, g * 0.85f, b * 0.85f, 0.05f, 0.06f, 0.06f)
         n = rbox(buf, n, cap, x + ax, y, h * 0.5f, 0.1f, 0.12f, h * 0.3f, r * 0.85f, g * 0.85f, b * 0.85f, 0.05f, 0.06f, 0.06f)
-        return rbox(buf, n, cap, x, y, h * 0.83f, w * 0.32f, l * 0.32f, h * 0.17f,
+        return rbox(buf, n, cap, x, y, h * 0.84f, w * 0.34f, l * 0.34f, h * 0.14f,
             r * 0.5f + 0.45f, g * 0.5f + 0.4f, b * 0.5f + 0.35f, 0.5f, 0.5f, 0.5f)                 // kepala bulat
     }
 
-    /** Motor / sepeda: 2 roda + rangka + pengendara (badan + kepala). */
+    /** Motor / sepeda: 2 roda + rangka (+ lampu belakang merah atau lampu depan putih bila [oncoming]) + pengendara. */
     private fun twoWheeler(
         buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, l: Float,
-        r: Float, g: Float, b: Float, motor: Boolean
+        r: Float, g: Float, b: Float, motor: Boolean, lit: Boolean, oncoming: Boolean = false
     ): Int {
         val d = if (motor) 0.62f else 0.68f
         val t = if (motor) 0.14f else 0.06f
+        val dir = if (oncoming) -1f else 1f
         var n = tire(buf, n0, cap, x, y + l * 0.32f, 0f, t, d)
         n = tire(buf, n, cap, x, y - l * 0.32f, 0f, t, d)
         n = if (motor) rbox(buf, n, cap, x, y, 0.3f, 0.36f, l * 0.55f, 0.42f, r * 0.6f, g * 0.6f, b * 0.65f, 0.14f, 0.25f, 0.16f)
         else rbox(buf, n, cap, x, y, 0.45f, 0.06f, l * 0.5f, 0.1f, r * 0.6f, g * 0.6f, b * 0.65f, 0.03f, 0.05f, 0.05f)
-        val seat = if (motor) 0.72f else 0.85f
-        n = rbox(buf, n, cap, x, y - l * 0.05f, seat, 0.42f, 0.3f, 0.55f, r, g, b, 0.16f, 0.13f, 0.16f, 0.15f, 0f, 0f)
-        return rbox(buf, n, cap, x, y - l * 0.05f, seat + 0.58f, 0.26f, 0.26f, 0.26f,
+        if (motor) {
+            if (oncoming) {
+                val hr = if (lit) HEAD_LIT_R else 0.96f; val hg = if (lit) HEAD_LIT_G else 0.96f; val hb = if (lit) HEAD_LIT_B else 0.98f
+                n = rbox(buf, n, cap, x, y - l * 0.28f, 0.68f, 0.16f, 0.06f, 0.14f, hr, hg, hb, 0.07f, 0.03f, 0.06f)
+            } else {
+                val tr = if (lit) LIT_R else 0.95f; val tg = if (lit) LIT_G else 0.12f; val tb = if (lit) LIT_B else 0.12f
+                n = rbox(buf, n, cap, x, y - l * 0.28f, 0.60f, 0.14f, 0.05f, 0.08f, tr, tg, tb, 0.03f, 0.02f, 0.03f)
+            }
+        }
+        val seat = if (motor) 0.68f else 0.76f
+        val torsoH = if (motor) 0.46f else 0.48f
+        n = rbox(buf, n, cap, x, y - l * 0.05f * dir, seat, 0.42f, 0.3f, torsoH, r, g, b, 0.16f, 0.13f, 0.16f, 0.15f, 0f, 0f)
+        return rbox(buf, n, cap, x, y - l * 0.05f * dir, seat + torsoH + 0.02f, 0.24f, 0.24f, 0.24f,
             r * 0.5f + 0.45f, g * 0.5f + 0.4f, b * 0.5f + 0.35f, 0.5f, 0.5f, 0.5f)
     }
 
@@ -237,7 +272,9 @@ object ObjectShapes {
     const val TL_ARM_Z = 5.5f
     /** Tinggi puncak rumah lampu tipe tiang berdiri, meter. */
     const val TL_POLE_H = 3.5f
-    /** Tiang tipe lengan berdiri di tepi kiri jalan (lajur kiri): paling kanan di x ini, lengan 2,5–8 m. */
+    /** Margin dari tepi aspal ke sumbu tiang rambu/lampu (m); konsisten dengan SIG_KERB_M & exitSign. */
+    const val KERB_MARGIN_M = 0.8f
+    /** Tiang tipe lengan berdiri di tepi kiri jalan (lajur kiri): bawaan jalan 2 lajur, diperluas mengikuti lebar ruas OSM. */
     const val TL_KERB_X = -4.5f
     const val TL_ARM_MIN = 2.5f
     const val TL_ARM_MAX = 8f
@@ -260,25 +297,53 @@ object ObjectShapes {
         }
     }
 
-    /** x tiang tipe lengan untuk lampu di [x]: di tepi kiri, lengan [TL_ARM_MIN]..[TL_ARM_MAX]. */
-    fun trafficArmPoleX(x: Float): Float = minOf(x - TL_ARM_MIN, TL_KERB_X).coerceAtLeast(x - TL_ARM_MAX)
+    /**
+     * Jarak lateral tepi luar jalan (kerb) dari posisi ego berdasarkan setengah lebar ruas OSM [roadHalfW]
+     * dan lebar lajur [laneWidthM]. Pada jalan multi-lajur (> 2 lajur) ditambah kelonggaran setengah lajur agar tiang
+     * tetap berdiri di luar garis tepi putih walau ego tidak tepat di sumbu tengah ruas.
+     */
+    fun kerbHalfWidth(roadHalfW: Float, laneWidthM: Float): Float {
+        val multiLaneSlack = if (roadHalfW > 4.2f) laneWidthM * 0.5f else 0f
+        val fromRoad = if (roadHalfW > 0f) roadHalfW + KERB_MARGIN_M + multiLaneSlack else laneWidthM * 1.25f
+        return maxOf(-TL_KERB_X, fromRoad)
+    }
+
+    /**
+     * x tiang tipe lengan untuk lampu di [x]: berdiri di luar tepi kiri jalan ([kerbX], bawaan [TL_KERB_X] = −4,5 m;
+     * pada jalan lebar multi-lajur diperluas agar tiang tidak berdiri di badan aspal).
+     */
+    fun trafficArmPoleX(x: Float, kerbX: Float = TL_KERB_X): Float {
+        val armMax = maxOf(TL_ARM_MAX, -kerbX + 3.5f)
+        return minOf(x - TL_ARM_MIN, kerbX).coerceAtLeast(x - armMax)
+    }
+
+    /**
+     * Pastikan tiang rambu tepi jalan (STOP, lampu berdiri) berada di luar tepi badan jalan.
+     * Versi asimetris ([leftKerbM], [rightKerbM]) mengikuti posisi lajur ego aktual (mis. lajur 1 kiri vs lajur 3 kanan).
+     */
+    fun roadsideX(x: Float, leftKerbM: Float, rightKerbM: Float): Float =
+        if (x <= 0f) minOf(x, -leftKerbM) else maxOf(x, rightKerbM)
+
+    /** Versi simetris (kompatibilitas). */
+    fun roadsideX(x: Float, kerbHalf: Float): Float = roadsideX(x, kerbHalf, kerbHalf)
 
     /**
      * Lampu lalu lintas. [active] = warna terbaca kamera (TrafficLightColor: 1 merah, 2 kuning, 3 hijau, 0 = tidak
      * diketahui): lampu itu memancar (warna > 1), dua lainnya redup; 0 = ketiganya setengah terang (perilaku lama).
-     * [overhead] = tipe lengan: tiang di tepi kiri jalan, lengan menjulur, rumah mendatar di [TL_ARM_Z]
-     * (merah di ujung dekat tengah jalan, seperti lajur kiri); selain itu tiang berdiri [TL_POLE_H] dengan rumah tegak
+     * [overhead] = tipe lengan: tiang di tepi kiri jalan ([kerbX]), lengan menjulur, rumah mendatar di [TL_ARM_Z]
+     * (Merah kiri – Kuning tengah – Hijau kanan, PM 49/2014); selain itu tiang berdiri [TL_POLE_H] dengan rumah tegak
      * (merah di atas). Maksimal 6 bagian.
      */
     fun trafficLight(
-        buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, overhead: Boolean, active: Int, lowPoly: Boolean = false
+        buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, overhead: Boolean, active: Int,
+        lowPoly: Boolean = false, kerbX: Float = TL_KERB_X
     ): Int {
         val houseC = 0.1f
         if (overhead) {
             val houseW = 1.1f; val houseH = 0.38f
             val z0 = TL_ARM_Z - houseH / 2f
             if (lowPoly) return box(buf, n0, cap, x, y, z0, houseW, 0.32f, houseH, houseC, houseC, houseC * 1.2f)
-            val px = trafficArmPoleX(x)
+            val px = trafficArmPoleX(x, kerbX)
             val armZ = TL_ARM_Z + 0.32f
             var n = rbox(buf, n0, cap, px, y, 0f, 0.2f, 0.2f, armZ + 0.12f, POLE, POLE, POLE, 0.1f, 0.1f, 0f)
             val armEnd = x + houseW * 0.25f
@@ -287,9 +352,10 @@ object ObjectShapes {
             n = rbox(buf, n, cap, x, y, z0, houseW, 0.32f, houseH, houseC, houseC, houseC * 1.2f, 0.08f, 0.08f, 0.08f)
             val ly = y - 0.17f
             val lz = z0 + 0.09f
-            n = lamp(buf, n, cap, x - 0.34f, ly, lz, 3, active)
+            // v1.12 (P2-5): standar Permenhub PM 49/2014 horizontal = Merah (kiri) – Kuning (tengah) – Hijau (kanan)
+            n = lamp(buf, n, cap, x - 0.34f, ly, lz, 1, active)
             n = lamp(buf, n, cap, x, ly, lz, 2, active)
-            return lamp(buf, n, cap, x + 0.34f, ly, lz, 1, active)
+            return lamp(buf, n, cap, x + 0.34f, ly, lz, 3, active)
         }
         val houseH = 0.95f
         val z0 = TL_POLE_H - houseH
@@ -355,16 +421,27 @@ object ObjectShapes {
             n = rbox(buf, n, cap, px + fx * 1.4f, py + fy * 1.4f, 2.5f, 0.45f, 0.45f, TOLL_CANOPY_Z - 2.5f,
                 m(POLE, bgR), m(POLE, bgG), m(POLE, bgB), 0.22f, 0.22f, 0f)
         }
-        // per lajur: kanopi, list depan, palang, lampu lajur
+        // per lajur: kanopi (+ list biru), palang, lampu lajur
         val lc = lampColor(3, if (lit) 2 else 1)
         val lr = m(lc[0], bgR); val lg = m(lc[1], bgG); val lb = m(lc[2], bgB)
+        val front = -TOLL_CANOPY_L / 2f - 0.05f
+        // v1.11.1: lurus (|uy| < 0,05) → satu kanopi & list utuh (hemat 10 instance / 3.000 segitiga & bebas Z-fighting sambungan)
+        val straight = kotlin.math.abs(uy) < 0.05f
+        if (straight) {
+            val totalW = TOLL_LANES * TOLL_LANE_W + 0.6f
+            n = rbox(buf, n, cap, cx, cy, TOLL_CANOPY_Z, totalW, TOLL_CANOPY_L, 0.7f, cr, cg, cb, 0.12f, 0.3f, 0.2f)
+            n = rbox(buf, n, cap, cx + fx * front, cy + fy * front, TOLL_CANOPY_Z + 0.12f, totalW, 0.1f, 0.42f,
+                m(0.16f, bgR), m(0.4f, bgG), m(0.82f, bgB), 0.05f, 0.04f, 0.04f)
+        }
         for (k in 0 until TOLL_LANES) {
             val a = -half + (k + 0.5f) * TOLL_LANE_W
             val px = cx + a * ux; val py = cy + a * uy
-            n = rbox(buf, n, cap, px, py, TOLL_CANOPY_Z, wx + 0.04f, TOLL_CANOPY_L, 0.7f, cr, cg, cb, 0.02f, 0.3f, 0.2f)
-            val front = -TOLL_CANOPY_L / 2f - 0.05f
-            n = rbox(buf, n, cap, px + fx * front, py + fy * front, TOLL_CANOPY_Z + 0.12f, wx + 0.04f, 0.1f, 0.42f,
-                m(0.16f, bgR), m(0.4f, bgG), m(0.82f, bgB), 0.02f, 0.04f, 0.04f)
+            if (!straight) {
+                val dz = (k and 1) * 0.004f   // beda 4 mm antar-segmen miring → cegah Z-fighting koplanar
+                n = rbox(buf, n, cap, px, py, TOLL_CANOPY_Z + dz, wx + 0.04f, TOLL_CANOPY_L, 0.7f, cr, cg, cb, 0.02f, 0.3f, 0.2f)
+                n = rbox(buf, n, cap, px + fx * front, py + fy * front, TOLL_CANOPY_Z + 0.12f + dz, wx + 0.04f, 0.1f, 0.42f,
+                    m(0.16f, bgR), m(0.4f, bgG), m(0.82f, bgB), 0.02f, 0.04f, 0.04f)
+            }
             val gate = -1.6f
             n = rbox(buf, n, cap, px - ux * 0.2f + fx * gate, py - uy * 0.2f + fy * gate, 0.95f, TOLL_LANE_W * 0.62f,
                 0.09f, 0.09f, m(0.92f, bgR), m(0.18f, bgG), m(0.18f, bgB), 0.03f, 0.04f, 0.04f)
@@ -372,6 +449,89 @@ object ObjectShapes {
                 0.36f, 0.06f, 0.3f, lr, lg, lb, 0.12f, 0.02f, 0.12f)
         }
         return n
+    }
+
+    // ---- v1.11 perlintasan kereta & papan exit tol (dari OSM) ----
+    /** Bagian satu perlintasan: per sisi tiang, kotak lampu, 2 lampu, palang tegak 4 strip. */
+    const val RAIL_PARTS = 16
+    /** Bagian satu papan exit: tiang, lengan, papan hijau, list putih, 2 garis teks. */
+    const val EXIT_PARTS = 6
+    const val EXIT_PANEL_Z = 5.4f
+    const val EXIT_PANEL_H = 1.6f
+    const val EXIT_PANEL_W = 4.6f
+
+    /**
+     * Perlintasan kereta di jarak [cy]: di kedua tepi jalan (± [halfRoad] + 1 m) tiang abu, kotak lampu hitam dengan
+     * 2 lampu merah (menyala saat [lit]), dan palang merah-putih terangkat (tegak). Sejajar sumbu ego (jalan lurus ke
+     * depan). lowPoly = satu kotak per sisi.
+     */
+    private val RAIL_SIDES = intArrayOf(-1, 1)
+
+    /**
+     * Perlintasan kereta di jarak [cy]: di kedua tepi jalan (± ([halfRoad] + 1 m) sepanjang vektor melintang [ux],[uy])
+     * tiang abu, kotak lampu hitam dengan 2 lampu merah (menyala saat [lit]), dan palang merah-putih terangkat.
+     * Tanpa alokasi di hot path. lowPoly = satu kotak per sisi.
+     */
+    fun railCrossing(
+        buf: FloatBuffer, n0: Int, cap: Int, cx: Float, cy: Float, halfRoad: Float, lit: Boolean, lowPoly: Boolean,
+        fade: Float = 0f, bgR: Float = 0f, bgG: Float = 0f, bgB: Float = 0f,
+        ux: Float = 1f, uy: Float = 0f
+    ): Int {
+        var n = n0
+        fun m(c: Float, bg: Float) = c + (bg - c) * fade
+        val lc = lampColor(1, if (lit) 2 else 1)
+        val lr = m(lc[0], bgR); val lg = m(lc[1], bgG); val lb = m(lc[2], bgB)
+        val pr = m(POLE, bgR); val pg = m(POLE, bgG); val pb = m(POLE, bgB)
+        val hr = m(0.08f, bgR); val hg = m(0.08f, bgG); val hb = m(0.08f, bgB)
+        val rr = m(0.86f, bgR); val rg = m(0.16f, bgG); val rb = m(0.16f, bgB)
+        val wr = m(0.95f, bgR); val wg = m(0.95f, bgG); val wb = m(0.95f, bgB)
+        for (si in 0 until 2) {
+            val side = RAIL_SIDES[si]
+            val off = side * (halfRoad + 1f)
+            val px = cx + off * ux
+            val py = cy + off * uy
+            if (lowPoly) { n = box(buf, n, cap, px, py, 0f, 0.5f, 0.3f, 4.2f, m(0.85f, bgR), m(0.2f, bgG), m(0.2f, bgB)); continue }
+            n = rbox(buf, n, cap, px, py, 0f, 0.18f, 0.18f, 2.5f, pr, pg, pb, 0.09f, 0.09f, 0f)
+            n = rbox(buf, n, cap, px, py - 0.1f, 1.9f, 0.95f, 0.16f, 0.34f, hr, hg, hb, 0.06f, 0.04f, 0.06f)
+            n = rbox(buf, n, cap, px - 0.28f, py - 0.2f, 1.96f, 0.22f, 0.04f, 0.22f, lr, lg, lb, 0.11f, 0.015f, 0.11f)
+            n = rbox(buf, n, cap, px + 0.28f, py - 0.2f, 1.96f, 0.22f, 0.04f, 0.22f, lr, lg, lb, 0.11f, 0.015f, 0.11f)
+            // palang terangkat: 4 strip merah/putih tegak di samping tiang
+            val bx = px - side * 0.35f * ux
+            val by = py - side * 0.35f * uy
+            for (k in 0 until 4) {
+                val red = k % 2 == 0
+                n = rbox(buf, n, cap, bx, by, 1.0f + k * 0.85f, 0.12f, 0.12f, 0.85f,
+                    if (red) rr else wr, if (red) rg else wg, if (red) rb else wb, 0.05f, 0.05f, 0f)
+            }
+        }
+        return n
+    }
+
+    /** x pusat papan exit: menggantung di atas lajur kiri (Indonesia lajur kiri; exit tol di kiri). */
+    fun exitPanelX(cx: Float, halfRoad: Float): Float = cx - halfRoad + EXIT_PANEL_W / 2f + 0.3f
+
+    /** Papan exit hijau di atas lajur kiri dengan tiang di tepi kiri. Teks = label HUD (renderer tanpa tekstur). */
+    fun exitSign(
+        buf: FloatBuffer, n0: Int, cap: Int, cx: Float, cy: Float, halfRoad: Float, lowPoly: Boolean,
+        fade: Float = 0f, bgR: Float = 0f, bgG: Float = 0f, bgB: Float = 0f
+    ): Int {
+        fun m(c: Float, bg: Float) = c + (bg - c) * fade
+        val panelX = exitPanelX(cx, halfRoad)
+        val z0 = EXIT_PANEL_Z
+        if (lowPoly) return box(buf, n0, cap, panelX, cy, z0, EXIT_PANEL_W, 0.2f, EXIT_PANEL_H,
+            m(0.1f, bgR), m(0.5f, bgG), m(0.28f, bgB))
+        val postX = cx - halfRoad - 0.8f
+        val pr = m(POLE, bgR); val pg = m(POLE, bgG); val pb = m(POLE, bgB)
+        val wr = m(0.95f, bgR); val wg = m(0.95f, bgG); val wb = m(0.95f, bgB)
+        var n = rbox(buf, n0, cap, postX, cy, 0f, 0.3f, 0.3f, z0 + EXIT_PANEL_H, pr, pg, pb, 0.15f, 0.15f, 0f)
+        val armEnd = panelX + EXIT_PANEL_W / 2f
+        n = rbox(buf, n, cap, (postX + armEnd) / 2f, cy + 0.15f, z0 + EXIT_PANEL_H - 0.3f, armEnd - postX, 0.16f, 0.16f,
+            pr, pg, pb, 0.02f, 0.08f, 0.08f)
+        n = rbox(buf, n, cap, panelX, cy, z0, EXIT_PANEL_W, 0.14f, EXIT_PANEL_H,
+            m(0.06f, bgR), m(0.42f, bgG), m(0.24f, bgB), 0.05f, 0.03f, 0.05f)
+        n = rbox(buf, n, cap, panelX, cy - 0.08f, z0 + 0.06f, EXIT_PANEL_W - 0.12f, 0.02f, 0.05f, wr, wg, wb, 0.01f, 0.01f, 0.01f)
+        n = rbox(buf, n, cap, panelX - 0.4f, cy - 0.08f, z0 + 1.05f, 2.8f, 0.02f, 0.22f, wr, wg, wb, 0.02f, 0.01f, 0.02f)
+        return rbox(buf, n, cap, panelX - 0.8f, cy - 0.08f, z0 + 0.55f, 2.0f, 0.02f, 0.18f, wr, wg, wb, 0.02f, 0.01f, 0.02f)
     }
 
     /** Satu lampu bulat (cakram menghadap kamera) warna [which] (1 merah, 2 kuning, 3 hijau). */
@@ -400,13 +560,20 @@ object ObjectShapes {
         return o
     }
 
-    /** Rambu stop: tiang + pelat segi delapan (2 kotak bersilang) + strip putih "STOP". */
+    /** Rambu stop (v1.12 P2-3): alas tiang + tiang + 1 pelat cakram segi-delapan merah (bebas bentuk '+' & bebas Z-fighting) + strip putih "STOP". */
     private fun stopSign(buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, w: Float, h: Float): Int {
         val z0 = h - w
-        var n = rbox(buf, n0, cap, x, y, 0f, 0.08f, 0.08f, z0, POLE, POLE, POLE, 0.04f, 0.04f, 0f)
-        n = box(buf, n, cap, x, y, z0 + w * 0.29f, w, 0.05f, w * 0.42f, 0.85f, 0.1f, 0.12f)
-        n = box(buf, n, cap, x, y, z0, w * 0.42f, 0.05f, w, 0.85f, 0.1f, 0.12f)
-        return box(buf, n, cap, x, y - 0.01f, z0 + w * 0.43f, w * 0.66f, 0.05f, w * 0.14f, 0.95f, 0.95f, 0.95f)
+        var n = rbox(buf, n0, cap, x, y, 0f, 0.22f, 0.22f, 0.12f, 0.25f, 0.25f, 0.27f, 0.11f, 0.11f, 0.02f)
+        n = rbox(buf, n, cap, x, y, 0.1f, 0.08f, 0.08f, z0 - 0.1f, POLE, POLE, POLE, 0.04f, 0.04f, 0f)
+        n = rbox(buf, n, cap, x, y, z0, w, 0.06f, w, 0.85f, 0.1f, 0.12f, w * 0.40f, 0.02f, w * 0.40f)
+        return box(buf, n, cap, x, y - 0.03f, z0 + w * 0.43f, w * 0.66f, 0.03f, w * 0.14f, 0.95f, 0.95f, 0.95f)
+    }
+
+    /** Satu gandar roda kiri & kanan terpisah (untuk truk/bus — ruang kolong terlihat dari belakang). */
+    private fun axlePair(buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, w: Float, t: Float, d: Float): Int {
+        val wx = w / 2f - t / 2f + 0.03f
+        val n = tire(buf, n0, cap, x - wx, y, 0f, t, d)
+        return tire(buf, n, cap, x + wx, y, 0f, t, d)
     }
 
     /** Dua gandar (depan/belakang di ±[axleY]), roda menonjol sedikit dari badan. */
@@ -420,15 +587,30 @@ object ObjectShapes {
         return tire(buf, n, cap, x + wx, y - axleY, 0f, t, d)
     }
 
-    /** Dua lampu belakang merah di sisi belakang (menghadap kamera). */
+    /** Dua lampu depan putih-kuning untuk kendaraan berlawanan arah (menghadap kamera di sisi -y). */
+    private fun headLights(
+        buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, w: Float, l: Float, z: Float, lit: Boolean
+    ): Int {
+        val ly = y - l / 2f + 0.01f
+        val lx = w / 2f - 0.34f
+        val r = if (lit) HEAD_LIT_R else 0.96f; val g = if (lit) HEAD_LIT_G else 0.96f; val b = if (lit) HEAD_LIT_B else 0.98f
+        val n = rbox(buf, n0, cap, x - lx, ly, z, 0.32f, 0.06f, 0.15f, r, g, b, 0.05f, 0.03f, 0.05f)
+        return rbox(buf, n, cap, x + lx, ly, z, 0.32f, 0.06f, 0.15f, r, g, b, 0.05f, 0.03f, 0.05f)
+    }
+
+    private const val HEAD_LIT_R = 2.4f
+    private const val HEAD_LIT_G = 2.3f
+    private const val HEAD_LIT_B = 1.95f
+
+    /** Dua lampu belakang merah menempel rapat di muka belakang (masuk ke dalam lengkung sudut bodi). */
     private fun tailLights(
         buf: FloatBuffer, n0: Int, cap: Int, x: Float, y: Float, w: Float, l: Float, z: Float, lit: Boolean
     ): Int {
-        val ly = y - l / 2f - 0.02f
-        val lx = w / 2f - 0.25f
+        val ly = y - l / 2f + 0.01f
+        val lx = w / 2f - 0.34f
         val r = if (lit) LIT_R else 0.95f; val g = if (lit) LIT_G else 0.12f; val b = if (lit) LIT_B else 0.12f
-        val n = rbox(buf, n0, cap, x - lx, ly, z, 0.35f, 0.06f, 0.14f, r, g, b, 0.06f, 0.03f, 0.05f)
-        return rbox(buf, n, cap, x + lx, ly, z, 0.35f, 0.06f, 0.14f, r, g, b, 0.06f, 0.03f, 0.05f)
+        val n = rbox(buf, n0, cap, x - lx, ly, z, 0.30f, 0.06f, 0.14f, r, g, b, 0.05f, 0.03f, 0.05f)
+        return rbox(buf, n, cap, x + lx, ly, z, 0.30f, 0.06f, 0.14f, r, g, b, 0.05f, 0.03f, 0.05f)
     }
 
     /** Ban/gandar sepanjang x: silinder (radius = d/2 di bidang y-z) berpinggir bulat 0,04 m (atau t/4 bila tipis). */

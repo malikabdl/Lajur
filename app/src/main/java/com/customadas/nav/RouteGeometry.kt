@@ -29,8 +29,8 @@ object RouteGeometry {
     const val VERTS_PER_SEG = 30
     const val VERTS_PER_ARROW = 15
     const val HALF_W = 1.2f          // lebar pita 2,4 m
-    const val Z_RIBBON = 0.008f      // di atas permukaan jalan (0,004)
-    const val Z_ARROW = 0.012f
+    const val Z_RIBBON = 0.076f      // v1.12 (P1-8): di atas semua lapisan tanah (zebra 0,032, karpet 0,044, bayangan 0,056, lead 0,070)
+    const val Z_ARROW = 0.082f
     /** Kapasitas VBO rute (verteks): 6000 segmen + 400 panah. 186k × 16 B ≈ 3 MB. */
     const val MAX_SEGS = 6000
     const val MAX_ARROWS = 400

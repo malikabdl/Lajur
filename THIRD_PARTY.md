@@ -33,10 +33,11 @@ Settings. Use is subject to each provider's terms and usage policy.
 
 | Service | Used for | License / policy | Attribution |
 |---|---|---|---|
-| [OpenStreetMap](https://www.openstreetmap.org/) data (tiles via osmdroid, roads via Overpass API) | map panel, 3D roads, speed limits | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/) | "© OpenStreetMap contributors" |
+| [OpenStreetMap](https://www.openstreetmap.org/) data (map panel tiles via osmdroid, roads via Overpass API) | map panel, 3D roads, speed limits | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/) | "© OpenStreetMap contributors" |
 | OSRM at FOSSGIS (`routing.openstreetmap.de`) | routing | [FOSSGIS usage policy](https://routing.openstreetmap.de/about.html); data ODbL | "© OpenStreetMap contributors" |
 | [Nominatim](https://nominatim.openstreetmap.org/) | address search | [OSMF Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/); data ODbL | "© OpenStreetMap contributors" |
-| OpenStreetMap tile servers | map tiles | [OSMF tile usage policy](https://operations.osmfoundation.org/policies/tiles/) | "© OpenStreetMap contributors" |
+| OpenStreetMap tile servers | map panel tiles without a CARTO key | [OSMF tile usage policy](https://operations.osmfoundation.org/policies/tiles/) | "© OpenStreetMap contributors" |
+| [CARTO basemaps](https://carto.com/basemaps/apikey/) (Voyager, Dark Matter) | map panel tiles with the user's own key (since v1.11) | user's own key, free for non-commercial use under the CARTO Basemaps Terms; data ODbL | "© OpenStreetMap contributors © CARTO" |
 | [Open-Meteo](https://open-meteo.com/) | on-screen weather effects | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | "Weather data by Open-Meteo.com" |
 
 If you fork Lajur and ship it to many users, run or pay for your own routing,

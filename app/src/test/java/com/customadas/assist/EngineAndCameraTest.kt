@@ -86,6 +86,6 @@ class EngineAndCameraTest {
         com.customadas.util.I18n.lang = com.customadas.util.AppLang.EN
         assertEquals("Speed camera in 300 metres, limit 60", AlertPhrases.speedCamera(320, 60))
         assertEquals("Speed camera in 50 metres", AlertPhrases.speedCamera(20, 0))
-        assertEquals("Check engine: P0133", AlertPhrases.checkEngine("P0133"))
+        assertEquals("Check engine — inspect when stopped", AlertPhrases.checkEngine("P0133"))
     }
 }

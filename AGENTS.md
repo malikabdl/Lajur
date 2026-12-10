@@ -27,7 +27,7 @@ Rules that hold for every job, in brief:
 **Project**: Lajur — ADAS buatan sendiri dengan YOLOv8 + tampilan 3D bird's-eye  
 **Target Hardware**: Topway TS10s (Unisoc UIS7862, Android 12, API 31, 32-bit armeabi-v7a)  
 **Dashcam**: F-Vision UVC 1280x720 dengan lisensi ADAS per perangkat (`license.properties`, gitignored)  
-**Status**: v1.9.0 — lampu lalu lintas ("lampu sudah hijau" + merah eksperimental), kamera kecepatan OSM, data mesin OBD (suhu, RPM, aki, DTC) + peringatan, kamera Android generik (Camera2); 229 unit test di atas v1.8.1 — APK rilis bertanda tangan kunci Lajur (§10.25); v1.8.0 — app dua bahasa (English bawaan, Indonesia di Pengaturan → Tampilan: layar, suara, petunjuk belok); 212 unit test di atas v1.7.0 — lampu mobil menyala di 3D (otomatis malam/terowongan) + efek cuaca layar (hujan, gerimis, kabut, mendung, badai petir, salju) dari Open-Meteo; 205 unit test di atas v1.6.1 — model 3D bersudut tumpul (badan membulat, ban silinder, kepala bulat, kaca depan miring) + LOD jarak (> 27 m kotak); 189 unit test di atas v1.5.0 — perbaikan cari alamat (variasi alamat Indonesia, keyboard, pesan galat) + 5 pola kit Figma kedua (daftar belokan, kompas/zoom peta, jam, Pengaturan dijeda saat berkendara, stepper) + banner FCW di atas kartu belokan, di atas v1.4.0 — 6 pola dari kit Figma (skala huruf tetap, kartu belokan netral + "lalu …", tujuan cepat di peta, tombol Akhiri, Pengaturan 8 grup + cari) di atas v1.3.1 — 18 perbaikan UX (gestur, tepi peringatan, menu terkunci saat jalan, tema halus, layar pembuka) di atas UI modern v1.3.0 (langit gradien, bayangan ego, karpet memudar, sorot + tag mobil depan, HUD melayang & dock ikon) di atas asisten pintar v1.2 & mode kartu v1.1; v1.2.1 diuji di TS10s saat parkir (§10.16); v1.2.2–v1.7 belum diuji di perangkat
+**Status**: v1.17 (lokal, belum di-push; 312 unit test) — dukungan penuh seluruh variabel OSM jalan Indonesia 4 Fase: `v1.14` (`layer` flyover/underpass 3 bucket, `surface` beton/aspal/paving/tanah, polisi tidur 3D), `v1.15` (jalur Busway/TransJakarta, panah `turn:lanes`, jalur sepeda & trotoar, auto-skip saat `lowPoly`), `v1.16` (`lit` PJU malam, `roundabout` lock, jalan rusak `smoothness`, turunan/tanjakan curam `incline`, konteks `toll`), dan `v1.17` (`cellv5` kompatibel mundur `cellv4`: zona sekolah jam aktif, `hazard` rawan, & `maxheight` kolong); di atas v1.13.2–v1.11; uji jalan raya masih menunggu perangkat
 
 ---
 
@@ -934,4 +934,120 @@ Permintaan pengguna: fitur 1–4 dari usulan (lampu lalu lintas, data OBD, kamer
   tepi lajur hijau, objek acuan biru + jaraknya menurut draft → slider langsung terlihat sebelum Simpan. Pratinjau
   native vendor (`CameraPreviewView`) tidak bisa di dalam Pengaturan. Dijaga `CalibOverlayTest`. Diuji di TS10s
   (parkir): gambar & garis tampil, tarik horizon jalan, tanpa crash.
+- **Mobil depan jalan v1.10.1** (`assist/LeadDeparture.kt`): uji TS10s (parkir) memicu banner karena orang/motor lewat —
+  dulu objek TERDEKAT apa pun. Kini kendaraan saja (kelas 1–4, `LeadDeparture.pick`), satu ID track yang sama, diam
+  (rentang jarak ≤ 1,5 m) ≥ 3 s untuk siaga; sesudah siaga hanya `targetId` yang diikuti; hilang dekat ≥ 2 s = batal
+  tanpa suara. Dijaga `AssistLogicTest.leadDeparture_*`.
+- **Tile panel peta CARTO v1.11** (`ui/MapTiles.kt`, `MapPanel`, `AppPrefs.cartoKey`, Pengaturan → Peta & navigasi):
+  dengan key CARTO milik pengguna → siang Voyager, malam Dark Matter (bukan Mapnik yang dibalik); gambar `@2x`
+  dideklarasikan tile 256 → `isTilesScaledToDpi` tajam dengan label seukuran dpi; URL
+  `https://basemaps.cartocdn.com/{style}/{z}/{x}/{y}@2x.png?key=…`. Tanpa key = Mapnik + `INVERT_COLORS` (perilaku lama).
+  **CARTO mewajibkan key sejak 2026** (tanpa key tile bertanda "API KEY REQUIRED"; saran Gemini usang). Key gratis
+  non-komersial (5 jt permintaan/bulan), diminta SENDIRI oleh pengguna (menerima ketentuan CARTO), **tidak boleh
+  dibagikan** → hanya di prefs perangkat; JANGAN taruh di repo, BuildConfig, atau APK rilis; agent tidak mengetikkannya.
+  Privasi: dengan key, area tile terkirim ke CARTO; dimatikan bersama sakelar Peta OSM. Label tetap ikut berputar saat
+  heading-up (raster; osmdroid tanpa kemiringan). Dijaga `MapTilesTest`.
+  **Panel bersih** (pref `mapLabels`, mati bawaan, sakelar "Nama jalan di peta" muncul bila key diisi): `light_nolabels` /
+  `dark_nolabels` — hanya jalan + rute, tanpa teks berputar. Kotak tile yang belum termuat diberi warna latar gaya
+  (bukan kotak-kotak abu-abu; Mapnik malam tetap terang karena ikut dibalik filter). Cache tile 200 MB (trim 160).
+  `ui/MapGlide.kt`: posisi & arah diinterpolasi 900 ms (sudut terpendek; lompatan > 300 m langsung), zoom 1,5
+  tingkat/s, mobil di 67 % dari atas panel saat heading-up (pusat = titik 17 % tinggi panel di depan), loop ±20 fps
+  hanya saat bergerak, setCenter hanya bila nilai berubah. Garis rute ujung/sambungan bulat. Dijaga `MapGlideTest`.
+- **Lapisan OSM v1.11** (pref `osmMarkings` nyala bawaan di Pengaturan → Tampilan; 5 peringatan di Pengaturan →
+  Asisten: `railAlerts` ON, `restAreaAlerts` ON, `signalAhead` OFF, `bumpAlerts` OFF, `exitAlerts` OFF):
+  - Data (`map/RoadFeature.kt`, `map/OverpassClient.kt`, `map/MapRoads.kt`): kueri Overpass sel yang sama ditambah node
+    `traffic_signals`, `crossing` (`unmarked`/`no` dibuang), `motorway_junction`, `railway=level_crossing`,
+    `traffic_calming`, dan `nwr` `rest_area`/`services` (ringkas ke `out center`); tag ruas `lanes` (parser toleran
+    `"2;3"`/`"3 "`), `bridge`, `tunnel` → cache **`cellv4_*`** (`cellv3_`/`cellv2_`/`cell_` tetap terbaca sampai
+    diunduh ulang) → `MapRoads.features` & `tunnels`. Tidak ada endpoint atau data lokasi baru.
+  - Mesh jalan (`map/RoadGeometry.kt`, `nav/RouteGeometry.kt`): lebar jalan memakai `lanes` (1..8 × 3,2 m + 1 m bahu
+    jalan utama), lapisan statis di VBO yang sama: tepi | permukaan (`0,004`) | zebra putih (`Z_MARK = 0,015`, cegah
+    z-fighting Mali) | rel KAI (`1,067 m`) | dinding jembatan (`0,9 m` + tutup atas) & terowongan (`5 m`, tanpa atap)
+    berwarna `RenderPalette.wall` (per ruas via `WallWays.contains`, supaya jembatan/underpass melintang tidak
+    memotong jalan ego). Rute navigasi diangkat di atas `Z_MARK`.
+  - Peringatan (`assist/FeatureAlerts.kt`, `assist/AssistCenter.kt`, `assist/AlertPhrases.kt`): pengumum generik
+    `PointAlerter` memakai `SpeedCameraMatcher.ahead` (kereta ≤ 400 m, lampu ≤ 200 m gabung 60 m, rest area ≤ 1 km
+    jalan utama, polisi tidur ≤ 80 m, exit tol ≤ 1 km), diam saat FCW aktif.
+  - Visual 3D & HUD (`render/BirdEyeRenderer.kt`, `render/ObjectShapes.kt`, `ui/HUDOverlay.kt`, `MainActivity.kt`):
+    maks 2 tiang lampu OSM 8–150 m di tepi kiri jalan (`width/2 + 0,8 m`, dilewati jika YOLO kelas 6 ≤ 15 m, lampu
+    redup), `railCrossing` (2 tiang + 2 lampu + palang merah-putih tegak, ≤ 150 m), `exitSign` (tiang kiri + papan
+    hijau, ≤ 600 m jalan utama) + pil HUD `ExitTag` (`ExitTagLayout` menghindari blok angka kecepatan & panel peta);
+    saat ego di dalam `tunnels`, palet 3D memudar ke malam (`RenderPalette.blendToward`) & lampu mobil menyala
+    (`Headlights`). Dijaga `RoadFeatureTest`, `FeatureAlertsTest`, `ExitTagLayoutTest`.
+- **Audit & perbaikan model/objek 3D v1.11.1** (`render/ObjectShapes.kt`, `render/BirdEyeRenderer.kt`,
+  `app/build.gradle.kts`):
+  - Perbaikan bug & Z-fighting: lampu palang `railCrossing` kini memakai `lit` (menyala malam/terowongan), `stopSign`
+    memakai tebal pelat beda 4 mm (tanpa Z-fighting), lampu belakang `car` masuk rapat ke kurva fender belakang,
+    kanopi `tollGate` lurus (`|uy| < 0,05`) digabung 1 kotak (hemat 10 instance / 3.000 segitiga & bebas sambungan
+    koplanar; menyerong diberi beda z 4 mm).
+  - Geometri & realisme: `truck` (11 bagian, `MAX_PARTS = 11`) & `bus` (9 bagian) memakai roda kiri/kanan terpisah +
+    kaca depan kabin truk; `motorcycle` mendapat lampu belakang menyala saat `lit`; tinggi `car`/`bicycle` tepat ≤
+    `DIM_H`, lengan `person` menempel bahu; `HEAD_LIT = 2,2f` selaras `EgoMesh.MAT_HEAD`.
+  - Renderer & proteksi rilis: `railCrossing` & `exitSign` memakai cek `tollCross` + fade jarak ke `pal.bg`;
+    `OSM_INST_RESERVE = 72` menjaga slot OSM saat lalu lintas padat; `drawEgoMesh` mempertahankan `GL_CULL_FACE` untuk
+    mesh bawaan `ego_mazda2.bin` (0 winding mismatch; culling hanya dimatikan untuk mesh pihak ketiga lokal).
+    `-Plajur.publicRelease=true` / `LAJUR_PUBLIC_RELEASE=1` mengecualikan `ego_local.bin` dari APK rilis publik.
+    Catatan `REAL_WIDTH_M` (`DistanceEstimator`) vs `DIM_W` (`BirdEyeRenderer`): sengaja sedikit lebih lebar di 3D
+    demi keterbacaan visual. Dijaga `ObjectShapesTest`, `TollGateTest`.
+- **Perbaikan audit eksternal HMI, 3D & Mali-G52 v1.12** (301 unit test):
+  - **P0 (kritis)**: `screen_fragment.glsl` ganti `hash()` ke `highp` tanpa `sin`/konstanta > 65504 (cegah kolaps FP16
+    Mali-G52 pada hujan/salju); `NavCardLayout` (`MAX_W=320`, `MIN_W=240`, `SPEED_HALF=110`), hapus scale `1,05×`, dan
+    redupkan `NavCard` (`alpha=0,15`) saat `fcwState==2`; `ExitTag` dipindah sesudah `CardStack` + hindari zona
+    `NavCard` + tampilkan jarak (`exitDistM`); `SettingsScreen` `Save` hanya set `isCalibrated=true` bila kalibrasi
+    berubah, `Close` 2-ketuk `"Buang?"` saat `dirty`, dan lebar lajur Langkah 4 direkam otomatis saat lurus ≥ 30 km/h
+    di `MainActivity` agar bisa diambil saat berhenti.
+  - **P1 (keselamatan, Z-stack & hot path)**: tumpukan Z tegas bebas Z-fighting (`RoadGeometry` 0 / 0,012 / 0,022 /
+    0,032 → `BirdEyeRenderer` 0,038..0,072 → `RouteGeometry` 0,076 / 0,082); `ObjectShapes.railCrossing` pakai
+    `RAIL_SIDES` (zero-alloc) + orientasi `(ux, uy)`; `ShaderUtil.checkError` hanya `BuildConfig.DEBUG`; kilat badai
+    langit-saja (`FLASH_ALPHA=0,12` × `smoothstep` cakrawala); seluruh tombol sentuh dinaikkan ke `≥ 52 dp` (kartu
+    `⛶`, `EndNavPill` + kontras malam WCAG AA, `MapPanel` `✕` & handle 40 dp, `Segmented`/`PillButton2`/`Stepper`/
+    `MenuSheet`); `CompactHud` `InfoBanner` di bawah; shadow pada `"km/h"`, overspeed amber/merah (> +10), `LeadTag`
+    lebih tegas; `RenderPalette.egoPaint` (malam redup) & `railSteel`; bayangan kontak quad di bawah kendaraan dekat;
+    dinding terowongan `2,6 m` + tutup atas + balok portal tiap 25 m; rel kereta +10 m dengan ballast & bantalan.
+  - **P2–P3 (GPU Mali-G52 & visual)**: gabung pass cuaca+vinyet di `screen_fragment.glsl` (hemat 2,4 jt fragmen/frame),
+    fog tetap aktif di `lowPoly`, `TOLL_NEAR_M=32`, `EXIT_VIEW_M=250`, `FAR_FADE_MAX=0,25`; 1-kipas lampu depan +
+    3-cincin `softEllipse` bebas Mach-band; `stopSign` 1 cakram tumpul (tanpa `+`), beda warna motor/sepeda &
+    truk/bus, horizontal APILL PM 49/2014 (merah kiri – kuning – hijau kanan), lampu OSM `active=0`; `MapTiles`
+    `rastertiles/voyager_nolabels`, `QuickDestCard` di bawah peta + panah `northUp` pakai `glide.bearing`, ikon LHT
+    `Maneuver.UTURN` ke kanan; urutan `.pressable()` sebelum `.background()` & spasi `CartoKeyField`; banner OBD
+    ramah lirikan (`AlertPhrases.checkEngine`). Dijaga `NavCardLayoutTest`, `ExitTagLayoutTest`, `ObjectShapesTest`,
+    `RoadFeatureTest`, `RenderPaletteTest`, `MapTilesTest`, `EngineAndCameraTest`.
+- **Marka multi-lajur OSM & pelacakan lajur berbantuan Kamera ADAS v1.13** (`map/RoadGeometry.kt`,
+  `map/RoadLaneMatcher.kt`, `map/MapRoads.kt`, `render/BirdEyeRenderer.kt`, `render/ObjectShapes.kt`,
+  `MainActivity.kt`; 306 unit test):
+  - `RoadGeometry`: `effectiveLanes`, `bodyWidthOf`, lapisan `laneMarkStart..markStart` (`Z_LANE_MARK = 0,018f`,
+    radius `250 m`, digambar 1 draw call bersama zebra): garis putus-putus 3 m/5 m (`shade 0,86`) antar lajur searah
+    & garis ganda solid putih (`shade 0,94`) pemisah arus 2 arah, dengan pangkas `3,5 m` di ujung simpang.
+  - `RoadLaneMatcher` (zero-alloc): mencocokkan posisi/arah ego ke segmen OSM (`RoadSnapSegments`, sticky bonus
+    `3 m` anti-lompat ruas paralel), membatasi sisi kiri pada jalan 2 arah (Indonesia LHT), melacak lajur aktif
+    `1..N` dari fusi Kamera ADAS (offset mikro `-laneCenterX` + lompatan *wrap-around* saat melintasi garis +
+    penguat `ldwState`, tahan terhadap senggol garis tanpa pindah) dengan cadangan GPS ber-hysteresis `±2,2 m`.
+  - `BirdEyeRenderer`: menerapkan `(mapShiftE, mapShiftN)` konsisten ke `drawMap`, `tollGate`, dan `drawFeatures`
+    (lampu OSM, palang kereta, exit); menyembunyikan garis putus-putus sintetis fallback saat ruas OSM sudah memiliki
+    marka lajur; dan memakai jarak bahu kiri/kanan asimetris (`leftKerbM`/`rightKerbM`) untuk tiang APILL & rambu
+    STOP (`ObjectShapes.roadsideX`). Dijaga `RoadLaneMatcherTest`, `RoadGeometryTest`, `ObjectShapesTest`.
+  - **Kendaraan berlawanan arah tampak depan v1.13.1** (308 unit test): `RoadLaneMatcher.centerDividerX` &
+    `isOncoming` (sisi kanan garis tengah 2 arah LHT dengan hysteresis + tolak kendaraan menyalip searah dari Kalman
+    + cadangan kecepatan absolut tanpa peta); `ObjectShapes` (`oncoming = true`) membalik `car` (kaca depan + gril +
+    lampu depan), `truck` (kabin & kaca depan menghadap kamera, bak di belakang), `bus` (kaca panoramik + lampu depan),
+    dan `motorcycle` (lampu depan putih-kuning menyala saat malam); `BirdEyeRenderer.smOncoming` zero-alloc per track.
+  - **Dukungan penuh variabel OSM v1.13.2** (309 unit test): `MAX_LANES = 12` (1–12 lajur 1 arah & 2 arah, termasuk
+    10/12 lajur; `MAX_SHIFT_M = 22 m`), parsing `lanes:forward`/`lanes:backward` (pembagi 2 arah & batas LHT akurat
+    di jalan asimetris seperti 2+1 atau 3+2), `width` fisik (`2,5..42 m`, dipakai `RoadGeometry` & `FeaturePoints`),
+    serta `lane_markings=no` (menghindari marka palsu pada jalan tanpa marka; 0 perubahan format cache `cellv4`).
+- **Dukungan penuh variabel OSM jalan Indonesia 4 Fase v1.14–v1.17** (312 unit test):
+  - **v1.14 (Fase 1)**: `layer` flyover/underpass (3 bucket elevasi di `RoadGeometry` & `BirdEyeRenderer` — tingkat
+    non-ego dirender redup di bawah sebelum tingkat ego, bebas saling potong; sticky penalti `1,5 m` di
+    `RoadLaneMatcher`), `surface` (beton tol `1,14`, aspal `1,0`, paving `0,88`, tanah `0,76`), polisi tidur 3D
+    (`FeatureKind.BUMP` 3 strip kuning `Z_BUMP = 0,030f`, `MAX_VERTS = 180_000`).
+  - **v1.15 (Fase 2)**: jalur Busway/TransJakarta (`busLaneMask` merah-bata lembut `Z_BUS_LANE = 0,015f`, dilewati
+    sebagai pilihan default mobil pribadi di `RoadLaneMatcher`), panah `turn:lanes` di aspal (0 draw call baru),
+    jalur sepeda (`cycleway` hijau `Z_CYCLE = 0,015f`) & trotoar (`sidewalk` beton terang `Z_SIDEWALK = 0,040f`) —
+    radius `200 m`, otomatis dilewati saat thermal `lowPoly`.
+  - **v1.16 (Fase 3)**: `lit` PJU (`lit == -1` memperkuat sorot lampu malam `+15%`), `junction=roundabout` (menahan
+    pindah lajur palsu saat berputar + peringatan opsional), `smoothness` jalan rusak, `incline` turunan/tanjakan
+    curam (≥ 8%, arah otomatis dibalik bila b→a), & `toll=yes` + `RoadContextAlerter` (cooldown 5 mnt, diam saat FCW).
+  - **v1.17 (Fase 4, cache `cellv5` mundur ke `cellv4`)**: zona sekolah (`FeatureKind.SCHOOL`, aktif jam sekolah
+    Sen–Sab 06:00–16:00), titik rawan (`FeatureKind.HAZARD`: tikungan tajam/banjir/longsor), & batas tinggi kolong
+    `maxheight` (profil tinggi kendaraan `Off / 2,2 / 2,8 / 3,5 m` di Pengaturan → Asisten).
 - Uji perangkat nanti: warna lampu dengan `session_view.py` pada rekaman persimpangan (siang/malam), OBD dengan ELM327 nyata (PID didukung?), Camera2 di head unit tanpa F-Vision / kamera USB yang dikenali sistem.

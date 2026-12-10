@@ -81,8 +81,7 @@ fun NavCard(nav: NavState, pal: HudPalette, modifier: Modifier = Modifier, mini:
             onClick: (() -> Unit)? = null) {
     val near = !nav.distToManeuverM.isNaN() && nav.distToManeuverM < 100f && !nav.arrived
     val shape = RoundedCornerShape(if (mini) 16.dp else 20.dp)
-    // v1.3.1: belokan < 100 m → kartu sedikit membesar & panah berdenyut sekali
-    val scale by animateFloatAsState(if (near && !mini) 1.05f else 1f, spring(dampingRatio = 0.6f), label = "navScale")
+    // v1.12 (P0-1): belokan < 100 m → kartu berubah biru & panah berdenyut tanpa membesar 1,05× (cegah tabrakan FCW)
     val pulse = remember { Animatable(1f) }
     LaunchedEffect(near) {
         if (near) { pulse.animateTo(1.25f, tween(160)); pulse.animateTo(1f, spring(dampingRatio = 0.4f)) }
@@ -93,8 +92,7 @@ fun NavCard(nav: NavState, pal: HudPalette, modifier: Modifier = Modifier, mini:
     val maxW = if (mini) 260.dp else maxWidth.coerceAtLeast(NavCardLayout.MIN_W.dp)
     Column(
         modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f) }
-            .widthIn(min = if (mini) 160.dp else 280.dp, max = maxW)
+            .widthIn(min = if (mini) 160.dp else NavCardLayout.MIN_W.dp, max = maxW)
             .width(IntrinsicSize.Max)
             .then(if (onClick != null && !mini) Modifier.pressable(onClick = onClick) else Modifier)
             .shadow(if (near) 10.dp else 6.dp, shape, ambientColor = Color(0x55000000), spotColor = Color(0x66000000))
@@ -247,15 +245,15 @@ private fun NavCardContent(nav: NavState, mini: Boolean, arrowScale: Float, fg: 
     }
 }
 
-/** v1.4: lebar maksimum kartu belokan layar penuh (murni, dijaga NavCardLayoutTest). */
+/** v1.4 / v1.12 (P0-1): lebar maksimum kartu belokan layar penuh (murni, dijaga NavCardLayoutTest). */
 object NavCardLayout {
-    const val MAX_W = 400f
-    const val MIN_W = 260f
-    /** setengah lebar angka kecepatan 84 sp ("100") + jarak aman */
-    const val SPEED_HALF = 84f
+    const val MAX_W = 320f
+    const val MIN_W = 240f
+    /** setengah koridor tengah (kecepatan 84 sp + banner FCW) supaya NavCard tidak bertabrakan dengan REM!/JAGA JARAK */
+    const val SPEED_HALF = 110f
     const val START_PAD = 16f
 
-    /** [areaW] = lebar area 3D (dp). Kartu berakhir sebelum angka kecepatan yang berada di tengah area. */
+    /** [areaW] = lebar area 3D (dp). Kartu berakhir sebelum koridor kecepatan & banner FCW di tengah area. */
     fun maxWidthDp(areaW: Float): Float = (areaW / 2f - SPEED_HALF - START_PAD).coerceIn(MIN_W, MAX_W)
 }
 
@@ -283,13 +281,14 @@ private fun DrawScope.drawManeuver(m: Maneuver, color: Color) {
             return
         }
         Maneuver.UTURN -> {
+            // v1.12 (P2-2): Indonesia lajur kiri (LHT) → putar balik melengkung searah jarum jam ke KANAN
             val p = Path().apply {
-                moveTo(w * 0.68f, h * 0.92f); lineTo(w * 0.68f, h * 0.38f)
-                cubicTo(w * 0.68f, h * 0.08f, w * 0.30f, h * 0.08f, w * 0.30f, h * 0.38f)
-                lineTo(w * 0.30f, h * 0.62f)
+                moveTo(w * 0.32f, h * 0.92f); lineTo(w * 0.32f, h * 0.38f)
+                cubicTo(w * 0.32f, h * 0.08f, w * 0.70f, h * 0.08f, w * 0.70f, h * 0.38f)
+                lineTo(w * 0.70f, h * 0.62f)
             }
             drawPath(p, color, style = stroke)
-            head(Offset(w * 0.30f, h * 0.72f), 180f, w * 0.22f, color)
+            head(Offset(w * 0.70f, h * 0.72f), 180f, w * 0.22f, color)
             return
         }
         Maneuver.ROUNDABOUT -> {

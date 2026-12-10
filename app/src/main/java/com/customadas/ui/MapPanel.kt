@@ -3,11 +3,18 @@ package com.customadas.ui
 import com.customadas.util.tr
 
 import android.content.Context
+import android.graphics.Paint
+import android.os.SystemClock
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import android.view.MotionEvent
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.graphicsLayer
@@ -36,13 +43,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
@@ -96,7 +103,11 @@ fun MapPanel(
     quick: QuickDestUi? = null,
     /** v1.5 (G2): utara di atas (false = mengikuti arah mobil); kompas mengganti mode. */
     northUp: Boolean = false,
-    onToggleNorthUp: () -> Unit = {}
+    onToggleNorthUp: () -> Unit = {},
+    /** v1.11: key CARTO dari Pengaturan; kosong = Mapnik (malam dibalik warnanya seperti dulu). */
+    cartoKey: String = "",
+    /** v1.11: false = peta CARTO bersih tanpa nama jalan/POI (hanya berlaku dengan key). */
+    mapLabels: Boolean = false
 ) {
     val ctx = LocalContext.current
     // v1.3.1: peta bisa digeser/dicubit HANYA saat berhenti; selama digeser tidak mengikuti mobil →
@@ -122,10 +133,47 @@ fun MapPanel(
     LaunchedEffect(zoomDelta) { if (zoomDelta != 0) { delay(20_000); zoomDelta = 0 } }
     LaunchedEffect(fast) { if (fast) { follow = true; zoomDelta = 0 } }
     // v1.0: garis rute + penanda tujuan (dibangun ulang hanya saat rute berganti)
-    val routeLine = remember { Polyline(map).apply { outlinePaint.color = 0xFF2F6BFF.toInt(); outlinePaint.strokeWidth = 12f } }
+    val routeLine = remember {
+        Polyline(map).apply {
+            outlinePaint.color = 0xFF2F6BFF.toInt(); outlinePaint.strokeWidth = 12f
+            outlinePaint.strokeCap = Paint.Cap.ROUND; outlinePaint.strokeJoin = Paint.Join.ROUND
+        }
+    }
     val destMarker = remember { Marker(map).apply { setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM); setInfoWindow(null) } }
     val shown = remember { arrayOfNulls<Any>(1) }
-    val zoomNow = remember { doubleArrayOf(17.0) }
+    // v1.11: gerak/putar/zoom mulus + mobil di 2/3 bawah panel (lebih banyak jalan di depan terlihat)
+    val glide = remember { MapGlide() }
+    val density = LocalDensity.current.density
+    var panelH by remember { mutableIntStateOf(0) }
+    var smoothBearing by remember { mutableFloatStateOf(0f) }
+    val followNow by rememberUpdatedState(follow)
+    val northUpNow by rememberUpdatedState(northUp)
+    LaunchedEffect(pose) { if (pose.valid) glide.setTarget(pose.lat, pose.lon, pose.bearingDeg, SystemClock.uptimeMillis()) }
+    LaunchedEffect(map) {
+        val out = DoubleArray(2)
+        val center = GeoPoint(0.0, 0.0)
+        val applied = DoubleArray(4) { Double.NaN }       // lat, lon, orientasi, zoom yang terakhir dipasang
+        var last = SystemClock.uptimeMillis()
+        while (true) {
+            val now = SystemClock.uptimeMillis()
+            val moving = glide.step(now, now - last)
+            last = now
+            if (followNow && !glide.lat.isNaN()) {
+                val ahead = if (northUpNow) 0.0 else MapGlide.lookAheadMeters(map.height, glide.lat, glide.zoom, density)
+                MapGlide.ahead(glide.lat, glide.lon, glide.bearing, ahead, out)
+                val orient = if (northUpNow) 0.0 else -glide.bearing.toDouble()
+                if (out[0] != applied[0] || out[1] != applied[1] || orient != applied[2] || glide.zoom != applied[3]) {
+                    if (glide.zoom != applied[3]) map.controller.setZoom(glide.zoom)
+                    center.setCoords(out[0], out[1])
+                    map.controller.setCenter(center)
+                    map.mapOrientation = orient.toFloat()
+                    applied[0] = out[0]; applied[1] = out[1]; applied[2] = orient; applied[3] = glide.zoom
+                }
+                if (northUpNow && kotlin.math.abs(smoothBearing - glide.bearing) >= 0.5f) smoothBearing = glide.bearing
+            } else applied[0] = Double.NaN                // ikuti lagi → pasang ulang
+            delay(if (moving) 50L else 200L)              // ±20 fps saat bergerak (CPU dibagi dengan ADAS/YOLO)
+        }
+    }
     DisposableEffect(map) {
         map.onResume()
         onDispose { map.onPause(); map.onDetach() }
@@ -135,12 +183,22 @@ fun MapPanel(
             .shadow(10.dp, RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
             .background(palette.card)
+            .onSizeChanged { panelH = it.height }
     ) {
         AndroidView(
             factory = { map },
             modifier = Modifier.fillMaxSize(),
             update = { m ->
-                m.overlayManager.tilesOverlay.setColorFilter(if (day) null else TilesOverlay.INVERT_COLORS)
+                // v1.11: peta siang/malam CARTO (bukan Mapnik dibalik warnanya); ganti hanya saat tema berubah
+                val src = MapTiles.forTheme(day, cartoKey, mapLabels)
+                if (m.tileProvider.tileSource !== src) { m.setTileSource(src); m.invalidate() }
+                val tiles = m.overlayManager.tilesOverlay
+                tiles.setColorFilter(if (MapTiles.needsInvert(src, day)) TilesOverlay.INVERT_COLORS else null)
+                val bg = MapTiles.loadingBg(src)
+                if (tiles.loadingBackgroundColor != bg) {
+                    tiles.loadingBackgroundColor = bg
+                    tiles.loadingLineColor = MapTiles.loadingLine(src)
+                }
                 if (route !== shown[0]) {
                     shown[0] = route
                     m.overlays.remove(routeLine); m.overlays.remove(destMarker)
@@ -151,22 +209,27 @@ fun MapPanel(
                     }
                     m.invalidate()
                 }
-                // zoom menurut kecepatan (lebih jauh terlihat saat cepat)
-                val z = MapZoom.level(speedKmh, zoomDelta)
-                if (z != zoomNow[0]) { zoomNow[0] = z; m.controller.setZoom(z) }
-                if (pose.valid && follow) {
-                    m.controller.setCenter(GeoPoint(pose.lat, pose.lon))
-                    m.mapOrientation = if (northUp) 0f else -pose.bearingDeg
-                }
+                // zoom menurut kecepatan (lebih jauh terlihat saat cepat); dipasang halus oleh loop MapGlide
+                glide.setZoom(MapZoom.level(speedKmh, zoomDelta))
             }
         )
         if (pose.valid) {
             // panah ego (heading-up -> selalu menghadap ke atas; utara-di-atas -> diputar sesuai arah mobil)
-            Canvas(Modifier.align(Alignment.Center).size(34.dp).graphicsLayer { rotationZ = if (northUp) pose.bearingDeg else 0f }) {
+            val egoDy = if (follow && !northUp) (panelH * MapGlide.LOOK_AHEAD_FRAC).toInt() else 0
+            Canvas(Modifier.align(Alignment.Center).offset { IntOffset(0, egoDy) }.size(34.dp).graphicsLayer { rotationZ = if (northUp) smoothBearing else 0f }) {
                 val w = size.width; val h = size.height
                 val path = Path().apply {
                     moveTo(w / 2f, 0f); lineTo(w, h); lineTo(w / 2f, h * 0.74f); lineTo(0f, h); close()
                 }
+                // v1.11: bayangan halus + garis tepi putih 2 dp → panah tetap tegas saat tepat di atas garis rute biru
+                val edge = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx(),
+                    join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                translate(top = 1.5.dp.toPx()) {
+                    drawPath(path, Color.Black.copy(alpha = 0.28f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 7.dp.toPx(),
+                            join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                }
+                drawPath(path, Color.White, style = edge)
                 drawPath(path, Color(0xFF2F6BFF))
                 drawCircle(Color.White, radius = w * 0.09f, center = Offset(w / 2f, h * 0.62f))
             }
@@ -179,12 +242,13 @@ fun MapPanel(
                     .background(palette.card, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }
+        // v1.12 (P2-1): kartu tujuan cepat di bawah panel peta → tidak menutupi jalan di depan (look-ahead) & lebih mudah dijangkau
         if (quick != null && follow) {
-            QuickDestCard(quick, pose, palette, Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp, end = 64.dp))
+            QuickDestCard(quick, pose, palette, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 28.dp))
         }
         if (follow) {
             Box(
-                Modifier.align(Alignment.TopEnd).padding(10.dp).size(44.dp)
+                Modifier.align(Alignment.TopEnd).padding(10.dp).size(52.dp)
                     .pressable(tr("Hide map", "Sembunyikan peta"), onClick = onHide)
                     .shadow(4.dp, CircleShape)
                     .background(palette.card, CircleShape),
@@ -193,7 +257,7 @@ fun MapPanel(
         } else {
             Row(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
-                    .pressable { follow = true; if (pose.valid) map.controller.animateTo(GeoPoint(pose.lat, pose.lon)) }
+                    .pressable { follow = true }
                     .shadow(6.dp, RoundedCornerShape(24.dp))
                     .background(palette.accent, RoundedCornerShape(24.dp))
                     .padding(horizontal = 18.dp, vertical = 10.dp),
@@ -245,9 +309,9 @@ fun MapPanel(
             val rs by rememberUpdatedState(onResize)
             val re by rememberUpdatedState(onResizeEnd)
             Box(
-                Modifier.align(Alignment.CenterEnd).size(width = 28.dp, height = 96.dp)
+                Modifier.align(Alignment.CenterEnd).size(width = 40.dp, height = 96.dp)
                     .pointerInput(Unit) {
-                        detectHorizontalDragGestures(onDragEnd = { re() }, onDragCancel = { re() }) { ch, dx -> ch.consume(); rs?.invoke(dx) }
+                        detectHorizontalDragGestures(onDragEnd = { re() }, onDragCancel = { re() }) { ch, dx -> ch.consume(); rs(dx) }
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -255,7 +319,7 @@ fun MapPanel(
             }
         }
         Text(
-            "© OpenStreetMap",
+            MapTiles.attribution(cartoKey),
             color = palette.dim,
             fontSize = HudType.Small,
             modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
@@ -340,9 +404,11 @@ private fun createMap(ctx: Context): MapView {
         val base = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "osmdroid")
         osmdroidBasePath = base
         osmdroidTileCache = File(base, "tiles")
+        tileFileSystemCacheMaxBytes = MapTiles.CACHE_MAX_BYTES
+        tileFileSystemCacheTrimBytes = MapTiles.CACHE_TRIM_BYTES
     }
     return MapView(ctx).apply {
-        setTileSource(TileSourceFactory.MAPNIK)
+        setTileSource(MapTiles.forTheme(true, ""))
         setMultiTouchControls(true)            // v1.3.1: cubit/geser hanya saat berhenti (lihat setOnTouchListener)
         zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
         controller.setZoom(17.0)

@@ -288,15 +288,16 @@ fun HUDOverlay(
             AlertEdges(state, blink, edge = 56.dp)
 
             // ---- Kiri atas: kartu belokan / daftar belokan ----
-            // v1.5: digambar SEBELUM blok tengah → banner FCW (tr("BRAKE!", "REM!") / tr("KEEP DISTANCE", "JAGA JARAK")) selalu di atas kartu
-            // (v1.4: kartu yang lebih lebar menutupi sebagian banner).
+            // v1.5: digambar SEBELUM blok tengah → banner FCW selalu di atas kartu; v1.12 (P0-1): saat FCW kritis
+            // kartu belokan diredupkan (alpha 0,15) agar 100 % perhatian pengemudi tertuju ke peringatan bahaya.
             val nav = state.nav
             val canList = nav != null && nav.upcoming.isNotEmpty()
             LaunchedEffect(stepsOpen) { if (stepsOpen) { kotlinx.coroutines.delay(STEPS_AUTO_CLOSE_MS); stepsOpen = false } }
+            val navAlpha by animateFloatAsState(if (state.fcwState == 2) 0.15f else 1f, tween(180), label = "navDim")
             if (nav != null) {
                 // v1.9: peringatan asisten saat navigasi = kartu kedua tepat di bawah kartu belokan, selebar kartu itu
                 // (sumbu tengah kecepatan tetap bersih, tidak ada banner yang menimpa kartu).
-                CardStack(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp), gap = 10.dp) {
+                CardStack(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp).graphicsLayer { alpha = navAlpha }, gap = 10.dp) {
                     if (stepsOpen && canList) {
                         StepList(nav, pal, onClose = { stepsOpen = false }, onStop = { stepsOpen = false; actions.onStopNav() },
                             maxWidth = navMaxW)
@@ -306,6 +307,9 @@ fun HUDOverlay(
                     AlertCard(state, pal)
                 }
             }
+
+            // v1.12 (P0-2): ExitTag digambar SETELAH CardStack & menghindari zona NavCard + kecepatan
+            ExitTag(state, contentStartPadding, compact = false, navAvoidW = if (nav != null) navMaxW + 24.dp else 0.dp)
 
             // ---- v1.5 (G3): jam kanan atas (status bar Android disembunyikan di layar penuh); di bawah PiP kamera ----
             val pipBottom = if (state.showCamera)
@@ -450,6 +454,7 @@ private fun CompactHud(state: HudState, pal: HudPalette, blink: State<Float>, ac
         AlertEdges(state, blink, edge = 28.dp)
 
         LeadTag(state, pal, small = true)
+        ExitTag(state, 0.dp, compact = true)
 
         Row(
             Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 10.dp),
@@ -465,11 +470,11 @@ private fun CompactHud(state: HudState, pal: HudPalette, blink: State<Float>, ac
         if (wide) state.nav?.let { NavCard(it, pal, Modifier.align(Alignment.TopCenter).padding(top = 8.dp), mini = true) }
         if (state.assist.recording) RecDot(pal, Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 12.dp))
 
-        GlassIconButton(HudIcon.FULLSCREEN, pal, 44.dp, Modifier.align(Alignment.TopEnd).padding(12.dp),
+        GlassIconButton(HudIcon.FULLSCREEN, pal, 52.dp, Modifier.align(Alignment.TopEnd).padding(12.dp),
             tr("Full screen", "Layar penuh"), actions.onFullscreen)
 
         FcwBanner(state, blink, Modifier.align(Alignment.Center), compact = true)
-        InfoBanner(state, pal, compact = true, modifier = Modifier.align(Alignment.Center))
+        InfoBanner(state, pal, compact = true, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
     }
 }
 
@@ -652,19 +657,28 @@ private fun RecDot(pal: HudPalette, modifier: Modifier) {
 @Composable
 private fun SpeedFloating(state: HudState, pal: HudPalette, modifier: Modifier = Modifier, compact: Boolean) {
     val v by animateFloatAsState(state.speedKmh.coerceAtLeast(0f), tween(280, easing = LinearEasing), label = "speed")
-    val col by animateColorAsState(if (state.assist.overspeed) HudRed else pal.text, tween(300), label = "speedCol")
+    // v1.12 (P1-3): overspeed ringan (+1..10 km/h) = kuning amber; merah khusus overspeed berat (> +10) agar merah tetap eksklusif bahaya kritis
+    val highOver = state.assist.overspeed && state.assist.limitKmh > 0 && state.speedKmh > state.assist.limitKmh + 10f
+    val targetCol = when {
+        highOver -> HudRed
+        state.assist.overspeed -> HudAmber
+        else -> pal.text
+    }
+    val col by animateColorAsState(targetCol, tween(300), label = "speedCol")
+    val unitShadow = Shadow(pal.speedGlow, Offset(0f, 1f), 8f)
     if (compact) {
         Row(modifier, verticalAlignment = Alignment.Bottom) {
             Text(v.roundToInt().toString(), color = col, fontSize = HudType.H1, lineHeight = 46.sp, fontFamily = SpeedFont,
                 style = HudNumberStyle.copy(shadow = Shadow(pal.speedGlow, Offset(0f, 2f), 12f)))
-            Text("km/h", color = pal.dim, fontSize = HudType.Caption, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+            Text("km/h", color = pal.dim, fontSize = HudType.Caption, style = TextStyle(shadow = unitShadow),
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
         }
     } else {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(v.roundToInt().toString(), color = col, fontSize = 84.sp, lineHeight = 84.sp, fontFamily = SpeedFont,
                 style = HudNumberStyle.copy(shadow = Shadow(pal.speedGlow, Offset(0f, 3f), 18f)))
             Text("km/h", color = pal.dim, fontSize = HudType.Body, fontWeight = FontWeight.Medium,
-                modifier = Modifier.offset(y = (-6).dp))
+                style = TextStyle(shadow = unitShadow), modifier = Modifier.offset(y = (-6).dp))
         }
     }
 }
@@ -751,14 +765,124 @@ private fun LeadTag(state: HudState, pal: HudPalette, small: Boolean) {
                     fontSize = if (small) HudType.Body else HudType.Title, fontWeight = FontWeight.Bold, style = HudNumberStyle,
                     lineHeight = if (small) 18.sp else 20.sp)
                 if (kotlin.math.abs(last[3]) >= 1f) {
-                    Text(String.format(Locale.US, "%+.0f km/h", last[3]).replace('-', '−'), color = pal.dim,
-                        fontSize = HudType.Caption, style = HudNumberStyle, lineHeight = 16.sp)
+                    Text(String.format(Locale.US, "%+.0f km/h", last[3]).replace('-', '−'), color = pal.text.copy(alpha = 0.78f),
+                        fontSize = HudType.Caption, fontWeight = FontWeight.SemiBold, style = HudNumberStyle, lineHeight = 16.sp)
                 }
             }
             Canvas(Modifier.size(width = 12.dp, height = 6.dp)) {
                 drawPath(Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2f, size.height); close() }, pal.card)
             }
         }
+    }
+}
+
+/**
+ * v1.11 / v1.12 (P0-2): penempatan label [ExitTag] (fungsi murni, diuji unit) di koordinat area 3D supaya tidak
+ * menimpa angka kecepatan di tengah atas, tidak menimpa [NavCard] di kiri atas, dan tidak meluber ke panel peta.
+ */
+object ExitTagLayout {
+    const val MARGIN_DP = 8f
+    const val SPEED_HALF_DP = 92f
+    const val SPEED_LIMIT_EXTRA_DP = 56f
+    const val SPEED_BOTTOM_DP = 108f
+    const val NAV_BOTTOM_DP = 168f
+    const val COMPACT_SPEED_W_DP = 148f
+    const val COMPACT_SPEED_H_DP = 96f
+
+    /**
+     * @param fx,fy posisi proyeksi di seluruh layar 3D (0..1)
+     * @param fullW,fullH ukuran seluruh layar 3D (px); [padStartPx] lebar panel peta di kiri (px)
+     * @param navRightPx batas kanan zona [NavCard] dalam koordinat layar penuh (0 bila tidak ada navigasi)
+     * @return posisi [x, y] (px) di dalam [fullW] × [fullH]; disimpan ke [out].
+     */
+    fun place(
+        fx: Float, fy: Float, tagW: Int, tagH: Int, fullW: Int, fullH: Int,
+        padStartPx: Int, compact: Boolean, hasLimit: Boolean,
+        gapPx: Int, marginPx: Int, speedHalfPx: Int, speedLimitExtraPx: Int, speedBottomPx: Int,
+        compactSpeedWPx: Int, compactSpeedHPx: Int, out: IntArray,
+        navRightPx: Int = 0, navBottomPx: Int = 0
+    ) {
+        val maxX = (fullW - tagW - marginPx).coerceAtLeast(0)
+        val minX = (padStartPx + marginPx).coerceAtMost(maxX)
+        val maxY = (fullH - tagH - marginPx).coerceAtLeast(0)
+        var x = (fx * fullW - tagW / 2f).roundToInt().coerceIn(minX, maxX)
+        var y = (fy * fullH - tagH - gapPx).roundToInt().coerceIn(marginPx.coerceAtMost(maxY), maxY)
+
+        val exL: Int; val exR: Int; val exB: Int
+        if (compact) {
+            exL = 0; exR = compactSpeedWPx; exB = compactSpeedHPx
+        } else {
+            val cx = padStartPx + (fullW - padStartPx) / 2
+            exL = cx - speedHalfPx
+            exR = cx + speedHalfPx + if (hasLimit) speedLimitExtraPx else 0
+            exB = speedBottomPx
+        }
+        val hitSpeed = x < exR && x + tagW > exL && y < exB
+        val hitNav = !compact && navRightPx > padStartPx && x < navRightPx && y < navBottomPx
+        if (hitSpeed || hitNav) {
+            if (!compact) {
+                val leftBound = if (navRightPx > padStartPx) (navRightPx + marginPx).coerceAtLeast(minX) else minX
+                val leftX = exL - tagW - marginPx
+                val rightX = exR + marginPx
+                when {
+                    leftX >= leftBound -> x = leftX
+                    rightX <= maxX -> x = rightX
+                    else -> y = (maxOf(exB, if (hitNav) navBottomPx else 0) + marginPx).coerceAtMost(maxY)
+                }
+            } else {
+                y = (exB + marginPx).coerceAtMost(maxY)
+            }
+        }
+        out[0] = x; out[1] = y
+    }
+}
+
+/** v1.11 / v1.12: label hijau papan exit tol ("EXIT 14 · Cikampek · 200 m") di atas papan 3D. */
+@Composable
+private fun ExitTag(state: HudState, contentStartPadding: Dp, compact: Boolean, navAvoidW: Dp = 0.dp) {
+    val show = state.exitText.isNotEmpty() && !state.exitFx.isNaN() && !state.exitFy.isNaN() && state.fcwState == 0
+    val last = remember { floatArrayOf(0.5f, 0.3f) }
+    val text = remember { arrayOf("") }
+    if (show) {
+        last[0] = state.exitFx; last[1] = state.exitFy
+        val distSuffix = if (state.exitDistM >= 60) " · ${(state.exitDistM / 50) * 50} m" else ""
+        text[0] = state.exitText + distSuffix
+    }
+    val d = LocalDensity.current
+    val gap = with(d) { 4.dp.roundToPx() }
+    val padPx = with(d) { contentStartPadding.roundToPx() }
+    val marginPx = with(d) { ExitTagLayout.MARGIN_DP.dp.roundToPx() }
+    val speedHalfPx = with(d) { ExitTagLayout.SPEED_HALF_DP.dp.roundToPx() }
+    val speedLimitExtraPx = with(d) { ExitTagLayout.SPEED_LIMIT_EXTRA_DP.dp.roundToPx() }
+    val speedBottomPx = with(d) { ExitTagLayout.SPEED_BOTTOM_DP.dp.roundToPx() }
+    val navRightPx = if (navAvoidW > 0.dp) padPx + with(d) { navAvoidW.roundToPx() } else 0
+    val navBottomPx = if (navAvoidW > 0.dp) with(d) { ExitTagLayout.NAV_BOTTOM_DP.dp.roundToPx() } else 0
+    val compactW = with(d) { ExitTagLayout.COMPACT_SPEED_W_DP.dp.roundToPx() }
+    val compactH = with(d) { ExitTagLayout.COMPACT_SPEED_H_DP.dp.roundToPx() }
+    val hasLimit = state.assist.limitKmh > 0
+    val pos = remember { IntArray(2) }
+    AnimatedVisibility(
+        visible = show,
+        modifier = Modifier.layout { m, c ->
+            val p = m.measure(c.copy(minWidth = 0, minHeight = 0))
+            layout(c.maxWidth, c.maxHeight) {
+                // BoxWithConstraints sudah di-padding sebesar padPx di kiri (mode layar penuh) → konversi ke fullW lalu geser balik
+                val fullW = c.maxWidth + padPx
+                ExitTagLayout.place(
+                    last[0], last[1], p.width, p.height, fullW, c.maxHeight,
+                    padPx, compact, hasLimit, gap, marginPx, speedHalfPx, speedLimitExtraPx,
+                    speedBottomPx, compactW, compactH, pos, navRightPx, navBottomPx
+                )
+                p.place((pos[0] - padPx).coerceAtLeast(0), pos[1])
+            }
+        },
+        enter = fadeIn(tween(250)),
+        exit = fadeOut(tween(250))
+    ) {
+        val shape = RoundedCornerShape(8.dp)
+        Text("EXIT  " + text[0], color = Color.White, fontSize = HudType.Body, fontWeight = FontWeight.Bold, maxLines = 1,
+            modifier = Modifier.shadow(3.dp, shape).background(Color(0xFF0B6B3A), shape)
+                .border(1.5.dp, Color.White.copy(alpha = 0.9f), shape).padding(horizontal = 10.dp, vertical = 4.dp))
     }
 }
 
@@ -835,7 +959,7 @@ private fun Dock(state: HudState, pal: HudPalette, actions: HudActions, menuOpen
             DockStat(nav.etaText.substringBefore('·').trim().take(10), "ETA", pal)
             info = true
         }
-        if (nav != null && !hideEnd) EndNavPill(actions.onStopNav)   // v1.5: daftar belokan punya Akhiri sendiri
+        if (nav != null && !hideEnd) EndNavPill(actions.onStopNav, day = state.dayTheme)   // v1.5: daftar belokan punya Akhiri sendiri
         if (info || nav != null) Box(Modifier.padding(horizontal = 2.dp).width(1.dp).height(36.dp).background(pal.cardBorder))
         Row(Modifier.background(pal.segment, RoundedCornerShape(30.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             DockButton(HudIcon.VIEW_REAR, tr("Rear", "Belakang"), state.viewMode == AppPrefs.VIEW_REAR, showLabels, pal, 52.dp, Color.Transparent) { actions.onViewMode(AppPrefs.VIEW_REAR) }
@@ -853,16 +977,18 @@ private fun Dock(state: HudState, pal: HudPalette, actions: HudActions, menuOpen
  * ketuk kedua → [onStop]. Dua ketukan mencegah rute terhapus karena tersenggol saat berkendara.
  */
 @Composable
-internal fun EndNavPill(onStop: () -> Unit) {
+internal fun EndNavPill(onStop: () -> Unit, day: Boolean = true) {
     var confirm by remember { mutableStateOf(false) }
     LaunchedEffect(confirm) { if (confirm) { kotlinx.coroutines.delay(EndNav.CONFIRM_MS); confirm = false } }
-    val bg by animateColorAsState(if (confirm) EndNav.RED else EndNav.RED_SOFT, tween(150), label = "endBg")
-    val fg = if (confirm) Color.White else EndNav.RED
+    val softBg = if (day) EndNav.RED_SOFT else EndNav.RED_SOFT_NIGHT
+    val idleFg = if (day) EndNav.RED else EndNav.RED_NIGHT
+    val bg by animateColorAsState(if (confirm) EndNav.RED else softBg, tween(150), label = "endBg")
+    val fg = if (confirm) Color.White else idleFg
     Row(
         Modifier
-            .height(48.dp)
+            .height(52.dp)
             .pressable { if (confirm) { confirm = false; onStop() } else confirm = true }
-            .background(bg, RoundedCornerShape(24.dp))
+            .background(bg, RoundedCornerShape(26.dp))
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -876,6 +1002,9 @@ object EndNav {
     const val CONFIRM_MS = 3000L
     val RED = Color(0xFFE5484D)
     val RED_SOFT = Color(0x26E5484D)
+    /** v1.12 (P1-3): kontras WCAG AA ≥ 5:1 pada tema malam. */
+    val RED_NIGHT = Color(0xFFFF7A7E)
+    val RED_SOFT_NIGHT = Color(0x40E5484D)
 }
 
 @Composable
@@ -995,8 +1124,10 @@ private fun MenuSheet(state: HudState, pal: HudPalette, actions: HudActions, onC
             color = pal.dim, fontSize = HudType.Body
         )
         if (!driving) {
-            Text(if (diag) tr("Hide diagnostics", "Sembunyikan diagnostik") else tr("Diagnostics ›", "Diagnostik ›"), color = pal.text, fontSize = HudType.Body, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.pressable { diag = !diag }.padding(vertical = 6.dp))
+            Box(Modifier.height(52.dp).pressable { diag = !diag }, contentAlignment = Alignment.CenterStart) {
+                Text(if (diag) tr("Hide diagnostics", "Sembunyikan diagnostik") else tr("Diagnostics ›", "Diagnostik ›"),
+                    color = pal.text, fontSize = HudType.Body, fontWeight = FontWeight.SemiBold)
+            }
             AnimatedVisibility(diag) { StatusPanel(state, Modifier) }
         }
     }

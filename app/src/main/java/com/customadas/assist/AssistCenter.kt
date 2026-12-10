@@ -7,10 +7,11 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.customadas.CustomAdasApplication
+import com.customadas.map.FeatureKind
 import com.customadas.map.RoadGeometry
+import com.customadas.map.RoadLaneMatcher
 import com.customadas.service.AlertPolicy
 import com.customadas.service.AlertSounder
-import com.customadas.ui.HudState
 import com.customadas.util.EventRecorder
 import com.customadas.util.Voice
 import java.io.File
@@ -49,6 +50,12 @@ class AssistCenter(private val app: CustomAdasApplication) {
     private val camDist = FloatArray(1)
     private val tollAlerter = TollGateAlerter()
     private val tollDist = FloatArray(1)
+    // v1.11: peringatan titik OSM (indeks = FeatureKind)
+    private val featAlerters = Array(FeatureKind.COUNT) { FeatureAlerts.alerter(it) }
+    private val featDist = FloatArray(1)
+    // v1.16: peringatan konteks ruas jalan OSM (turunan/tanjakan curam, jalan rusak, bundaran)
+    private val roadMatcher = RoadLaneMatcher()
+    private val roadCtxAlerter = RoadContextAlerter()
     private var leadFiredMs = Long.MIN_VALUE / 2
     private var prevFcw = 0
     private var prevLdw = 0
@@ -72,6 +79,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
         sounder.start()
         policy.reset(); limitTracker.reset(); lead.reset(); trigger.reset()
         lights.reset(); cameraAlerter.reset(); engine.reset()
+        roadMatcher.reset(); roadCtxAlerter.reset()
         events.start()
         handler.post(tick)
     }
@@ -126,8 +134,9 @@ class AssistCenter(private val app: CustomAdasApplication) {
 
         // ---- 3. mobil depan sudah jalan ----
         if (prefs.leadDeparture) {
-            val (leadDist, _) = HudState.leadOf(w)
-            if (lead.update(ego, leadDist, fcw, now)) {
+            val li = LeadDeparture.pick(w.objects, lead.targetId)
+            val lo = if (li >= 0) w.objects[li] else null
+            if (lead.update(ego, lo?.id ?: -1, lo?.distanceM ?: -1f, fcw, now)) {
                 if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(AlertPhrases.LEAD_DEPARTED) }
                 banner(AlertPhrases.LEAD_DEPARTED, AssistState.BANNER_LEAD, now, 4000L)
                 leadFiredMs = now
@@ -188,6 +197,79 @@ class AssistCenter(private val app: CustomAdasApplication) {
                     val text = AlertPhrases.tollGate(tollDist[0].toInt(), t.name[i])
                     if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(text) }
                     banner(text, AssistState.BANNER_CAMERA, now, 6000L)
+                }
+            }
+        }
+
+        // ---- 3e. titik OSM: kereta, hazard, sekolah, polisi tidur, lampu, exit, rest area (v1.11 / v1.17, 2 Hz) ----
+        if (n % 5 == 4 && sp.hasLocation && sp.hasBearing) {
+            val wanted = prefs.railAlerts || prefs.signalAhead || prefs.restAreaAlerts || prefs.bumpAlerts || prefs.exitAlerts ||
+                prefs.schoolZoneAlerts || prefs.hazardAlerts
+            if (wanted && !prefs.speedLimit && !prefs.speedCameras && !prefs.tollGates && n % 20 == 4) {
+                app.mapRoads.update(sp.lat, sp.lon, allowDownload = prefs.mapEnabled && !app.thermal.level.lowPoly)
+            }
+            val fp = if (wanted) app.mapRoads.features.get() else null
+            if (fp != null) {
+                val x = RoadGeometry.eastM(sp.lon, fp.originLon, fp.originLat).toFloat()
+                val y = RoadGeometry.northM(sp.lat, fp.originLat).toFloat()
+                for (kind in FEATURE_ORDER) {
+                    val on = when (kind) {
+                        FeatureKind.RAIL -> prefs.railAlerts
+                        FeatureKind.SIGNAL -> prefs.signalAhead
+                        FeatureKind.REST -> prefs.restAreaAlerts
+                        FeatureKind.BUMP -> prefs.bumpAlerts
+                        FeatureKind.SCHOOL -> prefs.schoolZoneAlerts && FeatureAlerts.isSchoolHours(epoch)
+                        FeatureKind.HAZARD -> prefs.hazardAlerts
+                        else -> prefs.exitAlerts
+                    }
+                    val kp = fp[kind]
+                    if (!on || kp.count == 0) continue
+                    val i = FeatureAlerts.ahead(kind, kp, x, y, sp.bearingDeg, featDist)
+                    if (i < 0 || !featAlerters[kind].update(kp.lat[i], kp.lon[i], featDist[0], ego, now) || fcw != 0) continue
+                    val d = featDist[0].toInt()
+                    val text = when (kind) {
+                        FeatureKind.RAIL -> AlertPhrases.railCrossing(d)
+                        FeatureKind.SIGNAL -> AlertPhrases.signalAhead(d)
+                        FeatureKind.REST -> AlertPhrases.restArea(d, kp.text[i])
+                        FeatureKind.BUMP -> AlertPhrases.SPEED_BUMP
+                        FeatureKind.SCHOOL -> AlertPhrases.SCHOOL_ZONE
+                        FeatureKind.HAZARD -> AlertPhrases.hazard(kp.text[i])
+                        else -> AlertPhrases.exitAhead(d, kp.text[i])
+                    }
+                    if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(text) }
+                    val kindBanner = if (kind == FeatureKind.REST || kind == FeatureKind.EXIT) AssistState.BANNER_REST else AssistState.BANNER_CAMERA
+                    banner(text, kindBanner, now, 6000L)
+                    break                                   // satu pengumuman per putaran
+                }
+            }
+        }
+
+        // ---- 3f. konteks ruas jalan OSM: batas tinggi, turunan/tanjakan curam, jalan rusak, bundaran (v1.16/v1.17, 2 Hz) ----
+        if (n % 5 == 1 && sp.hasLocation && sp.hasBearing && fcw == 0 &&
+            (prefs.inclineAlerts || prefs.roughRoadAlerts || prefs.roundaboutAlerts || prefs.vehicleHeightM > 0f)) {
+            val segs = app.mapRoads.snapSegments.get()
+            if (segs != null && segs.count > 0) {
+                val rx = RoadGeometry.eastM(sp.lon, segs.originLon, segs.originLat).toFloat()
+                val ry = RoadGeometry.northM(sp.lat, segs.originLat).toFloat()
+                roadMatcher.update(segs, rx, ry, sp.bearingDeg, 0.5f, 3.2f)
+                if (roadMatcher.matched) {
+                    val kind = roadCtxAlerter.update(ego, now,
+                        roadMatcher.steepIncline, prefs.inclineAlerts,
+                        roadMatcher.isRoughRoad, prefs.roughRoadAlerts,
+                        roadMatcher.isRoundabout, prefs.roundaboutAlerts,
+                        roadMatcher.egoMaxHeightM, prefs.vehicleHeightM)
+                    val text = when (kind) {
+                        RoadContextAlerter.KIND_MAX_HEIGHT -> AlertPhrases.maxHeight(roadMatcher.egoMaxHeightM)
+                        RoadContextAlerter.KIND_STEEP_DOWN -> AlertPhrases.STEEP_DESCENT
+                        RoadContextAlerter.KIND_STEEP_UP -> AlertPhrases.STEEP_ASCENT
+                        RoadContextAlerter.KIND_ROUGH -> AlertPhrases.ROUGH_ROAD
+                        RoadContextAlerter.KIND_ROUNDABOUT -> AlertPhrases.ROUNDABOUT
+                        else -> null
+                    }
+                    if (text != null) {
+                        if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(text) }
+                        banner(text, AssistState.BANNER_CAMERA, now, 5000L)
+                    }
                 }
             }
         }
@@ -284,6 +366,11 @@ class AssistCenter(private val app: CustomAdasApplication) {
     }
 
     private companion object {
+        /** Urutan prioritas pengumuman titik OSM (keselamatan dulu). */
+        val FEATURE_ORDER = intArrayOf(
+            FeatureKind.RAIL, FeatureKind.HAZARD, FeatureKind.SCHOOL, FeatureKind.BUMP,
+            FeatureKind.SIGNAL, FeatureKind.EXIT, FeatureKind.REST
+        )
         const val TAG = "AssistCenter"
         const val PERIOD_MS = 100L
         const val LIGHT_STALE_NS = 1_000_000_000L

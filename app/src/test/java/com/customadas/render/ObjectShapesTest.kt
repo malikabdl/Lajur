@@ -43,7 +43,7 @@ class ObjectShapesTest {
                 assertTrue("kelas $cls bagian $i di atas tanah", z >= 0f)
                 assertTrue("kelas $cls bagian $i lateral", kotlin.math.abs(x - 3f) + w / 2 <= dimW[cls] / 2 + 0.35f)
                 assertTrue("kelas $cls bagian $i longitudinal", kotlin.math.abs(y - 20f) + l / 2 <= dimL[cls] / 2 + 0.6f)
-                assertTrue("kelas $cls bagian $i tinggi", z + h <= maxOf(dimH[cls], 1.7f) + 0.01f)
+                assertTrue("kelas $cls bagian $i tinggi (${z + h} > ${dimH[cls]})", z + h <= dimH[cls] + 0.01f)
                 assertEquals(1f, buf[o + 9], 0f)
             }
         }
@@ -65,6 +65,34 @@ class ObjectShapesTest {
         assertEquals(ObjectShapes.EGO_H, maxZ, 0.01f)                 // tinggi 1,475 m
         assertEquals(ObjectShapes.EGO_L, maxY - minY, 0.15f)         // panjang ~3,885 m (bemper sedikit menonjol)
         assertEquals(1, ObjectShapes.egoMazda2(buf, 0, 64, 0f, 0f, 1f, 1f, 1f, lowPoly = true))
+    }
+
+    @Test
+    fun oncomingVehicles_faceCameraWithHeadlights_andStayInFootprint() {
+        for (cls in 1..5) {
+            val buf = FloatBuffer.allocate(32 * F)
+            val n = ObjectShapes.add(buf, 0, 32, cls, 3f, 20f, dimW[cls], dimL[cls], dimH[cls],
+                0.4f, 0.45f, 0.5f, lowPoly = false, lit = true, oncoming = true)
+            assertTrue("kelas $cls oncoming bagian=$n", n in 4..ObjectShapes.MAX_PARTS)
+            var hasHeadlight = false
+            for (i in 0 until n) {
+                val o = i * F
+                val x = buf[o]; val y = buf[o + 1]; val z = buf[o + 2]
+                val w = buf[o + 3]; val l = buf[o + 4]; val h = buf[o + 5]
+                assertTrue("kelas $cls oncoming bagian $i di atas tanah", z >= 0f)
+                assertTrue("kelas $cls oncoming bagian $i tinggi", z + h <= dimH[cls] + 0.01f)
+                assertTrue("kelas $cls oncoming bagian $i lateral", kotlin.math.abs(x - 3f) + w / 2 <= dimW[cls] / 2 + 0.35f)
+                assertTrue("kelas $cls oncoming bagian $i longitudinal", kotlin.math.abs(y - 20f) + l / 2 <= dimL[cls] / 2 + 0.6f)
+                // Lampu depan menyala putih-kuning (R > 2 dan G > 2, bukan merah R>1 G<0.6)
+                if (buf[o + 6] > 2f && buf[o + 7] > 2f && y < 20f) hasHeadlight = true
+            }
+            if (cls in 1..4) assertTrue("kelas $cls oncoming saat malam harus punya lampu depan putih-kuning", hasHeadlight)
+        }
+        // Truk oncoming: kabin berada di sisi kamera (y lebih kecil daripada bak muatan)
+        val tb = FloatBuffer.allocate(32 * F)
+        ObjectShapes.add(tb, 0, 32, 2, 0f, 20f, dimW[2], dimL[2], dimH[2], 0.4f, 0.4f, 0.4f, lowPoly = false, lit = false, oncoming = true)
+        val cargoY = tb[1]; val cabY = tb[F + 1]
+        assertTrue("truk oncoming kabin ($cabY) harus di depan menghadap kamera (< bak $cargoY)", cabY < cargoY)
     }
 
     @Test
@@ -108,6 +136,23 @@ class ObjectShapesTest {
         assertEquals(-8.5f, ObjectShapes.trafficArmPoleX(-6f), 1e-4f)
         assertEquals(-4.5f, ObjectShapes.trafficArmPoleX(3f), 1e-4f)
         assertEquals(1f, ObjectShapes.trafficArmPoleX(9f), 1e-4f)
+        // jalan multi-lajur (lebar 12,8 m → roadHalfW = 6,4 m → kerbHalf = 8,8 m): tiang tetap di luar garis tepi putih
+        val kerb4 = ObjectShapes.kerbHalfWidth(6.4f, 3.2f)
+        assertEquals(8.8f, kerb4, 1e-4f)
+        assertEquals(4.5f, ObjectShapes.kerbHalfWidth(3.2f, 3.2f), 1e-4f)
+        assertEquals(-kerb4, ObjectShapes.trafficArmPoleX(-0.5f, -kerb4), 1e-4f)
+        assertEquals(-kerb4, ObjectShapes.trafficArmPoleX(1.5f, -kerb4), 1e-4f)
+        // rambu tepi jalan (STOP/tiang berdiri) tidak pernah masuk ke aspal (simetris & asimetris)
+        assertEquals(-kerb4, ObjectShapes.roadsideX(-6.5f, kerb4), 1e-4f)
+        assertEquals(-9.2f, ObjectShapes.roadsideX(-9.2f, kerb4), 1e-4f)
+        assertEquals(kerb4, ObjectShapes.roadsideX(3.0f, kerb4), 1e-4f)
+        assertEquals(-2.9f, ObjectShapes.roadsideX(-1.5f, 2.9f, 9.3f), 1e-4f)
+        assertEquals(9.3f, ObjectShapes.roadsideX(4.0f, 2.9f, 9.3f), 1e-4f)
+        // v1.12 (P2-5): standar Permenhub PM 49/2014 horizontal = Merah (kiri) – Kuning (tengah) – Hijau (kanan)
+        val redBuf = FloatBuffer.allocate(16 * F)
+        val nr = ObjectShapes.trafficLight(redBuf, 0, 16, 0f, 25f, overhead = true, active = 1)
+        val redLamp = (0 until nr).first { redBuf[it * F + 3] == 0.2f && redBuf[it * F + 6] > 1f }
+        assertTrue("lampu merah di kiri rumah horizontal", redBuf[redLamp * F] < -0.2f)
         // lowPoly: satu kotak, tetap menggantung
         assertEquals(1, ObjectShapes.trafficLight(buf, 0, 16, 0f, 25f, overhead = true, active = 1, lowPoly = true))
         assertTrue(buf[2] > 5f)
@@ -146,6 +191,80 @@ class ObjectShapesTest {
         var maxZ = 0f
         for (i in 0 until n) maxZ = maxOf(maxZ, buf[i * F + 2] + buf[i * F + 5])
         assertEquals(ObjectShapes.TL_POLE_H, maxZ, 0.01f)
+    }
+
+    // ── v1.11.1 audit objek 3D: perlintasan kereta, papan exit, stopSign, truk/bus, motor ──
+
+    @Test
+    fun railCrossing_partsLitLowPolyAndFade() {
+        val buf = FloatBuffer.allocate(32 * F)
+        val nLit = ObjectShapes.railCrossing(buf, 0, 32, 0f, 40f, 5f, lit = true, lowPoly = false)
+        assertEquals(ObjectShapes.RAIL_PARTS, nLit)
+        var glowing = 0
+        for (i in 0 until nLit) {
+            val o = i * F
+            assertTrue("bagian $i di atas tanah", buf[o + 2] >= 0f)
+            if (buf[o + 6] > 1f) glowing++
+        }
+        assertEquals("4 lampu merah menyala saat lit=true", 4, glowing)
+
+        val nDim = ObjectShapes.railCrossing(buf, 0, 32, 0f, 40f, 5f, lit = false, lowPoly = false)
+        assertEquals(ObjectShapes.RAIL_PARTS, nDim)
+        assertEquals("tidak ada lampu > 1 saat lit=false", 0, (0 until nDim).count { buf[it * F + 6] > 1f })
+
+        assertEquals(2, ObjectShapes.railCrossing(buf, 0, 32, 0f, 40f, 5f, lit = false, lowPoly = true))
+        assertEquals(5, ObjectShapes.railCrossing(buf, 0, 5, 0f, 40f, 5f, lit = true, lowPoly = false))
+
+        // fade jarak ke latar (bg = 1,1,1) mencerahkan warna kotak lampu hitam
+        val faded = FloatBuffer.allocate(32 * F)
+        ObjectShapes.railCrossing(faded, 0, 32, 0f, 100f, 5f, lit = false, lowPoly = false, fade = 0.5f, bgR = 1f, bgG = 1f, bgB = 1f)
+        assertTrue(faded[1 * F + 6] > 0.4f)
+        // v1.12 (P1-7): orientasi ruas miring (ux, uy) memutar posisi y dua tiang
+        val skew = FloatBuffer.allocate(32 * F)
+        ObjectShapes.railCrossing(skew, 0, 32, 0f, 40f, 5f, lit = false, lowPoly = true, ux = 0.866f, uy = -0.5f)
+        assertTrue("tiang kiri & kanan bergeser y mengikuti sudut ruas", kotlin.math.abs(skew[1] - skew[F + 1]) > 5f)
+    }
+
+    @Test
+    fun exitSign_partsGroundedLeftSideAndFade() {
+        val buf = FloatBuffer.allocate(16 * F)
+        val n = ObjectShapes.exitSign(buf, 0, 16, 0f, 80f, 7f, lowPoly = false)
+        assertEquals(ObjectShapes.EXIT_PARTS, n)
+        assertEquals("tiang menyentuh tanah", 0f, buf[2], 0f)
+        assertTrue("papan di sisi kiri jalan", ObjectShapes.exitPanelX(0f, 7f) < 0f)
+        assertEquals(ObjectShapes.EXIT_PANEL_Z, buf[2 * F + 2], 1e-4f)
+        assertEquals(1, ObjectShapes.exitSign(buf, 0, 16, 0f, 80f, 7f, lowPoly = true))
+        assertEquals(3, ObjectShapes.exitSign(buf, 0, 3, 0f, 80f, 7f, lowPoly = false))
+
+        val faded = FloatBuffer.allocate(16 * F)
+        ObjectShapes.exitSign(faded, 0, 16, 0f, 200f, 7f, lowPoly = false, fade = 0.5f, bgR = 0.9f, bgG = 0.9f, bgB = 0.9f)
+        assertTrue("hijau papan memudar ke latar", faded[2 * F + 6] > 0.4f)
+    }
+
+    @Test
+    fun stopSign_singleRoundedDiscNoCross() {
+        val buf = FloatBuffer.allocate(16 * F)
+        val n = build(7, lowPoly = false, buf = buf)
+        assertEquals(4, n)
+        // bagian 2 = 1 pelat cakram merah tumpul (rx & rz ≥ 0,35·w), bukan 2 kotak silang '+'
+        assertTrue("pelat merah membulat segi-delapan", buf[2 * F + 10] >= dimW[7] * 0.35f && buf[2 * F + 12] >= dimW[7] * 0.35f)
+    }
+
+    @Test
+    fun truckAndBus_separateLeftRightWheels() {
+        for ((cls, expectedWheels) in listOf(2 to 6, 3 to 4)) {
+            val buf = FloatBuffer.allocate(32 * F)
+            val n = build(cls, lowPoly = false, buf = buf)
+            var wheels = 0
+            for (i in 0 until n) {
+                val o = i * F
+                if (buf[o + 6] == 0.10f && buf[o + 2] == 0f) {
+                    assertTrue("kelas $cls roda $i bukan silinder penuh", buf[o + 3] < 0.5f)
+                    wheels++
+                }
+            }
+            assertEquals("kelas $cls jumlah roda terpisah", expectedWheels, wheels)
+        }
     }
 }
 
@@ -215,6 +334,12 @@ class ObjectShapesLitTest {
         assertEquals(0, reds(lit = false, ego = false))
         assertEquals(4, reds(lit = true, ego = true))     // 2 lampu belakang + 2 lingkar samping
         assertEquals(0, reds(lit = false, ego = true))
+        // v1.11.1: motor juga punya lampu belakang menyala saat lit=true
+        val buf = FloatBuffer.allocate(32 * F)
+        val nOn = ObjectShapes.add(buf, 0, 32, 4, 0f, 10f, 0.8f, 2.0f, 1.4f, 0.3f, 0.8f, 0.9f, false, lit = true)
+        assertEquals(1, (0 until nOn).count { buf[it * F + 6] == ObjectShapes.LIT_R })
+        val nOff = ObjectShapes.add(buf, 0, 32, 4, 0f, 10f, 0.8f, 2.0f, 1.4f, 0.3f, 0.8f, 0.9f, false, lit = false)
+        assertEquals(0, (0 until nOff).count { buf[it * F + 6] == ObjectShapes.LIT_R })
     }
 
     @Test fun egoHasHeadlights() {

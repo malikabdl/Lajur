@@ -17,7 +17,10 @@ object AlertPhrases {
     val BATTERY_LOW get() = tr("Car battery is low", "Aki mobil lemah")
 
     fun coolantHot(c: Int): String = tr("Engine is hot, $c degrees", "Mesin panas, $c derajat")
-    fun checkEngine(code: String): String = tr("Check engine: $code", "Periksa mesin: $code")
+    /** v1.12 (P3-1): pesan HMI sekilas tanpa kode mentah OBD di layar berkendara (kode lengkap tetap di Pengaturan → OBD). */
+    fun checkEngine(code: String): String =
+        if (code.isBlank()) tr("Check engine (inspect when stopped)", "Periksa mesin (cek saat berhenti)")
+        else tr("Check engine — inspect when stopped", "Periksa mesin — cek saat berhenti")
 
     /** "Speed camera in 300 metres, limit 60" / "Kamera kecepatan 300 meter lagi, batas 60". */
     fun speedCamera(distM: Int, limitKmh: Int): String {
@@ -31,6 +34,42 @@ object AlertPhrases {
         val d = ((distM + 25) / 50).coerceAtLeast(1) * 50          // dibulatkan terdekat: 498 → 500
         return if (name.isNotEmpty()) tr("Toll gate in $d metres, $name", "Gerbang tol $d meter lagi, $name")
         else tr("Toll gate in $d metres", "Gerbang tol $d meter lagi")
+    }
+
+    /** v1.11: meter dibulatkan ke 50 terdekat (≥ 50); ≥ 950 m → "1 kilometre". */
+    private fun near(distM: Int): Int = ((distM + 25) / 50).coerceAtLeast(1) * 50
+
+    fun railCrossing(distM: Int): String = near(distM).let { tr("Railway crossing in $it metres", "Perlintasan kereta $it meter lagi") }
+
+    fun signalAhead(distM: Int): String = near(distM).let { tr("Traffic lights in $it metres", "Persimpangan berlampu $it meter lagi") }
+
+    val SPEED_BUMP: String get() = tr("Speed bump ahead", "Polisi tidur di depan")
+    val ROUGH_ROAD: String get() = tr("Rough road ahead", "Jalan rusak di depan")
+    val STEEP_DESCENT: String get() = tr("Steep descent ahead, be careful", "Turunan curam di depan, hati-hati")
+    val STEEP_ASCENT: String get() = tr("Steep uphill ahead", "Tanjakan curam di depan")
+    val ROUNDABOUT: String get() = tr("Roundabout ahead", "Bundaran di depan")
+    val SCHOOL_ZONE: String get() = tr("School zone ahead, slow down", "Zona sekolah, kurangi kecepatan")
+
+    fun hazard(type: String): String = when {
+        type.contains("curve") || type.contains("turn") -> tr("Sharp curve ahead", "Tikungan tajam di depan")
+        type.contains("flood") -> tr("Flood-prone area ahead", "Area rawan banjir di depan")
+        type.contains("landslide") || type.contains("rock") -> tr("Landslide-prone area ahead", "Area rawan longsor di depan")
+        else -> tr("Hazard area ahead", "Area rawan di depan")
+    }
+
+    fun maxHeight(m: Float): String {
+        val s = String.format(java.util.Locale.US, "%.1f", m)
+        return tr("Low clearance $s metres ahead", "Batas tinggi $s meter di depan")
+    }
+
+    fun restArea(distM: Int, name: String): String {
+        val d = if (distM >= 950) tr("1 kilometre", "1 kilometer") else near(distM).let { tr("$it metres", "$it meter") }
+        return if (name.isNotEmpty()) tr("$name in $d", "$name $d lagi") else tr("Rest area in $d", "Rest area $d lagi")
+    }
+
+    fun exitAhead(distM: Int, text: String): String {
+        val d = if (distM >= 950) tr("1 kilometre", "1 kilometer") else near(distM).let { tr("$it metres", "$it meter") }
+        return if (text.isNotEmpty()) tr("Exit $text in $d", "Exit $text $d lagi") else tr("Exit in $d", "Exit $d lagi")
     }
 
     fun ldw(state: Int): String = when (state) {

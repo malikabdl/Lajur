@@ -27,6 +27,11 @@ data class HudState(
     /** v1.3: posisi layar tag mobil depan (pecahan 0..1 view 3D, dari renderer); NaN = tidak tampil. */
     val leadFx: Float = Float.NaN,
     val leadFy: Float = Float.NaN,
+    /** v1.11/v1.12: label papan exit tol (OSM ref · tujuan) + jarak (m, 0 = dekat/tidak ditampilkan); NaN/"" = tidak tampil. */
+    val exitFx: Float = Float.NaN,
+    val exitFy: Float = Float.NaN,
+    val exitText: String = "",
+    val exitDistM: Int = 0,
     val objectCount: Int = 0,
     val adasState: AdasEngine.State = AdasEngine.State.NOT_INITIALIZED,
     val verifyResult: Int = 0,

@@ -23,8 +23,11 @@ uniform vec4 uHaze;        // rgb kabut + alpha
 
 out vec4 fragColor;
 
-float hash(vec2 c) {
-    return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453);
+// v1.12 (audit Mali-G52 FP16): hash tanpa sin() / konstanta > 65504 → tidak kolaps di mediump FP16 Mali-G52.
+highp float hash(highp vec2 p) {
+    highp vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
 }
 
 // Satu lapis garis hujan: sel [cols] kolom × [rows] baris di layar; tiap sel paling banyak satu garis.
@@ -81,13 +84,25 @@ void main() {
             sn = max(snowLayer(uv, 14.0, uSnow.y, 0.12), snowLayer(uv + vec2(0.5, 0.21), 24.0, fract(uSnow.y * 0.7 + 0.3), 0.1) * 0.6);
             sn *= 0.5 + 0.5 * uSnow.x;
         }
-        // susun: selubung kabut di bawah, garis hujan & salju di atasnya, kilat putih paling atas
+        // susun: selubung kabut di bawah, garis hujan & salju di atasnya, kilat langit-saja paling atas
         float hz = uHaze.a;
         vec3 col = uHaze.rgb;
         float alpha = hz;
         col = mix(col, uRainColor, a / max(alpha + a, 0.001)); alpha = alpha + a * (1.0 - alpha);
         col = mix(col, vec3(0.97, 0.98, 1.0), sn / max(alpha + sn, 0.001)); alpha = alpha + sn * (1.0 - alpha);
-        col = mix(col, vec3(0.92, 0.95, 1.0), uFlash / max(alpha + uFlash, 0.001)); alpha = alpha + uFlash * (1.0 - alpha);
-        fragColor = vec4(col, clamp(alpha, 0.0, 0.85));
+        // v1.12 (P1-10): kilat hanya menerangi langit di atas cakrawala (cegah silau layar penuh malam hari)
+        float skyFlash = uFlash * smoothstep(uHorizonY - 0.05, uHorizonY + 0.25, vNdc.y);
+        col = mix(col, vec3(0.92, 0.95, 1.0), skyFlash / max(alpha + skyFlash, 0.001)); alpha = alpha + skyFlash * (1.0 - alpha);
+        alpha = clamp(alpha, 0.0, 0.85);
+        // v1.12 (P2-7): gabungkan vinyet ke pass cuaca (hemat 1 full-screen overdraw pass di Mali-G52)
+        if (uVigStrength > 0.0) {
+            vec2 dv = (vNdc - uVigCenter) * 0.5;
+            float rv = clamp((dv.x * dv.x * 1.4 + dv.y * dv.y) * 2.2, 0.0, 1.0);
+            float av = uVigStrength * pow(rv, 1.6);
+            float outA = av + alpha * (1.0 - av);
+            col = col * (alpha * (1.0 - av) / max(outA, 0.001));
+            alpha = outA;
+        }
+        fragColor = vec4(col, alpha);
     }
 }

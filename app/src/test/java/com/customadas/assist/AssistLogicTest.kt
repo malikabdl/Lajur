@@ -74,9 +74,11 @@ class AssistLogicTest {
         val d = LeadDeparture()
         var t = 0L
         var fired = 0
-        fun step(v: Float, dist: Float, fcw: Int = 0) { if (d.update(v, dist, fcw, t)) fired++; t += 100 }
+        fun step(v: Float, dist: Float, id: Int = 7, fcw: Int = 0) {
+            if (d.update(v, if (dist > 0f) id else -1, dist, fcw, t)) fired++; t += 100
+        }
         repeat(40) { step(0.5f, 6f + (it % 3) * 0.3f) }        // berhenti 4 s, derau jarak ±0,6 m
-        assertEquals(0, fired)
+        assertEquals(0, fired); assertEquals(7, d.targetId)
         repeat(10) { step(0.5f, 7f + it * 0.5f) }              // mulai menjauh
         repeat(20) { step(0.5f, 12f) }
         assertEquals(1, fired)
@@ -92,12 +94,62 @@ class AssistLogicTest {
     fun leadDeparture_blockedByFcwAndEgoMoving() {
         val d = LeadDeparture()
         var t = 0L
-        repeat(40) { d.update(0f, 6f, 0, t); t += 100 }
-        repeat(30) { assertFalse(d.update(0f, 12f, 1, t)); t += 100 }     // FCW aktif
-        repeat(30) { assertFalse(d.update(4f, 12f, 0, t)); t += 100 }     // ego merayap (3..5 km/h)
+        repeat(40) { d.update(0f, 3, 6f, 0, t); t += 100 }
+        repeat(30) { assertFalse(d.update(0f, 3, 12f, 1, t)); t += 100 }     // FCW aktif
+        repeat(30) { assertFalse(d.update(4f, 3, 12f, 0, t)); t += 100 }     // ego merayap (3..5 km/h)
         var fired = false
-        repeat(20) { fired = fired || d.update(0f, 12f, 0, t); t += 100 }
+        repeat(20) { fired = fired || d.update(0f, 3, 12f, 0, t); t += 100 }
         assertTrue(fired)
+    }
+
+    /** Laporan uji TS10s (parkir): orang/motor lewat di depan, lalu mobil parkir jauh jadi "terdekat". */
+    @Test
+    fun leadDeparture_passingObjectsDoNotFire() {
+        val d = LeadDeparture()
+        var t = 0L
+        var fired = 0
+        fun step(id: Int, dist: Float) { if (d.update(0f, id, dist, 0, t)) fired++; t += 100 }
+        repeat(50) { step(-1, -1f) }                            // berhenti, tidak ada apa-apa
+        repeat(20) { step(11, 9f - it * 0.25f) }                // motor lewat mendekat 9 → 4 m (bergerak)
+        repeat(30) { step(12, 12f) }                            // motor hilang; mobil parkir 12 m baru 3 s
+        repeat(10) { step(13, 4f) }                             // orang lewat 1 s
+        repeat(40) { step(12, 12f) }                            // kembali mobil parkir (ID lain dari orang)
+        assertEquals(0, fired)
+        assertEquals(12, d.targetId)                            // mobil diam ≥ 3 s → siaga, tapi tidak menjauh
+        repeat(30) { step(12, 12.4f) }
+        assertEquals(0, fired)
+    }
+
+    @Test
+    fun leadDeparture_followsTargetWhenSomethingCutsBetween() {
+        val d = LeadDeparture()
+        var t = 0L
+        var fired = 0
+        fun step(id: Int, dist: Float) { if (d.update(0f, id, dist, 0, t)) fired++; t += 100 }
+        repeat(40) { step(5, 6f) }                              // mobil depan diam 6 m → siaga
+        assertEquals(5, d.targetId)
+        repeat(10) { step(9, 3f) }                              // motor menyelip 1 s: bukan target → diabaikan
+        assertEquals(0, fired); assertEquals(5, d.targetId)
+        repeat(25) { step(5, 10f) }                             // target menjauh 6 → 10 m
+        assertEquals(1, fired)
+    }
+
+    @Test
+    fun leadDeparture_targetLeavingSidewaysCloseDoesNotFire() {
+        val d = LeadDeparture()
+        var t = 0L
+        var fired = 0
+        fun step(id: Int, dist: Float) { if (d.update(0f, id, dist, 0, t)) fired++; t += 100 }
+        repeat(40) { step(5, 5f) }
+        repeat(30) { step(-1, -1f) }                            // keluar koridor dari dekat → batal
+        assertEquals(0, fired); assertEquals(-1, d.targetId)
+    }
+
+    @Test
+    fun leadDeparture_vehicleClasses() {
+        assertTrue(LeadDeparture.isVehicle(1)); assertTrue(LeadDeparture.isVehicle(4))
+        assertFalse(LeadDeparture.isVehicle(0)); assertFalse(LeadDeparture.isVehicle(5))
+        assertFalse(LeadDeparture.isVehicle(6)); assertFalse(LeadDeparture.isVehicle(7))
     }
 
     // ---------- suara ----------

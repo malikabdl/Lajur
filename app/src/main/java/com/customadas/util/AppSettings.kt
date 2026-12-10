@@ -74,10 +74,29 @@ data class AppPrefs(
     val speedCameras: Boolean = true,
     /** v1.10: gerbang tol OSM — suara ±500 m sebelumnya + gambar 3D. */
     val tollGates: Boolean = true,
+    /** v1.11: peringatan dari titik OSM + objek jalan 3D (zebra, rel, dinding, tiang lampu, papan exit, lebar lajur). */
+    val railAlerts: Boolean = true,
+    val signalAhead: Boolean = false,
+    val restAreaAlerts: Boolean = true,
+    val bumpAlerts: Boolean = false,
+    val exitAlerts: Boolean = false,
+    val osmMarkings: Boolean = true,
+    /** v1.16: peringatan konteks jalan OSM (jalan rusak, turunan/tanjakan curam, bundaran). */
+    val roughRoadAlerts: Boolean = false,
+    val inclineAlerts: Boolean = true,
+    val roundaboutAlerts: Boolean = false,
+    /** v1.17: zona sekolah, titik hazard rawan, & tinggi kendaraan (m; 0 = mati untuk mobil penumpang normal). */
+    val schoolZoneAlerts: Boolean = true,
+    val hazardAlerts: Boolean = true,
+    val vehicleHeightM: Float = 0f,
     /** Peringatan mesin dari OBD: suhu tinggi, aki/pengisian lemah, kode kerusakan baru. */
     val engineAlerts: Boolean = true,
     /** Sumber kamera: [CAM_AUTO] (F-Vision bila pustakanya ada, selain itu kamera Android) / [CAM_FVISION] / [CAM_ANDROID]. */
-    val cameraSource: String = CAM_AUTO
+    val cameraSource: String = CAM_AUTO,
+    /** v1.11: key Basemaps CARTO milik pengguna (gratis non-komersial, diminta sendiri). Kosong = tile Mapnik. */
+    val cartoKey: String = "",
+    /** v1.11: peta CARTO tanpa nama jalan/POI (bersih, tidak ada teks berputar saat heading-up). */
+    val mapLabels: Boolean = false
 ) {
     companion object {
         const val MAP_W_DEFAULT = 0.30f
@@ -139,8 +158,22 @@ class AppSettings(context: Context) {
             longRedReminder = prefs.getBoolean(K_LONG_RED, d.longRedReminder),
             speedCameras = prefs.getBoolean(K_SPEED_CAM, d.speedCameras),
             tollGates = prefs.getBoolean(K_TOLL, d.tollGates),
+            railAlerts = prefs.getBoolean(K_RAIL, d.railAlerts),
+            signalAhead = prefs.getBoolean(K_SIGNAL_AHEAD, d.signalAhead),
+            restAreaAlerts = prefs.getBoolean(K_REST_AREA, d.restAreaAlerts),
+            bumpAlerts = prefs.getBoolean(K_BUMP, d.bumpAlerts),
+            exitAlerts = prefs.getBoolean(K_EXIT, d.exitAlerts),
+            osmMarkings = prefs.getBoolean(K_OSM_MARKS, d.osmMarkings),
+            roughRoadAlerts = prefs.getBoolean(K_ROUGH_ROAD, d.roughRoadAlerts),
+            inclineAlerts = prefs.getBoolean(K_INCLINE, d.inclineAlerts),
+            roundaboutAlerts = prefs.getBoolean(K_ROUNDABOUT, d.roundaboutAlerts),
+            schoolZoneAlerts = prefs.getBoolean(K_SCHOOL, d.schoolZoneAlerts),
+            hazardAlerts = prefs.getBoolean(K_HAZARD, d.hazardAlerts),
+            vehicleHeightM = prefs.getFloat(K_VEH_H, d.vehicleHeightM).coerceIn(0f, 5f),
             engineAlerts = prefs.getBoolean(K_ENGINE, d.engineAlerts),
-            cameraSource = prefs.getString(K_CAM_SRC, d.cameraSource) ?: d.cameraSource
+            cameraSource = prefs.getString(K_CAM_SRC, d.cameraSource) ?: d.cameraSource,
+            cartoKey = prefs.getString(K_CARTO, d.cartoKey) ?: d.cartoKey,
+            mapLabels = prefs.getBoolean(K_MAP_LABELS, d.mapLabels)
         )
     }
         private set
@@ -188,8 +221,22 @@ class AppSettings(context: Context) {
             .putBoolean(K_LONG_RED, p.longRedReminder)
             .putBoolean(K_SPEED_CAM, p.speedCameras)
             .putBoolean(K_TOLL, p.tollGates)
+            .putBoolean(K_RAIL, p.railAlerts)
+            .putBoolean(K_SIGNAL_AHEAD, p.signalAhead)
+            .putBoolean(K_REST_AREA, p.restAreaAlerts)
+            .putBoolean(K_BUMP, p.bumpAlerts)
+            .putBoolean(K_EXIT, p.exitAlerts)
+            .putBoolean(K_OSM_MARKS, p.osmMarkings)
+            .putBoolean(K_ROUGH_ROAD, p.roughRoadAlerts)
+            .putBoolean(K_INCLINE, p.inclineAlerts)
+            .putBoolean(K_ROUNDABOUT, p.roundaboutAlerts)
+            .putBoolean(K_SCHOOL, p.schoolZoneAlerts)
+            .putBoolean(K_HAZARD, p.hazardAlerts)
+            .putFloat(K_VEH_H, p.vehicleHeightM)
             .putBoolean(K_ENGINE, p.engineAlerts)
             .putString(K_CAM_SRC, p.cameraSource)
+            .putString(K_CARTO, p.cartoKey)
+            .putBoolean(K_MAP_LABELS, p.mapLabels)
             .apply()
     }
 
@@ -229,7 +276,21 @@ class AppSettings(context: Context) {
         const val K_LONG_RED = "long_red_reminder"
         const val K_SPEED_CAM = "speed_cameras"
         const val K_TOLL = "toll_gates"
+        const val K_RAIL = "rail_alerts"
+        const val K_SIGNAL_AHEAD = "signal_ahead"
+        const val K_REST_AREA = "rest_area_alerts"
+        const val K_BUMP = "bump_alerts"
+        const val K_EXIT = "exit_alerts"
+        const val K_OSM_MARKS = "osm_markings"
+        const val K_ROUGH_ROAD = "rough_road_alerts"
+        const val K_INCLINE = "incline_alerts"
+        const val K_ROUNDABOUT = "roundabout_alerts"
+        const val K_SCHOOL = "school_zone_alerts"
+        const val K_HAZARD = "hazard_alerts"
+        const val K_VEH_H = "vehicle_height_m"
         const val K_ENGINE = "engine_alerts"
         const val K_CAM_SRC = "camera_source"
+        const val K_CARTO = "carto_key"
+        const val K_MAP_LABELS = "map_labels"
     }
 }

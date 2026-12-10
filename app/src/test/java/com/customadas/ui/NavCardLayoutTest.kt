@@ -21,5 +21,7 @@ class NavCardLayoutTest {
     fun clampedToRange() {
         assertEquals(NavCardLayout.MAX_W, NavCardLayout.maxWidthDp(2000f), 0f)
         assertEquals(NavCardLayout.MIN_W, NavCardLayout.maxWidthDp(400f), 0f)
+        // v1.12 (P0-1): koridor tengah ≥ 220 dp & kartu maks 320 dp agar tidak bertabrakan dengan banner FCW
+        assertTrue(NavCardLayout.MAX_W <= 320f && NavCardLayout.SPEED_HALF >= 110f)
     }
 }

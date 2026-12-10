@@ -46,8 +46,8 @@ android {
         // (VSFILE kamera F-Vision) lewat legacy external storage, sama seperti
         // F-Vision asli (targetSdk 26). APK ini sideload, bukan Play Store.
         targetSdk = 29
-        versionCode = 26
-        versionName = "1.10.0"
+        versionCode = 28
+        versionName = "1.17.0"
 
         ndk {
             // HANYA 32-bit! TS10s = Unisoc UIS7862 + library F-Vision hanya armeabi-v7a
@@ -127,6 +127,12 @@ android {
     androidResources {
         // Model TFLite & file .dat ADAS tidak boleh dikompres (dibaca via mmap/stream)
         noCompress += listOf("tflite", "dat")
+        // Rilis publik (-Plajur.publicRelease=true atau env LAJUR_PUBLIC_RELEASE=1): jangan bungkus aset ego pribadi
+        val publicRelease = (project.findProperty("lajur.publicRelease")?.toString()?.toBoolean() == true) ||
+            (System.getenv("LAJUR_PUBLIC_RELEASE") == "1")
+        if (publicRelease) {
+            ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!*ego_local.bin"
+        }
     }
 
     packaging {

@@ -93,11 +93,15 @@ class TollGateTest {
     fun tollGate_partsWithinLimit_lowPolyOneBox() {
         val f = ObjectShapes.INST_FLOATS
         val buf = FloatBuffer.allocate(128 * f)
-        val n = ObjectShapes.tollGate(buf, 0, 128, 0f, 100f, 1f, 0f, lit = true, lowPoly = false)
-        assertEquals(ObjectShapes.TOLL_PARTS, n)
+        // Lurus (uy = 0): kanopi & list biru digabung 1 kotak utuh → hemat 10 instance & bebas Z-fighting sambungan
+        val nStraight = ObjectShapes.tollGate(buf, 0, 128, 0f, 100f, 1f, 0f, lit = true, lowPoly = false)
+        assertEquals(ObjectShapes.TOLL_PARTS - (ObjectShapes.TOLL_LANES - 1) * 2, nStraight)
         var maxZ = 0f
-        for (i in 0 until n) maxZ = maxOf(maxZ, buf.get(i * f + 2) + buf.get(i * f + 5))
+        for (i in 0 until nStraight) maxZ = maxOf(maxZ, buf.get(i * f + 2) + buf.get(i * f + 5))
         assertTrue("kanopi di atas truk", maxZ > 6f)
+        // Menyerong: kanopi bertahap per lajur (TOLL_PARTS penuh) dengan selisih z 4 mm antar-segmen
+        val nSkew = ObjectShapes.tollGate(buf, 0, 128, 0f, 100f, 0.9f, -0.436f, lit = true, lowPoly = false)
+        assertEquals(ObjectShapes.TOLL_PARTS, nSkew)
         assertEquals(1, ObjectShapes.tollGate(buf, 0, 128, 0f, 100f, 1f, 0f, lit = false, lowPoly = true))
         assertEquals(10, ObjectShapes.tollGate(buf, 0, 10, 0f, 100f, 1f, 0f, lit = false, lowPoly = false))   // tidak lewat cap
     }

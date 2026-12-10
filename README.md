@@ -8,13 +8,13 @@
 
 [Features](#-features) · [Demo](#-demo) · [Quick start](#-quick-start) · [Architecture](#%EF%B8%8F-architecture) · [Roadmap](#%EF%B8%8F-roadmap) · [FAQ](#-faq)
 
-![Version](https://img.shields.io/badge/version-1.10.0-2f7bff?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.17.0-2f7bff?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white)
 ![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-555?style=flat-square)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white)
 ![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white)
 ![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white)
-![Tests](https://img.shields.io/badge/unit%20tests-262%20passing-success?style=flat-square)
+![Tests](https://img.shields.io/badge/unit%20tests-312%20passing-success?style=flat-square)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)
 
 **Turn an ordinary dashcam and an Android head unit into a live 3D driver assistant —<br>
@@ -65,16 +65,18 @@ where your lane is, where you're going, and what the weather is doing — all on
 
 | | | |
 |:---:|---|---|
-| 🚗 | **3D road view** | Cars, trucks, buses, motorbikes, pedestrians, and traffic lights on real OpenStreetMap roads. Chase or top-down camera, rounded models with distance LOD. |
+| 🚗 | **3D road view** | Custom Mazda 2 ego mesh + all 8 road object classes (distinct cars, box trucks, buses, cyan motorbikes, mint bicycles, pedestrians, PM 49/2014 overhead & standing traffic lights, rounded STOP signs) with contact shadows and distance LOD. **Oncoming vehicles** on 2-way roads render **front-facing with headlights on**. |
+| 🛣️ | **Full OSM Indonesia roads** | **1–12 multi-lane** roads (`lanes:forward`/`backward`, `width`, `lane_markings`), **flyover/underpass `layer` separation** (no bleed-through), **`surface` shading** (concrete tolls, asphalt, paving, unpaved), **Busway/BRT** terracotta lanes, **`turn:lanes`** asphalt arrows, **green cycleways & raised sidewalks**, **3D yellow-striped speed bumps**, bridges, tunnels with portals, steel railway crossings, toll gates, & exit signs. |
+| 🧭 | **Camera-assisted lane tracking** | Tracks which lane you're in (`1 / 2 / 3 / …`) by combining ADAS lane crossings (LDW) with GPS fallback, roundabout lock, and skipping busway lanes as default. |
 | 🎯 | **On-device detection** | YOLOv8n INT8 on the Mali-G52 GPU, Kalman tracking, distance and relative speed from one camera. |
-| 📐 | **Visual calibration** | The live dashcam picture in Settings with the horizon and 5–30 m lines from the values you are editing. Measure an object with a tape and Lajur fits the field of view and horizon for you. |
-| ⚠️ | **Collision & lane warnings** | FCW and LDW with spoken alerts, red/orange screen edges, and a big "REM!" (brake!) banner. |
-| 🧭 | **Navigation** | Address search, routing, turn cards with a "then …" preview, voice guidance; can mirror Google Maps / Waze. |
-| 🚦 | **Smart co-driver** | OSM speed limits, "the car ahead has moved off", traffic lights ("it's green", long red), speed cameras and toll gates ahead, rest reminders, incident clips, trip summaries. |
-| 🌧️ | **Live weather & lights** | Rain, drizzle, fog, overcast, thunderstorms, and snow on screen; headlights switch on at night or in tunnels. |
-| 🌓 | **Day / night** | Theme fades with the real sun position. |
-| 🪟 | **Card & widget** | Lives in the head unit's home-screen map card, plus a 4×2 widget. |
-| 🌡️ | **Thermal-aware** | Frame rate, detection rate, and 3D detail scale down as the unit heats up. |
+| 📐 | **Visual calibration** | Live dashcam picture in Settings with horizon and 5–30 m lines from the values you edit. Measure an object with a tape and Lajur fits the FOV and horizon for you. |
+| ⚠️ | **Zero-overlap HMI & warnings** | FCW and LDW with spoken alerts, red/orange screen edges, and a `"REM!"` banner that auto-dims `NavCard` so critical alerts never collide. Car-grade `≥ 52 dp` touch targets, LHT U-turn arrow, and distance-aware `ExitTag`. |
+| 🗺️ | **Navigation** | Address search, routing, turn cards with a `"then …"` preview, voice guidance; smooth Voyager map panel with bottom `QuickDestCard` (OSM or CARTO key); can mirror Google Maps / Waze. |
+| 🚦 | **Smart co-driver** | OSM speed limits, `"the car ahead has moved off"`, traffic lights (`"it's green"`, long red), speed cameras, toll gates, railway crossings, rest areas, **steep inclines (`≥ 8%`)**, **rough roads (`smoothness`)**, **roundabouts**, **school zones (active Mon–Sat 06:00–16:00)**, **hazard zones** (sharp curve / flood / landslide), and **`maxheight` clearance alerts** (`Off / 2.2 / 2.8 / 3.5 m`). |
+| 🌧️ | **Live weather & lights** | Rain, drizzle, fog, overcast, thunderstorms (sky-only non-glare lightning `≤ 12%`, Mali-G52 FP16-safe shader), and snow; headlights auto-enable at night/tunnels with a **`+15%` boost on unlit (`lit=no`) roads**. |
+| 🌓 | **Day / night** | Theme and ego body paint adapt smoothly to the real sun position (soft non-glare night paint). |
+| 🪟 | **Card & widget** | Lives in the head unit's home-screen map card (`719×465 dp`), plus a 4×2 widget. |
+| 🌡️ | **Thermal-aware** | Frame rate, detection rate, and decorative 3D layers (sidewalks, cycleways, `turn:lanes`) scale down automatically as the unit heats up (`lowPoly`). |
 | 🎞️ | **Record & replay** | Record sessions or datasets, replay them in-app, export annotated MP4 on a PC. |
 
 <p align="right"><a href="#top">back to top ↑</a></p>
@@ -83,38 +85,45 @@ where your lane is, where you're going, and what the weather is doing — all on
 
 <table>
 <tr>
-<td width="50%"><img src="docs/preview/v131_fcw_kritis_malam.png" alt="Collision warning"><br><sub><b>Forward-collision warning</b> — edge glow, banner, dashed distance tail</sub></td>
-<td width="50%"><img src="docs/preview/v131_ldw_kiri_siang_label.png" alt="Lane departure"><br><sub><b>Lane departure</b> — the crossed line pulses red</sub></td>
+<td width="50%"><img src="docs/preview/v117_katalog_8_kelas.png" alt="All 8 3D road object classes v1.17.0"><br><sub><b>All 8 3D road classes + ego Mazda 2 (v1.17.0)</b> — pedestrian, car, box truck, bus, cyan motorbike, mint bicycle, PM 49/2014 APILL & rounded STOP sign</sub></td>
+<td width="50%"><img src="docs/preview/v117_ui_hud_nav_siang.png" alt="Active navigation HUD v1.17.0"><br><sub><b>Active navigation HUD (v1.17.0)</b> — LHT U-turn arrow, ≥ 52 dp buttons, distance <code>ExitTag</code>, <code>LeadTag</code>, & bottom <code>QuickDestCard</code></sub></td>
 </tr>
 <tr>
-<td><img src="docs/preview/v17_hujan_malam.png" alt="Rain at night"><br><sub><b>Heavy rain at night</b> — headlight beams, glowing tail lights</sub></td>
-<td><img src="docs/preview/v12_night_over.png" alt="Speed limit"><br><sub><b>Over the limit</b> — sign from OpenStreetMap, speed turns red</sub></td>
+<td><img src="docs/preview/v117_arteri_jakarta_siang.png" alt="Indonesian urban arterial day"><br><sub><b>Indonesian urban arterial (day)</b> — Busway terracotta lane, <code>turn:lanes</code> arrows, green cycleway & concrete sidewalk</sub></td>
+<td><img src="docs/preview/v117_arteri_jakarta_malam.png" alt="Indonesian urban arterial night"><br><sub><b>Indonesian urban arterial (night)</b> — unlit (<code>lit=no</code>) +15% headlight boost & soft non-glare ego paint</sub></td>
 </tr>
 <tr>
-<td><img src="docs/preview/v110_tol_siang.png" alt="Toll gate"><br><sub><b>Toll gate ahead</b> — from OpenStreetMap, drawn across the road, spoken 500 m before</sub></td>
-<td><img src="docs/preview/v19_green_light_night.png" alt="Green light"><br><sub><b>"The light is green"</b> — when you are stopped and the light ahead turns green</sub></td>
+<td><img src="docs/preview/v113_oncoming_sheet.png" alt="Oncoming front-facing vehicles"><br><sub><b>Two-way oncoming vehicles</b> — 2-lane & 4+ lane LHT roads render oncoming traffic front-facing with headlights on</sub></td>
+<td><img src="docs/preview/v113_multilane_sheet.png" alt="Multi-lane OSM tracking"><br><sub><b>1–12 multi-lane OSM & lane tracking</b> — camera-assisted lane position (lane 1 / 2 / 3) with GPS fallback</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/preview/v110_kalibrasi.png" alt="Calibration preview"><br><sub><b>Camera calibration you can see</b> — default values read a car at 8 m as 22 m; after measuring, 8.1 m (illustration, synthetic road)</sub></td>
+<td><img src="docs/preview/v112_nav_fcw_malam.png" alt="Critical FCW night zero overlap"><br><sub><b>Critical collision warning (night)</b> — <code>NavCard</code> auto-dims so <code>REM!</code> never overlaps navigation</sub></td>
+<td><img src="docs/preview/v117_flyover_beton.png" alt="Concrete flyover layer separation"><br><sub><b>Concrete flyover (<code>layer=1</code>)</b> — 3-bucket layer rendering keeps lower roads from bleeding through</sub></td>
+</tr>
+<tr>
+<td><img src="docs/preview/v117_polisi_tidur_3d.png" alt="3D speed bumps"><br><sub><b>3D speed bumps</b> — yellow-striped asphalt bumps rendered from OSM <code>traffic_calming</code></sub></td>
+<td><img src="docs/preview/v110_kalibrasi.png" alt="Calibration preview"><br><sub><b>Visual camera calibration</b> — live horizon & 5–30 m lines; fits FOV & pitch from tape measurements</sub></td>
 </tr>
 </table>
 
 <details>
-<summary><b>More screenshots</b> (weather, settings, card mode, 3D models)</summary>
+<summary><b>More screenshots</b> (v1.17 Settings, tunnel, bridge, railway, toll gate, weather, card mode, OBD)</summary>
 <br>
 
 | | |
 |---|---|
-| <img src="docs/preview/v17_cuaca_semua.png" alt="All weather"> | <img src="docs/preview/v14_pengaturan_siang.png" alt="Settings"> |
-| All weather effects | Settings — 8 groups + search |
-| <img src="docs/preview/v13_card_night.png" alt="Card mode"> | <img src="docs/preview/v16_ego_siang.png" alt="3D models"> |
-| Home-screen card mode | 3D models: boxes vs rounded |
-| <img src="docs/preview/v15_g1_daftar_belokan_malam.png" alt="Turn list"> | <img src="docs/preview/v11_widget.png" alt="Widget"> |
-| Upcoming turns list | Home-screen widget |
-| <img src="docs/preview/v19_speed_camera_rain.png" alt="Speed camera"> | <img src="docs/preview/v19_check_engine_night.png" alt="Check engine"> |
-| Speed camera ahead, in the rain | OBD fault code warning |
-| <img src="docs/preview/v110_tol_malam.png" alt="Toll gate at night"> | <img src="docs/preview/v19_settings_obd_night.png" alt="OBD settings"> |
-| Toll gate at night | OBD engine data in Settings |
+| <img src="docs/preview/v117_ui_pengaturan_asisten.png" alt="Assistant settings v1.17.0"> | <img src="docs/preview/v112_terowongan_dalam.png" alt="3D tunnel with portals"> |
+| Settings — Assistant v1.17.0 (incline, rough road, school, hazard, `maxheight`) | 3D tunnel — 2.6 m walls + periodic overhead portal beams |
+| <img src="docs/preview/v112_kereta_siang.png" alt="3D railway crossing"> | <img src="docs/preview/v112_jembatan_siang.png" alt="3D bridge"> |
+| 3D railway crossing — steel rails, sleepers & red-white gates | 3D bridge with side guardrails |
+| <img src="docs/preview/v112_exit_tol_siang.png" alt="Toll exit sign"> | <img src="docs/preview/v110_tol_siang.png" alt="Toll gate day"> |
+| 3D toll exit sign + HUD `ExitTag` | 3D toll gate ahead (day) |
+| <img src="docs/preview/v110_tol_malam.png" alt="Toll gate night"> | <img src="docs/preview/v17_cuaca_semua.png" alt="All weather"> |
+| 3D toll gate at night | All live weather effects |
+| <img src="docs/preview/v13_card_night.png" alt="Card mode"> | <img src="docs/preview/v19_settings_obd_night.png" alt="OBD settings"> |
+| Home-screen card mode | OBD-II engine data in Settings |
+| <img src="docs/preview/v19_speed_camera_rain.png" alt="Speed camera"> | <img src="docs/preview/v11_widget.png" alt="Widget"> |
+| Speed camera ahead, in the rain | Home-screen 4×2 widget |
 
 Full gallery: [`docs/preview/galeri_ui.html`](docs/preview/galeri_ui.html) (open in a browser).
 
@@ -282,7 +291,7 @@ Camera frames never leave the head unit. The only outbound requests:
 
 | Service | Sends | When | Off switch |
 |---|---|---|---|
-| OpenStreetMap tiles / Overpass | Map area around the car | Fetching maps | Settings → OSM map |
+| OSM map tiles, or CARTO tiles if you enter your own key · Overpass (roads) | Map area around the car | Fetching maps | Settings → OSM map |
 | Nominatim / OSRM | Search text, start, destination | Searching / routing | Don't navigate |
 | Open-Meteo | Coordinates rounded to ±11 km | ≤ every 10 min | Settings → Internet weather |
 
@@ -300,7 +309,10 @@ No accounts, generic User-Agent. Trips, incidents, and recordings are stored on 
 - [x] Traffic lights ("the light is green"), OSM speed cameras, OBD engine data (temperature, RPM, battery, fault codes)
 - [x] Agent-guided setup ([`PROMPT.md`](PROMPT.md)), device probe and device list
 - [x] Toll gates from OSM, camera calibration with a live dashcam preview
-- [ ] Road test of v1.2.2 – v1.10.0 on the TS10s
+- [x] External HMI/3D/Mali-G52 audit hardening (`v1.12`): zero-overlap FCW/NavCard, `≥ 52 dp` touch targets, FP16-safe weather shader, Z-layer separation, contact shadows, PM 49/2014 traffic lights & LHT U-turn icon
+- [x] Multi-lane OSM roads (1–12 lanes, `lanes:forward`/`backward`, `width`), camera-assisted lane tracking, & front-facing oncoming vehicles with headlights (`v1.13`)
+- [x] Full Indonesian OSM road variables across 4 phases (`v1.14–v1.17`): flyover/underpass `layer`, concrete/asphalt/paving/unpaved `surface`, 3D speed bumps, Busway/BRT lanes, `turn:lanes` arrows, cycleways & sidewalks, `lit` night boost, roundabout lock, rough road & steep incline alerts, plus `cellv5` active school zones, hazards & `maxheight`
+- [ ] Road test of v1.2.2 – v1.17.0 on the TS10s
 - [ ] YOLO fine-tuned on Indonesian roads (motorbike-dense traffic, angkot)
 - [x] Any Android camera (Camera2) when there is no F-Vision dashcam: object detection only
 - [ ] Generic build: own lane detection, 64-bit

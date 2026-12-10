@@ -15,6 +15,10 @@ class RenderPaletteTest {
         c.blendToward(RenderPalette.DAY, 1f)
         assertArrayEquals(floatArrayOf(0.043f, 0.059f, 0.09f), RenderPalette.NIGHT.bg, 0f)
         assertArrayEquals(RenderPalette.DAY.bg, c.bg, 1e-6f)
+        assertArrayEquals(RenderPalette.DAY.wall, c.wall, 1e-6f)
+        assertArrayEquals(RenderPalette.DAY.railSteel, c.railSteel, 1e-6f)
+        assertArrayEquals(RenderPalette.DAY.egoPaint, c.egoPaint, 1e-6f)
+        assertTrue("cat ego malam diredupkan", RenderPalette.NIGHT.egoPaint[0] < RenderPalette.DAY.egoPaint[0])
         assertEquals(RenderPalette.DAY.fogEnd, c.fogEnd, 1e-4f)
     }
 

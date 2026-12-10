@@ -32,6 +32,12 @@ class MapRoads(cacheRoot: File) {
     val cameras = AtomicReference<CameraPoints?>(null)
     /** v1.10: gerbang tol OSM di sekitar ego (+ arah jalan untuk gambar 3D). */
     val tolls = AtomicReference<TollPoints?>(null)
+    /** v1.11: titik jalan OSM (lampu, zebra, kereta, polisi tidur, exit, rest area) di sekitar ego. */
+    val features = AtomicReference<FeaturePoints?>(null)
+    /** v1.11: ruas terowongan di sekitar ego (palet gelap + lampu mobil saat di dalamnya). */
+    val tunnels = AtomicReference<TunnelZones?>(null)
+    /** v1.13: segmen jalan OSM untuk map-matching 3D & pelacakan lajur aktif (1/2/3). */
+    val snapSegments = AtomicReference<RoadSnapSegments?>(null)
 
     @Volatile var status: String = "-"
         private set
@@ -48,13 +54,22 @@ class MapRoads(cacheRoot: File) {
             val dN = RoadGeometry.northM(lat, cur.originLat)
             val moved = dE * dE + dN * dN >= REBUILD_M * REBUILD_M
             val retry = pendingDownload && allowDownload && System.currentTimeMillis() - lastAttemptMs > RETRY_MS
-            if (!moved && !retry) return
+            if (!moved && !retry && !forceRebuild) return
         }
         if (!busy.compareAndSet(false, true)) return
+        forceRebuild = false
         exec.execute {
             try { rebuild(lat, lon, allowDownload) } catch (e: Exception) { Log.w(TAG, "rebuild gagal: $e") } finally { busy.set(false) }
         }
     }
+
+    /**
+     * v1.11: "Objek jalan dari peta" (Pengaturan → Tampilan). Mati = mesh tanpa zebra/rel/dinding & lebar menurut kelas
+     * (titik tetap dibangun untuk peringatan). Berubah → bangun ulang di update berikutnya.
+     */
+    @Volatile var markingsEnabled = true
+        set(v) { if (field != v) { field = v; forceRebuild = true } }
+    @Volatile private var forceRebuild = false
 
     @Volatile private var pendingDownload = false
     @Volatile private var lastAttemptMs = 0L
@@ -64,6 +79,7 @@ class MapRoads(cacheRoot: File) {
         val ways = ArrayList<RoadWay>()
         val cams = ArrayList<SpeedCam>()
         val tollList = ArrayList<TollGate>()
+        val feats = ArrayList<RoadFeature>()
         var missing = 0
         // unduhan dibatasi: maks 1 percobaan per 20 s (aturan pakai Overpass publik)
         val now = System.currentTimeMillis()
@@ -74,14 +90,21 @@ class MapRoads(cacheRoot: File) {
             val dl = mayDownload && !client.isCached(cell)
             if (dl) { lastAttemptMs = now; mayDownload = false }   // satu sel per siklus
             val w = client.load(cell, allowDownload = dl)
-            if (w == null) missing++ else { ways.addAll(w.ways); cams.addAll(w.cameras); tollList.addAll(w.tolls) }
+            if (w == null) missing++ else { ways.addAll(w.ways); cams.addAll(w.cameras); tollList.addAll(w.tolls); feats.addAll(w.features) }
         }
         pendingDownload = missing > 0 && allowDownload
-        val mesh = RoadGeometry.build(ways, lat, lon, RADIUS_M, MAX_VERTS, ++version)
+        val marks = if (markingsEnabled) feats.filter {
+            it.kind == FeatureKind.CROSSING || it.kind == FeatureKind.RAIL || it.kind == FeatureKind.BUMP
+        } else emptyList()
+        val drawWays = if (markingsEnabled) ways else ways.map { if (it.bridge || it.tunnel || it.lanes > 0) RoadWay(it.type, it.coords, it.maxFwd, it.maxBwd) else it }
+        val mesh = RoadGeometry.build(drawWays, lat, lon, RADIUS_M, MAX_VERTS, ++version, marks, drawLaneMarks = markingsEnabled)
         latest.set(mesh)
+        snapSegments.set(if (markingsEnabled) RoadSnapSegments.build(ways, lat, lon) else null)
         limits.set(LimitBuilder.build(ways, lat, lon, LIMIT_RADIUS_M))
         cameras.set(buildCameras(cams, lat, lon))
         tolls.set(buildTolls(tollList, ways, lat, lon))
+        features.set(FeaturePoints.build(feats, ways, lat, lon))
+        tunnels.set(TunnelZones.build(ways, lat, lon))
         status = "${ways.size} ruas · ${mesh.vertCount / 3} segitiga · terdekat ${mesh.nearestM.toInt()} m" +
             if (missing > 0) tr(" · $missing cells missing", " · $missing sel belum ada") else ""
         Log.i(TAG, "mesh v$version: $status")
@@ -127,8 +150,8 @@ class MapRoads(cacheRoot: File) {
         const val RADIUS_M = 600.0
         const val LIMIT_RADIUS_M = 400.0
         private val CELL_ORDER = listOf(0 to 0, 1 to 0, -1 to 0, 0 to 1, 0 to -1, 1 to 1, 1 to -1, -1 to 1, -1 to -1)
-        /** Kapasitas VBO jalan peta (verteks). 150k × 16 B = 2,4 MB. */
-        const val MAX_VERTS = 150_000
+        /** Kapasitas VBO jalan peta (verteks). 180k × 16 B = 2,88 MB. */
+        const val MAX_VERTS = 180_000
         private const val RETRY_MS = 20_000L
     }
 }

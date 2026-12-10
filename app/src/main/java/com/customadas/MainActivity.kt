@@ -50,6 +50,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.customadas.camera.CameraPreviewView
 import com.customadas.camera.FVisionCamera
 import com.customadas.fusion.WorldState
+import com.customadas.map.RoadGeometry
 import com.customadas.weather.Weather
 import com.customadas.weather.WeatherFx
 import com.customadas.render.BirdEyeView
@@ -148,10 +149,15 @@ class MainActivity : ComponentActivity() {
             var settingsPaused by remember { mutableStateOf(false) }
             var showCamera by remember { mutableStateOf(false) }
             var laneWidth by remember { mutableStateOf(-1f) }
+            // v1.12 (P0-3): rata-rata berjalan lebar lajur saat melaju lurus ≥ 30 km/h (Settings auto-pause saat jalan)
+            var avgLaneWidth by remember { mutableStateOf(-1f) }
+            var laneSamples by remember { mutableStateOf(0) }
             var calibTarget by remember { mutableStateOf<GroundFit.Target?>(null) }   // v1.10: kalibrasi jarak (Pengaturan)
             var mapPose by remember { mutableStateOf(MapPose()) }
             var dayTheme by remember { mutableStateOf(false) }
             var sunNight by remember { mutableStateOf(false) }
+            // v1.11: ego di ruas terowongan OSM → tema 3D malam + lampu mobil (seperti kamera gelap)
+            var inTunnel by remember { mutableStateOf(false) }
             var rainLabel by remember { mutableStateOf("") }
             var showNav by remember { mutableStateOf(false) }
             var navRoute by remember { mutableStateOf<Route?>(null) }
@@ -178,9 +184,13 @@ class MainActivity : ComponentActivity() {
                         val np = MapPose(q5(sp.lat), q5(sp.lon), kotlin.math.round(sp.bearingDeg))
                         if (np != mapPose) mapPose = np
                     }
+                    inTunnel = prefs.osmMarkings && sp.hasLocation && app.mapRoads.tunnels.get()?.let { t ->
+                        t.contains(RoadGeometry.eastM(sp.lon, t.originLon, t.originLat).toFloat(),
+                            RoadGeometry.northM(sp.lat, t.originLat).toFloat())
+                    } == true
                     // v1.7: lampu mobil (malam matahari / kamera gelap / manual) — 10 Hz, hysteresis di Headlights
                     birdEye.renderer.headlightsOn = app.headlights.update(System.currentTimeMillis(), prefs.headlightMode,
-                        sunNight, if (pipeline.demoMode) Float.NaN else pipeline.frameLuma)
+                        sunNight || inTunnel, if (pipeline.demoMode) Float.NaN else pipeline.frameLuma)
                     // v1.9.2: warna lampu lalu lintas terbaca → lampu terdekat di 3D (basi > 1 s / replay = tidak diketahui)
                     birdEye.renderer.trafficLightColor =
                         if (System.nanoTime() - pipeline.lightNs < 1_000_000_000L &&
@@ -202,7 +212,7 @@ class MainActivity : ComponentActivity() {
                             else -> SunCalc.isDay(System.currentTimeMillis(), sp.lat, sp.lon)
                         }
                         dayTheme = day
-                        birdEye.renderer.palette = if (day) RenderPalette.DAY else RenderPalette.NIGHT
+                        birdEye.renderer.palette = if (day && !inTunnel) RenderPalette.DAY else RenderPalette.NIGHT
                         val hot = level == ThermalMonitor.Level.HOT || level == ThermalMonitor.Level.CRITICAL
                         if (prefs.mapEnabled) {
                             birdEye.renderer.mapSource = app.mapRoads.latest
@@ -210,11 +220,19 @@ class MainActivity : ComponentActivity() {
                         } else birdEye.renderer.mapSource = null
                         // v1.10: gerbang tol 3D memakai data peta yang sama (diunduh hanya bila peta / asisten aktif)
                         birdEye.renderer.tollSource = if (prefs.tollGates) app.mapRoads.tolls else null
+                        // v1.11 / v1.13: zebra/rel/dinding/marka multi-lajur di mesh + tiang lampu, papan exit & map-matching lajur
+                        app.mapRoads.markingsEnabled = prefs.osmMarkings
+                        birdEye.renderer.featureSource = if (prefs.osmMarkings) app.mapRoads.features else null
+                        birdEye.renderer.snapSource = if (prefs.mapEnabled && prefs.osmMarkings) app.mapRoads.snapSegments else null
                     }
                     val world = pipeline.latestWorld.get()
                     hud = buildHud(world, showCamera, dayTheme).copy(weatherLabel = rainLabel)
                     navRoute = app.nav.route.get()
                     laneWidth = measureLaneWidth(world)
+                    if (laneWidth in 2.3f..4.8f && world.egoSpeedKmh >= 30f && world.ldwAlertState == 0) {
+                        avgLaneWidth = if (avgLaneWidth < 0f) laneWidth else avgLaneWidth + (laneWidth - avgLaneWidth) * 0.08f
+                        laneSamples++
+                    }
                     calibTarget = if (!showSettings) null else GroundFit.targetIndex(world.objects).let { i ->
                         if (i < 0) null else world.objects[i].let { o ->
                             fun r(v: Float) = Math.round(v * 1000f) / 1000f
@@ -263,6 +281,8 @@ class MainActivity : ComponentActivity() {
                         onResize = { dx -> mapFrac = (mapFrac + dx / widthPx).coerceIn(AppPrefs.MAP_W_MIN, AppPrefs.MAP_W_MAX) },
                         onResizeEnd = { setPrefs(app.settings.current.copy(mapWidthFrac = mapFrac)) },
                         northUp = northUp,
+                        cartoKey = app.settings.current.cartoKey,
+                        mapLabels = app.settings.current.mapLabels,
                         onToggleNorthUp = { northUp = !northUp; setPrefs(app.settings.current.copy(mapNorthUp = northUp)) },
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -389,7 +409,7 @@ class MainActivity : ComponentActivity() {
                         obdStatus = app.speed.obd.status.name + app.speed.obd.deviceName.let { if (it.isEmpty()) "" else " ($it)" },
                         obdStats = engineStats(),
                         liveLeadDistanceM = hud.leadDistanceM,
-                        liveLaneWidthM = laneWidth,
+                        liveLaneWidthM = if (laneWidth in 2.3f..4.8f) laneWidth else if (laneSamples >= 15) avgLaneWidth else -1f,
                         liveTarget = calibTarget,
                         frameRing = pipeline.ring,
                         onSave = { cal, adasCfg, prefs ->
@@ -589,6 +609,10 @@ class MainActivity : ComponentActivity() {
             // v1.3: dibulatkan 1/400 layar (±3 px) → recomposition hanya bila tag benar-benar bergeser
             leadFx = qf(birdEye.renderer.leadFx),
             leadFy = qf(birdEye.renderer.leadFy),
+            exitFx = qf(birdEye.renderer.exitFx),
+            exitFy = qf(birdEye.renderer.exitFy),
+            exitText = if (birdEye.renderer.exitFx.isNaN()) "" else birdEye.renderer.exitText,
+            exitDistM = if (birdEye.renderer.exitFx.isNaN()) 0 else birdEye.renderer.exitDistM,
             objectCount = world.objects.size,
             adasState = p.adas.state,
             verifyResult = p.adas.verifyResult,

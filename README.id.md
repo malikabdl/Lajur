@@ -8,13 +8,13 @@
 
 [Fitur](#-fitur) · [Demo](#-demo) · [Mulai cepat](#-mulai-cepat) · [Arsitektur](#%EF%B8%8F-arsitektur) · [Rencana](#%EF%B8%8F-rencana) · [Tanya jawab](#-tanya-jawab)
 
-![Versi](https://img.shields.io/badge/versi-1.10.0-2f7bff?style=flat-square)
+![Versi](https://img.shields.io/badge/versi-1.17.0-2f7bff?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white)
 ![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-555?style=flat-square)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white)
 ![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white)
 ![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white)
-![Test](https://img.shields.io/badge/unit%20test-262%20lulus-success?style=flat-square)
+![Test](https://img.shields.io/badge/unit%20test-312%20lulus-success?style=flat-square)
 ![License](https://img.shields.io/badge/lisensi-AGPL--3.0-blue?style=flat-square)
 
 **Ubah dashcam biasa dan head unit Android menjadi asisten mengemudi 3D —<br>
@@ -65,16 +65,18 @@ tujuan Anda, dan bagaimana cuacanya — semuanya diproses di perangkat, disetel 
 
 | | | |
 |:---:|---|---|
-| 🚗 | **Tampilan jalan 3D** | Mobil, truk, bus, motor, orang, dan lampu lalu lintas di jalan OpenStreetMap asli. Kamera tampak belakang atau atas, model sudut tumpul dengan LOD jarak. |
+| 🚗 | **Tampilan jalan 3D** | Mesh kustom ego Mazda 2 + seluruh 8 kelas objek jalan raya (mobil, truk boks, bus, motor cyan, sepeda hijau-mint, pejalan kaki, APILL overhead & tiang sesuai PM 49/2014, rambu STOP cakram tumpul) lengkap dengan bayangan kontak dan LOD jarak. **Kendaraan lawan arah** di jalan 2 arah otomatis tampil **menghadap depan dengan lampu utama menyala**. |
+| 🛣️ | **Variabel penuh OSM jalan Indonesia** | Jalan **multi-lajur 1–12 lajur** (`lanes:forward`/`backward`, `width`, `lane_markings`), **pemisahan `layer` flyover/underpass** (tanpa tembus jalan bawah), **permukaan `surface`** (beton tol, aspal, paving, tanah), **jalur Busway/TransJakarta** merah-terakota, **panah marka `turn:lanes`**, **jalur sepeda hijau & trotoar beton**, **polisi tidur 3D belang kuning**, jembatan, terowongan dengan balok portal, rel KAI baja, gerbang tol, & papan exit tol. |
+| 🧭 | **Pelacakan lajur berbantuan kamera** | Melacak posisi lajur ego (`lajur 1 / 2 / 3 / …`) memadukan garis lajur ADAS (LDW) + fallback GPS, penguncian bundaran, serta menghindari jalur busway sebagai lajur bawaan. |
 | 🎯 | **Deteksi di perangkat** | YOLOv8n INT8 di GPU Mali-G52, tracking Kalman, jarak & kecepatan relatif dari satu kamera. |
-| 📐 | **Kalibrasi yang terlihat** | Gambar dashcam langsung di Pengaturan dengan horizon dan garis 5–30 m dari nilai yang sedang diatur. Ukur satu objek pakai meteran, Lajur menghitung sudut pandang dan horizon sendiri. |
-| ⚠️ | **Peringatan tabrakan & lajur** | FCW dan LDW dengan suara, tepi layar merah/oranye, dan banner besar "REM!". |
-| 🧭 | **Navigasi** | Cari alamat, rute, kartu belokan dengan "lalu …", suara petunjuk; bisa mengikuti Google Maps / Waze. |
-| 🚦 | **Asisten pintar** | Batas kecepatan OSM, "mobil depan sudah jalan", lampu lalu lintas ("lampu sudah hijau", merah lama), kamera kecepatan & gerbang tol di depan, pengingat istirahat, rekam kejadian, ringkasan perjalanan. |
-| 🌧️ | **Cuaca & lampu langsung** | Hujan, gerimis, kabut, mendung, badai petir, dan salju di layar; lampu menyala saat malam atau di terowongan. |
-| 🌓 | **Siang / malam** | Tema berganti halus mengikuti posisi matahari. |
-| 🪟 | **Kartu & widget** | Tampil di kartu peta homescreen head unit, plus widget 4×2. |
-| 🌡️ | **Sadar suhu** | FPS, laju deteksi, dan detail 3D turun otomatis saat head unit panas. |
+| 📐 | **Kalibrasi yang terlihat** | Gambar dashcam langsung di Pengaturan dengan horizon dan garis 5–30 m dari nilai yang sedang diatur. Ukur satu objek pakai meteran, Lajur menghitung FOV dan horizon sendiri. |
+| ⚠️ | **HMI nol tabrakan & peringatan** | FCW dan LDW dengan suara, tepi layar merah/oranye, dan banner `"REM!"` yang meredupkan `NavCard` otomatis agar tidak pernah bertabrakan. Semua tombol sentuh `≥ 52 dp`, ikon putar balik LHT Indonesia, dan `ExitTag` berjarak anti-tumpang-tindih. |
+| 🗺️ | **Navigasi** | Cari alamat, rute, kartu belokan dengan `"lalu …"`, suara petunjuk; panel peta halus (Voyager/OSM atau key CARTO sendiri) dengan `QuickDestCard` di bawah; bisa mengikuti Google Maps / Waze. |
+| 🚦 | **Asisten pintar** | Batas kecepatan OSM, `"mobil depan sudah jalan"`, lampu lalu lintas (`"lampu sudah hijau"`, merah lama), kamera kecepatan, gerbang tol, perlintasan kereta, rest area, **turunan/tanjakan curam (`≥ 8%`)**, **jalan rusak (`smoothness`)**, **bundaran**, **zona sekolah (jam aktif Sen–Sab 06.00–16.00)**, **area rawan (`hazard`: tikungan tajam / banjir / longsor)**, dan **batas tinggi kolong `maxheight`** (`Mati / 2,2 / 2,8 / 3,5 m`). |
+| 🌧️ | **Cuaca & lampu langsung** | Hujan, gerimis, kabut, mendung, badai petir (kilat hanya di langit atas `≤ 12%`, shader aman FP16 Mali-G52), dan salju; lampu menyala otomatis saat malam/terowongan dengan **penguatan `+15%` di jalan tanpa PJU (`lit=no`)**. |
+| 🌓 | **Siang / malam** | Tema dan cat bodi ego beradaptasi halus mengikuti posisi matahari (cat malam lembut tanpa silau). |
+| 🪟 | **Kartu & widget** | Tampil di kartu peta homescreen head unit (`719×465 dp`), plus widget 4×2. |
+| 🌡️ | **Sadar suhu** | FPS, laju deteksi, dan lapisan 3D dekoratif (trotoar, jalur sepeda, panah `turn:lanes`) turun otomatis saat head unit panas (`lowPoly`). |
 | 🎞️ | **Rekam & putar ulang** | Rekam sesi atau dataset, putar ulang di app, ekspor MP4 beranotasi di PC. |
 
 <p align="right"><a href="#top">kembali ke atas ↑</a></p>
@@ -83,38 +85,45 @@ tujuan Anda, dan bagaimana cuacanya — semuanya diproses di perangkat, disetel 
 
 <table>
 <tr>
-<td width="50%"><img src="docs/preview/v131_fcw_kritis_malam.png" alt="Peringatan tabrakan"><br><sub><b>Peringatan tabrakan depan</b> — tepi menyala, banner, ekor jarak putus-putus</sub></td>
-<td width="50%"><img src="docs/preview/v131_ldw_kiri_siang_label.png" alt="Keluar lajur"><br><sub><b>Keluar lajur</b> — garis yang dilewati berkedip merah</sub></td>
+<td width="50%"><img src="docs/preview/v117_katalog_8_kelas.png" alt="Katalog lengkap 8 kelas objek 3D v1.17.0"><br><sub><b>Katalog 8 kelas objek 3D + ego Mazda 2 (v1.17.0)</b> — pejalan kaki, mobil, truk boks, bus, motor cyan, sepeda mint, APILL PM 49/2014 & rambu STOP</sub></td>
+<td width="50%"><img src="docs/preview/v117_ui_hud_nav_siang.png" alt="HUD navigasi aktif v1.17.0"><br><sub><b>HUD Navigasi aktif (v1.17.0)</b> — ikon putar balik LHT, tombol ≥ 52 dp, <code>ExitTag</code> berjarak, <code>LeadTag</code>, & <code>QuickDestCard</code> di bawah</sub></td>
 </tr>
 <tr>
-<td><img src="docs/preview/v17_hujan_malam.png" alt="Hujan malam"><br><sub><b>Hujan lebat malam</b> — sorot lampu depan, lampu belakang menyala</sub></td>
-<td><img src="docs/preview/v12_night_over.png" alt="Batas kecepatan"><br><sub><b>Lewat batas</b> — rambu dari OpenStreetMap, angka kecepatan merah</sub></td>
+<td><img src="docs/preview/v117_arteri_jakarta_siang.png" alt="Arteri Jakarta siang"><br><sub><b>Arteri kota Indonesia (siang)</b> — jalur Busway terakota, panah <code>turn:lanes</code>, jalur sepeda hijau & trotoar beton</sub></td>
+<td><img src="docs/preview/v117_arteri_jakarta_malam.png" alt="Arteri Jakarta malam"><br><sub><b>Arteri kota Indonesia (malam)</b> — penguatan lampu +15% di ruas tanpa PJU (<code>lit=no</code>) & cat ego malam lembut</sub></td>
 </tr>
 <tr>
-<td><img src="docs/preview/v110_tol_siang.png" alt="Gerbang tol"><br><sub><b>Gerbang tol di depan</b> — dari OpenStreetMap, digambar melintang jalan, diumumkan 500 m sebelumnya</sub></td>
-<td><img src="docs/preview/v19_green_light_night.png" alt="Lampu hijau"><br><sub><b>"Lampu sudah hijau"</b> — saat berhenti dan lampu di depan berganti hijau</sub></td>
+<td><img src="docs/preview/v113_oncoming_sheet.png" alt="Kendaraan lawan arah tampak depan"><br><sub><b>Kendaraan berlawanan arah</b> — jalan 2 arah (2 lajur & 4+ lajur LHT) tampil menghadap depan dengan lampu utama menyala</sub></td>
+<td><img src="docs/preview/v113_multilane_sheet.png" alt="Multi-lajur OSM"><br><sub><b>Multi-lajur 1–12 lajur OSM & pelacakan lajur</b> — posisi lajur 1 / 2 / 3 berbantuan kamera ADAS + fallback GPS</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/preview/v110_kalibrasi.png" alt="Pratinjau kalibrasi"><br><sub><b>Kalibrasi kamera yang terlihat</b> — nilai bawaan membaca mobil 8 m sebagai 22 m; setelah diukur, 8,1 m (ilustrasi, jalan sintetis)</sub></td>
+<td><img src="docs/preview/v112_nav_fcw_malam.png" alt="Peringatan tabrakan kritis malam"><br><sub><b>Peringatan tabrakan kritis (malam)</b> — <code>NavCard</code> meredup otomatis agar pil <code>REM!</code> tidak pernah bertabrakan</sub></td>
+<td><img src="docs/preview/v117_flyover_beton.png" alt="Flyover tol beton"><br><sub><b>Flyover tol beton (<code>layer=1</code>)</b> — pemisahan 3 tingkat kedalaman agar jalan bawah tidak menembus</sub></td>
+</tr>
+<tr>
+<td><img src="docs/preview/v117_polisi_tidur_3d.png" alt="Polisi tidur 3D"><br><sub><b>Polisi tidur 3D</b> — 3 strip kuning-amber melintang di aspal dari OSM <code>traffic_calming</code></sub></td>
+<td><img src="docs/preview/v110_kalibrasi.png" alt="Pratinjau kalibrasi"><br><sub><b>Kalibrasi kamera yang terlihat</b> — garis horizon & 5–30 m langsung; cocokkan FOV & pitch dari ukuran meteran</sub></td>
 </tr>
 </table>
 
 <details>
-<summary><b>Gambar lainnya</b> (cuaca, pengaturan, mode kartu, model 3D)</summary>
+<summary><b>Gambar lainnya</b> (Pengaturan v1.17, terowongan, jembatan, rel KAI, gerbang tol, cuaca, mode kartu, OBD)</summary>
 <br>
 
 | | |
 |---|---|
-| <img src="docs/preview/v17_cuaca_semua.png" alt="Semua cuaca"> | <img src="docs/preview/v14_pengaturan_siang.png" alt="Pengaturan"> |
-| Semua efek cuaca | Pengaturan — 8 grup + pencarian |
-| <img src="docs/preview/v13_card_night.png" alt="Mode kartu"> | <img src="docs/preview/v16_ego_siang.png" alt="Model 3D"> |
-| Mode kartu homescreen | Model 3D: kotak vs sudut tumpul |
-| <img src="docs/preview/v15_g1_daftar_belokan_malam.png" alt="Daftar belokan"> | <img src="docs/preview/v11_widget.png" alt="Widget"> |
-| Daftar belokan berikutnya | Widget homescreen |
-| <img src="docs/preview/v19_speed_camera_rain.png" alt="Kamera kecepatan"> | <img src="docs/preview/v19_check_engine_night.png" alt="Periksa mesin"> |
-| Kamera kecepatan di depan, saat hujan | Peringatan kode kerusakan OBD |
-| <img src="docs/preview/v110_tol_malam.png" alt="Gerbang tol malam"> | <img src="docs/preview/v19_settings_obd_night.png" alt="Pengaturan OBD"> |
-| Gerbang tol malam hari | Data mesin OBD di Pengaturan |
+| <img src="docs/preview/v117_ui_pengaturan_asisten.png" alt="Pengaturan Asisten v1.17.0"> | <img src="docs/preview/v112_terowongan_dalam.png" alt="Terowongan 3D"> |
+| Pengaturan — Asisten v1.17.0 (turunan curam, jalan rusak, sekolah, hazard, `maxheight`) | Terowongan 3D — dinding 2,6 m + balok portal atas berkala |
+| <img src="docs/preview/v112_kereta_siang.png" alt="Perlintasan kereta 3D"> | <img src="docs/preview/v112_jembatan_siang.png" alt="Jembatan 3D"> |
+| Perlintasan rel kereta api KAI 3D — rel baja, bantalan & palang merah-putih | Jembatan 3D dengan pembatas tepi |
+| <img src="docs/preview/v112_exit_tol_siang.png" alt="Papan Exit Tol 3D"> | <img src="docs/preview/v110_tol_siang.png" alt="Gerbang tol siang"> |
+| Papan Exit Tol 3D + pil HUD `ExitTag` | Gerbang tol 3D di depan (siang) |
+| <img src="docs/preview/v110_tol_malam.png" alt="Gerbang tol malam"> | <img src="docs/preview/v17_cuaca_semua.png" alt="Semua cuaca"> |
+| Gerbang tol malam hari | Semua efek cuaca langsung |
+| <img src="docs/preview/v13_card_night.png" alt="Mode kartu"> | <img src="docs/preview/v19_settings_obd_night.png" alt="Pengaturan OBD"> |
+| Mode kartu homescreen | Data mesin OBD-II di Pengaturan |
+| <img src="docs/preview/v19_speed_camera_rain.png" alt="Kamera kecepatan"> | <img src="docs/preview/v11_widget.png" alt="Widget"> |
+| Kamera kecepatan di depan, saat hujan | Widget homescreen 4×2 |
 
 Galeri lengkap: [`docs/preview/galeri_ui.html`](docs/preview/galeri_ui.html) (buka di browser).
 
@@ -283,7 +292,7 @@ Gambar kamera tidak pernah keluar dari head unit. Permintaan keluar hanya:
 
 | Layanan | Yang dikirim | Kapan | Cara mematikan |
 |---|---|---|---|
-| Tile OpenStreetMap / Overpass | Area peta di sekitar mobil | Saat mengambil peta | Pengaturan → Peta OSM |
+| Tile peta OSM, atau CARTO bila Anda mengisi key sendiri · Overpass (jalan) | Area peta di sekitar mobil | Saat mengambil peta | Pengaturan → Peta OSM |
 | Nominatim / OSRM | Teks pencarian, posisi awal, tujuan | Saat mencari / membuat rute | Tidak memakai navigasi |
 | Open-Meteo | Koordinat dibulatkan ±11 km | Paling sering tiap 10 menit | Pengaturan → Cuaca internet |
 
@@ -301,7 +310,10 @@ Tanpa akun, User-Agent generik. Perjalanan, kejadian, dan rekaman hanya disimpan
 - [x] Lampu lalu lintas ("lampu sudah hijau"), kamera kecepatan OSM, data mesin OBD (suhu, RPM, aki, kode kerusakan)
 - [x] Setup dipandu agent ([`PROMPT.id.md`](PROMPT.id.md)), pemeriksaan perangkat, dan daftar perangkat
 - [x] Gerbang tol dari OSM, kalibrasi kamera dengan pratinjau dashcam langsung
-- [ ] Uji jalan v1.2.2 – v1.10.0 di TS10s
+- [x] Pembenahan audit eksternal HMI/3D/Mali-G52 (`v1.12`): FCW/NavCard nol tabrakan, tombol sentuh `≥ 52 dp`, shader cuaca aman FP16, pemisahan Z-layer, bayangan kontak, APILL PM 49/2014 & ikon putar balik LHT
+- [x] Jalan multi-lajur OSM (1–12 lajur, `lanes:forward`/`backward`, `width`), pelacakan lajur berbantuan kamera, & kendaraan lawan arah tampak depan dengan lampu utama (`v1.13`)
+- [x] Dukungan penuh variabel OSM jalan Indonesia 4 fase (`v1.14–v1.17`): `layer` flyover/underpass, `surface` beton/aspal/paving/tanah, polisi tidur 3D, jalur Busway/BRT, panah `turn:lanes`, jalur sepeda & trotoar, `lit` penguatan lampu malam, kunci bundaran, peringatan jalan rusak & turunan curam, serta `cellv5` zona sekolah jam aktif, area rawan & `maxheight`
+- [ ] Uji jalan v1.2.2 – v1.17.0 di TS10s
 - [ ] YOLO di-fine-tune untuk jalan Indonesia (motor padat, angkot)
 - [x] Kamera Android apa pun (Camera2) bila tidak ada dashcam F-Vision: deteksi objek saja
 - [ ] Versi umum: deteksi lajur sendiri, 64-bit
