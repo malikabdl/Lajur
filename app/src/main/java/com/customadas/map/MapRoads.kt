@@ -80,6 +80,7 @@ class MapRoads(cacheRoot: File) {
         val cams = ArrayList<SpeedCam>()
         val tollList = ArrayList<TollGate>()
         val feats = ArrayList<RoadFeature>()
+        val waterList = ArrayList<DoubleArray>()
         var missing = 0
         // unduhan dibatasi: maks 1 percobaan per 20 s (aturan pakai Overpass publik)
         val now = System.currentTimeMillis()
@@ -90,14 +91,18 @@ class MapRoads(cacheRoot: File) {
             val dl = mayDownload && !client.isCached(cell)
             if (dl) { lastAttemptMs = now; mayDownload = false }   // satu sel per siklus
             val w = client.load(cell, allowDownload = dl)
-            if (w == null) missing++ else { ways.addAll(w.ways); cams.addAll(w.cameras); tollList.addAll(w.tolls); feats.addAll(w.features) }
+            if (w == null) missing++ else {
+                ways.addAll(w.ways); cams.addAll(w.cameras); tollList.addAll(w.tolls)
+                feats.addAll(w.features); waterList.addAll(w.waterways)
+            }
         }
         pendingDownload = missing > 0 && allowDownload
         val marks = if (markingsEnabled) feats.filter {
-            it.kind == FeatureKind.CROSSING || it.kind == FeatureKind.RAIL || it.kind == FeatureKind.BUMP
+            it.kind == FeatureKind.CROSSING || it.kind == FeatureKind.RAIL || it.kind == FeatureKind.BUMP || it.kind == FeatureKind.SCHOOL
         } else emptyList()
         val drawWays = if (markingsEnabled) ways else ways.map { if (it.bridge || it.tunnel || it.lanes > 0) RoadWay(it.type, it.coords, it.maxFwd, it.maxBwd) else it }
-        val mesh = RoadGeometry.build(drawWays, lat, lon, RADIUS_M, MAX_VERTS, ++version, marks, drawLaneMarks = markingsEnabled)
+        val mesh = RoadGeometry.build(drawWays, lat, lon, RADIUS_M, MAX_VERTS, ++version, marks, drawLaneMarks = markingsEnabled,
+            waterways = if (markingsEnabled) waterList else emptyList())
         latest.set(mesh)
         snapSegments.set(if (markingsEnabled) RoadSnapSegments.build(ways, lat, lon) else null)
         limits.set(LimitBuilder.build(ways, lat, lon, LIMIT_RADIUS_M))

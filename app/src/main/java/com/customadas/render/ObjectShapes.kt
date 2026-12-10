@@ -459,6 +459,120 @@ object ObjectShapes {
     const val EXIT_PANEL_Z = 5.4f
     const val EXIT_PANEL_H = 1.6f
     const val EXIT_PANEL_W = 4.6f
+    // ---- v1.18: 5 objek 3D baru (ZoSS sekolah, ETLE, Rest Area biru, Hazard, Portal maxheight) ----
+    const val SCHOOL_PARTS = 5
+    const val CAMERA_PARTS = 8
+    const val REST_PARTS = 7
+    const val HAZARD_PARTS = 5
+    const val HEIGHT_PARTS = 11
+
+    /** v1.18: rambu kuning Zona Selamat Sekolah (tiang + papan kuning + 2 figur anak menyeberang) di luar tepi jalan. */
+    fun schoolSign(
+        buf: FloatBuffer, n0: Int, cap: Int, px: Float, py: Float, lowPoly: Boolean,
+        fade: Float = 0f, bgR: Float = 0f, bgG: Float = 0f, bgB: Float = 0f
+    ): Int {
+        fun m(c: Float, bg: Float) = c + (bg - c) * fade
+        val yr = m(0.96f, bgR); val yg = m(0.78f, bgG); val yb = m(0.10f, bgB)
+        if (lowPoly) return box(buf, n0, cap, px, py, 0f, 0.70f, 0.12f, 2.8f, yr, yg, yb)
+        var n = n0
+        n = box(buf, n, cap, px, py, 0f, 0.09f, 0.09f, 2.55f, m(POLE, bgR), m(POLE, bgG), m(POLE, bgB))
+        n = box(buf, n, cap, px, py - 0.02f, 2.25f, 0.82f, 0.07f, 0.82f, m(0.14f, bgR), m(0.14f, bgG), m(0.16f, bgB))
+        n = box(buf, n, cap, px, py - 0.06f, 2.31f, 0.70f, 0.04f, 0.70f, yr, yg, yb)
+        val dr = m(0.10f, bgR); val dg = m(0.10f, bgG); val db = m(0.12f, bgB)
+        n = box(buf, n, cap, px - 0.10f, py - 0.09f, 2.46f, 0.12f, 0.03f, 0.34f, dr, dg, db)
+        n = box(buf, n, cap, px + 0.10f, py - 0.09f, 2.46f, 0.10f, 0.03f, 0.28f, dr, dg, db)
+        return n
+    }
+
+    /** v1.18: gantry kamera kecepatan / ETLE di luar tepi kiri dengan 2 unit kamera + LED merah di atas lajur. */
+    fun speedCamera(
+        buf: FloatBuffer, n0: Int, cap: Int, cx: Float, cy: Float, halfRoad: Float, lowPoly: Boolean,
+        fade: Float = 0f, bgR: Float = 0f, bgG: Float = 0f, bgB: Float = 0f
+    ): Int {
+        fun m(c: Float, bg: Float) = c + (bg - c) * fade
+        val pr = m(POLE, bgR); val pg = m(POLE, bgG); val pb = m(POLE, bgB)
+        val poleX = cx - halfRoad - 1.1f
+        val armW = (halfRoad * 1.55f + 1.4f).coerceIn(5.5f, 9.5f)
+        if (lowPoly) return box(buf, n0, cap, poleX, cy, 0f, 0.28f, 0.28f, 5.1f, pr, pg, pb)
+        var n = n0
+        n = box(buf, n, cap, poleX, cy, 0f, 0.24f, 0.24f, 5.10f, pr, pg, pb)
+        n = box(buf, n, cap, poleX + armW / 2f, cy, 4.90f, armW, 0.20f, 0.22f, pr, pg, pb)
+        val wr = m(0.94f, bgR); val wg = m(0.95f, bgG); val wb = m(0.97f, bgB)
+        val lr = m(0.10f, bgR); val lg = m(0.12f, bgG); val lb = m(0.16f, bgB)
+        val rr = m(0.98f, bgR); val rg = m(0.20f, bgG); val rb = m(0.18f, bgB)
+        for (k in 0 until 2) {
+            val camX = poleX + armW * (if (k == 0) 0.42f else 0.80f)
+            n = box(buf, n, cap, camX, cy - 0.16f, 4.42f, 0.50f, 0.58f, 0.40f, wr, wg, wb)
+            n = box(buf, n, cap, camX, cy - 0.46f, 4.48f, 0.24f, 0.08f, 0.22f, lr, lg, lb)
+            n = box(buf, n, cap, camX + 0.18f, cy - 0.46f, 4.54f, 0.10f, 0.06f, 0.10f, rr, rg, rb)
+        }
+        return n
+    }
+
+    /** v1.18: papan biru Rest Area Tol Indonesia di tepi kiri (pasangan exitSign hijau) dengan 3 blok ikon putih. */
+    fun restSign(
+        buf: FloatBuffer, n0: Int, cap: Int, cx: Float, cy: Float, halfRoad: Float, lowPoly: Boolean,
+        fade: Float = 0f, bgR: Float = 0f, bgG: Float = 0f, bgB: Float = 0f
+    ): Int {
+        fun m(c: Float, bg: Float) = c + (bg - c) * fade
+        val poleX = cx - halfRoad - 0.95f
+        val panelX = poleX + 1.75f
+        val br = m(0.08f, bgR); val bg2 = m(0.36f, bgG); val bb = m(0.78f, bgB)
+        if (lowPoly) return box(buf, n0, cap, panelX, cy, 3.4f, 3.6f, 0.18f, 1.45f, br, bg2, bb)
+        var n = n0
+        n = box(buf, n, cap, poleX, cy, 0f, 0.22f, 0.22f, 4.40f, m(POLE, bgR), m(POLE, bgG), m(POLE, bgB))
+        n = box(buf, n, cap, panelX, cy, 3.35f, 3.60f, 0.14f, 1.45f, br, bg2, bb)
+        val wr = m(0.96f, bgR); val wg = m(0.97f, bgG); val wb = m(0.99f, bgB)
+        n = box(buf, n, cap, panelX, cy - 0.08f, 4.36f, 3.10f, 0.04f, 0.14f, wr, wg, wb)
+        n = box(buf, n, cap, panelX, cy - 0.08f, 4.02f, 2.55f, 0.04f, 0.12f, wr, wg, wb)
+        for (k in -1..1) {
+            n = box(buf, n, cap, panelX + k * 0.90f, cy - 0.08f, 3.48f, 0.42f, 0.04f, 0.38f, wr, wg, wb)
+        }
+        return n
+    }
+
+    /** v1.18: rambu peringatan kuning tanda seru (!) untuk area rawan (HAZARD) di luar tepi jalan. */
+    fun hazardSign(
+        buf: FloatBuffer, n0: Int, cap: Int, px: Float, py: Float, lowPoly: Boolean,
+        fade: Float = 0f, bgR: Float = 0f, bgG: Float = 0f, bgB: Float = 0f
+    ): Int {
+        fun m(c: Float, bg: Float) = c + (bg - c) * fade
+        val yr = m(0.98f, bgR); val yg = m(0.80f, bgG); val yb = m(0.10f, bgB)
+        if (lowPoly) return box(buf, n0, cap, px, py, 0f, 0.78f, 0.12f, 2.9f, yr, yg, yb)
+        var n = n0
+        n = box(buf, n, cap, px, py, 0f, 0.10f, 0.10f, 2.85f, m(POLE, bgR), m(POLE, bgG), m(POLE, bgB))
+        val dr = m(0.12f, bgR); val dg = m(0.12f, bgG); val db = m(0.14f, bgB)
+        n = box(buf, n, cap, px, py - 0.02f, 2.40f, 0.92f, 0.08f, 0.92f, dr, dg, db)
+        n = box(buf, n, cap, px, py - 0.06f, 2.46f, 0.80f, 0.04f, 0.80f, yr, yg, yb)
+        n = box(buf, n, cap, px, py - 0.09f, 2.78f, 0.12f, 0.03f, 0.34f, dr, dg, db)
+        n = box(buf, n, cap, px, py - 0.09f, 2.58f, 0.12f, 0.03f, 0.12f, dr, dg, db)
+        return n
+    }
+
+    /** v1.18: portal batas tinggi kolong (maxheight) belang kuning-hitam + rambu bundar di tengah palang. */
+    fun heightPortal(
+        buf: FloatBuffer, n0: Int, cap: Int, cx: Float, cy: Float, halfRoad: Float, maxHeightM: Float, lowPoly: Boolean,
+        fade: Float = 0f, bgR: Float = 0f, bgG: Float = 0f, bgB: Float = 0f
+    ): Int {
+        fun m(c: Float, bg: Float) = c + (bg - c) * fade
+        val zBar = maxHeightM.coerceIn(2.2f, 5.2f)
+        val span = (halfRoad + 0.65f) * 2f
+        val yr = m(0.96f, bgR); val yg = m(0.78f, bgG); val yb = m(0.10f, bgB)
+        if (lowPoly) return box(buf, n0, cap, cx, cy, zBar, span, 0.24f, 0.42f, yr, yg, yb)
+        var n = n0
+        val pr = m(POLE, bgR); val pg = m(POLE, bgG); val pb = m(POLE, bgB)
+        n = box(buf, n, cap, cx - halfRoad - 0.55f, cy, 0f, 0.26f, 0.26f, zBar + 0.35f, pr, pg, pb)
+        n = box(buf, n, cap, cx + halfRoad + 0.55f, cy, 0f, 0.26f, 0.26f, zBar + 0.35f, pr, pg, pb)
+        n = box(buf, n, cap, cx, cy, zBar, span, 0.24f, 0.40f, yr, yg, yb)
+        val dr = m(0.12f, bgR); val dg = m(0.12f, bgG); val db = m(0.14f, bgB)
+        for (k in -2..2) {
+            if (k == 0) continue
+            n = box(buf, n, cap, cx + k * (halfRoad * 0.42f), cy - 0.13f, zBar, 0.44f, 0.04f, 0.40f, dr, dg, db)
+        }
+        n = box(buf, n, cap, cx, cy - 0.15f, zBar - 0.22f, 0.86f, 0.06f, 0.86f, m(0.88f, bgR), m(0.18f, bgG), m(0.16f, bgB))
+        n = box(buf, n, cap, cx, cy - 0.19f, zBar - 0.12f, 0.64f, 0.04f, 0.64f, m(0.96f, bgR), m(0.96f, bgG), m(0.98f, bgB))
+        return n
+    }
 
     /**
      * Perlintasan kereta di jarak [cy]: di kedua tepi jalan (± [halfRoad] + 1 m) tiang abu, kotak lampu hitam dengan

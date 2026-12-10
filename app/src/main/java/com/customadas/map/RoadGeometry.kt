@@ -39,7 +39,9 @@ class RoadWay(
     val steepIncline: Byte = 0,
     val tollRoad: Boolean = false,
     /** v1.17: batas tinggi kolong OSM `maxheight` (meter; 0 = tidak ada). */
-    val maxHeightM: Float = 0f
+    val maxHeightM: Float = 0f,
+    /** v1.18: gaya jembatan (`RoadGeometry.BRIDGE_*`: none / concrete / viaduct / arch). */
+    val bridgeStyle: Byte = RoadGeometry.BRIDGE_NONE
 ) {
     val nodeCount: Int get() = coords.size / 2
 }
@@ -78,7 +80,15 @@ class RoadMesh(
     /** v1.15: lapisan dekoratif perkotaan (busway | jalur sepeda | trotoar, antara rel dan dinding; dilewati saat lowPoly). */
     val busStart: Int = wallStart,
     val cycleStart: Int = wallStart,
-    val sidewalkStart: Int = wallStart
+    val sidewalkStart: Int = wallStart,
+    /** v1.18: awal karpet merah ZoSS (Zona Selamat Sekolah, antara zebra [markStart] dan [bumpStart]). */
+    val zossStart: Int = bumpStart,
+    /** v1.18: awal guiding block kuning trotoar (setelah trotoar+kanstin, sebelum sungai). */
+    val guideStart: Int = wallStart,
+    /** v1.18: awal pita sungai biru di bawah jembatan (sebelum dinding). */
+    val waterStart: Int = wallStart,
+    /** v1.18: awal lampu LED putih-hangat terowongan & kepala lampu PJU flyover (setelah dinding). */
+    val ledStart: Int = vertCount
 )
 
 /**
@@ -215,8 +225,8 @@ object RoadGeometry {
         "secondary" -> 7f
         "tertiary" -> 6f
         "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link" -> 5f
-        "residential", "unclassified", "living_street" -> 5f
-        "service" -> 3.5f
+        "residential", "unclassified" -> 5f
+        "living_street", "service", "busway" -> 3.5f
         else -> 0f
     }
 
@@ -235,7 +245,9 @@ object RoadGeometry {
         /** v1.11: penyeberangan & perlintasan kereta → marka zebra / rel melintang di atas jalan. */
         marks: List<RoadFeature> = emptyList(),
         /** v1.13: gambar marka pembagi multi-lajur (putus-putus & pemisah ganda 2 arah) dalam radius 250 m. */
-        drawLaneMarks: Boolean = false
+        drawLaneMarks: Boolean = false,
+        /** v1.18: garis sungai/kanal OSM (`waterway=river|canal`) untuk jembatan sungai 3D. */
+        waterways: List<DoubleArray> = emptyList()
     ): RoadMesh {
         val out = FloatArray(maxVerts * FLOATS_PER_VERT)
         val w = Writer(out, maxVerts)
@@ -304,12 +316,16 @@ object RoadGeometry {
                 }
             }
         }
-        // v1.11 / v1.14: zebra (putih) → polisi tidur 3D (kuning belang) → rel (baja terang + ballast) → dekoratif → dinding
+        // v1.11 / v1.14 / v1.18: zebra (putih) → karpet ZoSS (merah) → polisi tidur & garis kejut (kuning) → rel → dekoratif → dinding
         val markStart = w.count
         val r2m = (radiusM * radiusM).toFloat()
         for (m in marks) if (m.kind == FeatureKind.CROSSING) crossingAt(w, m, originLat, originLon, xs, ws, r2m, rail = false)
+        val zossStart = w.count
+        val r2z = (ZOSS_RADIUS_M * ZOSS_RADIUS_M)
+        for (m in marks) if (m.kind == FeatureKind.SCHOOL) zossAt(w, m, originLat, originLon, xs, ws, r2z, carpetOnly = true)
         val bumpStart = w.count
         for (m in marks) if (m.kind == FeatureKind.BUMP) bumpAt(w, m, originLat, originLon, xs, ws, r2m)
+        for (m in marks) if (m.kind == FeatureKind.SCHOOL) zossAt(w, m, originLat, originLon, xs, ws, r2z, carpetOnly = false)
         val railStart = w.count
         for (m in marks) if (m.kind == FeatureKind.RAIL) crossingAt(w, m, originLat, originLon, xs, ws, r2m, rail = true)
         // v1.15: jalur khusus busway/BRT → jalur sepeda → trotoar (radius 200 m, anggaran di bawah dinding)
@@ -341,17 +357,71 @@ object RoadGeometry {
                 if (mask != 0) {
                     val extra = if (kinds[k].cyclewayMask != 0) 1.35f else 0.25f
                     sideStrips(w, xs[k], ws[k] / 2f + extra, 0.95f, mask, Z_SIDEWALK, 0.96f, dr2, decorBudget)
+                    // v1.18: kanstin belang hitam-putih khas trotoar Indonesia di bibir dalam trotoar (0 draw call tambahan)
+                    paintedKerb(w, xs[k], ws[k] / 2f + extra - 0.06f, mask, dr2, decorBudget)
+                }
+            }
+        }
+        val guideStart = w.count
+        if (drawLaneMarks) {
+            for (k in xs.indices) {
+                if (w.count >= decorBudget) break
+                val mask = kinds[k].sidewalkMask
+                if (mask != 0) {
+                    val extra = if (kinds[k].cyclewayMask != 0) 1.35f else 0.25f
+                    // v1.18: guiding block kuning tunanetra di tengah trotoar
+                    sideStrips(w, xs[k], ws[k] / 2f + extra + 0.34f, 0.28f, mask, Z_SIDEWALK + 0.005f, 1.0f, dr2, decorBudget)
+                }
+            }
+        }
+        // v1.18: pita sungai/kanal biru lembut di bawah jembatan (radius 200 m)
+        val waterStart = w.count
+        val wwLocal = ArrayList<FloatArray>(waterways.size)
+        if (drawLaneMarks && waterways.isNotEmpty()) {
+            val wr2 = DECOR_RADIUS_M * DECOR_RADIUS_M
+            for (wc in waterways) {
+                if (w.count >= decorBudget) break
+                val n = wc.size / 2
+                if (n < 2) continue
+                val p = FloatArray(n * 2)
+                var near = false
+                for (i in 0 until n) {
+                    val px = eastM(wc[2 * i + 1], originLon, originLat).toFloat()
+                    val py = northM(wc[2 * i], originLat).toFloat()
+                    p[2 * i] = px; p[2 * i + 1] = py
+                    if (px * px + py * py <= wr2) near = true
+                }
+                if (near) {
+                    wwLocal.add(p)
+                    segments(w, p, 14f, Z_WATER, shade = 1.0f)
                 }
             }
         }
         val wallStart = w.count
         val wFirst = ArrayList<Int>(); val wCount = ArrayList<Int>(); val wLines = ArrayList<FloatArray>(); val wHalf = ArrayList<Float>()
+        val ledIdx = ArrayList<Int>()
         for (k in xs.indices) {
             val way = kinds[k]
-            if (!way.tunnel && !way.bridge) continue
+            val elevated = way.bridge || way.layer > 0
+            if (!way.tunnel && !elevated) continue
             val f = w.count
-            walls(w, xs[k], ws[k], if (way.tunnel) TUNNEL_WALL_M else BRIDGE_WALL_M)
-            if (w.count > f) { wFirst.add(f); wCount.add(w.count - f); wLines.add(xs[k]); wHalf.add(ws[k] / 2f) }
+            val style = when {
+                way.tunnel -> BRIDGE_NONE
+                way.bridgeStyle == BRIDGE_ARCH || (way.bridge && crossesWater(xs[k], wwLocal)) -> BRIDGE_ARCH
+                way.bridgeStyle == BRIDGE_VIADUCT || way.layer > 0 -> BRIDGE_VIADUCT
+                else -> BRIDGE_CONCRETE
+            }
+            walls(w, xs[k], ws[k], way.tunnel, style)
+            if (w.count > f) {
+                wFirst.add(f); wCount.add(w.count - f); wLines.add(xs[k]); wHalf.add(ws[k] / 2f)
+                if (way.tunnel || style == BRIDGE_VIADUCT) ledIdx.add(k)
+            }
+        }
+        // v1.18: lampu LED putih-hangat terowongan & kap lampu PJU flyover (1 draw call)
+        val ledStart = w.count
+        for (k in ledIdx) {
+            val way = kinds[k]
+            if (way.tunnel) tunnelLeds(w, xs[k], ws[k]) else flyoverLamps(w, xs[k], ws[k])
         }
         val wallWays = if (wFirst.isEmpty()) WallWays.EMPTY
         else WallWays(wFirst.toIntArray(), wCount.toIntArray(), wLines.toTypedArray(), wHalf.toFloatArray())
@@ -362,7 +432,8 @@ object RoadGeometry {
             if (d < nearest) { nearest = d; nearestHalfW = ws[k] / 2f }
         }
         return RoadMesh(originLat, originLon, out, w.count, edgeVerts, version, nearest, markStart, railStart, wallStart,
-            wallWays, nearestHalfW, laneMarkStart, bumpStart, buckets, busStart, cycleStart, sidewalkStart)
+            wallWays, nearestHalfW, laneMarkStart, bumpStart, buckets, busStart, cycleStart, sidewalkStart, zossStart,
+            guideStart, waterStart, ledStart)
     }
 
     const val ZEBRA_STRIPE_M = 0.5f
@@ -371,13 +442,61 @@ object RoadGeometry {
     const val RAIL_GAUGE_M = 1.067f       // rel KAI (cape gauge)
     const val RAIL_W_M = 0.12f
     const val MARK_SNAP_M = 15f
+    const val BRIDGE_NONE: Byte = 0
+    const val BRIDGE_CONCRETE: Byte = 1
+    const val BRIDGE_VIADUCT: Byte = 2
+    const val BRIDGE_ARCH: Byte = 3
+    const val Z_WATER = -0.014f
+    const val Z_DROP_SHADOW = -0.008f
     const val BRIDGE_WALL_M = 0.9f
-    /** v1.12 (P1-6): dinding terowongan 2,6 m bertutup atas + balok portal tiap 25 m (tidak menelan layar seperti parit 5 m). */
-    const val TUNNEL_WALL_M = 2.6f
-    private const val TUNNEL_PORTAL_Z = 4.6f
-    private const val TUNNEL_PORTAL_STEP_M = 25f
+    /** v1.12 / v1.18: dinding terowongan 2,8 m + cove sudut atas + balok portal tiap 22 m. */
+    const val TUNNEL_WALL_M = 2.8f
+    private const val TUNNEL_PORTAL_Z = 4.2f
+    private const val TUNNEL_PORTAL_STEP_M = 22f
     /** Marka 3,2 cm di atas tepi (2 cm di atas aspal): bebas z-fighting Mali dan di bawah karpet (0,044) & rute (0,076). */
     const val Z_MARK = 0.032f
+    /** v1.18: karpet merah ZoSS (Zona Selamat Sekolah) — di atas aspal (0,012) & di bawah zebra (0,032). */
+    const val Z_ZOSS = 0.024f
+    const val ZOSS_HALF_LEN_M = 14f
+    const val ZOSS_SNAP_M = 28f
+    const val ZOSS_RADIUS_M = 160f
+
+    /**
+     * v1.18: Zona Selamat Sekolah (ZoSS) khas Indonesia — karpet merah marun 28 m di badan jalan ([carpetOnly] = true)
+     * dan 3 garis kejut kuning di kedua ujung masuk ([carpetOnly] = false). Menempel pada ruas terdekat ≤ [ZOSS_SNAP_M].
+     */
+    private fun zossAt(
+        w: Writer, m: RoadFeature, lat0: Double, lon0: Double,
+        xs: List<FloatArray>, ws: List<Float>, r2: Float, carpetOnly: Boolean
+    ) {
+        val px = eastM(m.lon, lon0, lat0).toFloat(); val py = northM(m.lat, lat0).toFloat()
+        if (px * px + py * py > r2) return
+        var best = ZOSS_SNAP_M; var ux = 0f; var uy = 0f; var width = 0f; var cx = px; var cy = py
+        for ((k, p) in xs.withIndex()) for (i in 0 until p.size / 2 - 1) {
+            val x0 = p[2 * i]; val y0 = p[2 * i + 1]; val dx = p[2 * i + 2] - x0; val dy = p[2 * i + 3] - y0
+            val l2 = dx * dx + dy * dy
+            if (l2 < 1e-4f) continue
+            val t = (((px - x0) * dx + (py - y0) * dy) / l2).coerceIn(0f, 1f)
+            val qx = x0 + t * dx; val qy = y0 + t * dy
+            val d = sqrt((qx - px) * (qx - px) + (qy - py) * (qy - py))
+            if (d < best) {
+                best = d; val l = sqrt(l2); ux = dx / l; uy = dy / l; width = ws[k]; cx = qx; cy = qy
+            }
+        }
+        if (width <= 0f) return
+        val halfW = (width / 2f - 0.16f).coerceAtLeast(1.4f)
+        if (carpetOnly) {
+            rect(w, cx, cy, ux, uy, ZOSS_HALF_LEN_M, halfW, Z_ZOSS, shade = 1f)
+        } else {
+            // 3 garis kejut kuning di kedua ujung masuk karpet ZoSS
+            for (endSign in -1..1 step 2) {
+                for (j in 0 until 3) {
+                    val off = endSign * (ZOSS_HALF_LEN_M + 1.2f + j * 1.1f)
+                    rect(w, cx + ux * off, cy + uy * off, ux, uy, 0.16f, halfW * 0.92f, Z_BUMP, shade = 1f)
+                }
+            }
+        }
+    }
 
     /**
      * Zebra: garis 0,5 m searah jalan, berjarak 0,5 m, selebar pita jalan, panjang 3 m. Rel: 2 batang melintang
@@ -620,13 +739,68 @@ object RoadGeometry {
         w.tri(x0, y0, x1, y1, x2, y2, z, shade); w.tri(x0, y0, x2, y2, x3, y3, z, shade)
     }
 
-    /** Dinding tegak di kedua tepi pita + tutup atas tipis (terlihat dari CAM_TOP); terowongan + balok portal tiap 25 m. */
-    private fun walls(w: Writer, p: FloatArray, width: Float, h: Float) {
-        val off = width / 2f + 0.15f
-        val isTunnel = h >= 2f
-        val capHalf = if (isTunnel) 0.14f else 0.15f
+    /** v1.18: kanstin belang hitam-putih khas trotoar Indonesia tiap 1,1 m di bibir dalam trotoar. */
+    private fun paintedKerb(w: Writer, p: FloatArray, innerOff: Float, sideMask: Int, r2: Float, budget: Int) {
+        val step = 1.1f
+        var idx = 0
+        for (i in 0 until p.size / 2 - 1) {
+            if (w.count >= budget) return
+            val x0 = p[2 * i]; val y0 = p[2 * i + 1]; val x1 = p[2 * i + 2]; val y1 = p[2 * i + 3]
+            val mx = (x0 + x1) * 0.5f; val my = (y0 + y1) * 0.5f
+            if (mx * mx + my * my > r2) continue
+            val dx = x1 - x0; val dy = y1 - y0
+            val len = sqrt(dx * dx + dy * dy)
+            if (len < 0.4f) continue
+            val ux = dx / len; val uy = dy / len
+            val nx = -uy; val ny = ux
+            var s = 0f
+            while (s + 0.35f <= len && w.count < budget) {
+                val segL = minOf(step, len - s)
+                val cx = x0 + ux * (s + segL * 0.5f); val cy = y0 + uy * (s + segL * 0.5f)
+                val sh = if ((idx and 1) == 0) 0.22f else 1.0f
+                if ((sideMask and 1) != 0) rect(w, cx + nx * innerOff, cy + ny * innerOff, ux, uy, segL * 0.5f, 0.08f, Z_SIDEWALK + 0.006f, sh)
+                if ((sideMask and 2) != 0) rect(w, cx - nx * innerOff, cy - ny * innerOff, ux, uy, segL * 0.5f, 0.08f, Z_SIDEWALK + 0.006f, sh)
+                s += step; idx++
+            }
+        }
+    }
+
+    /** v1.18: apakah ruas jembatan [bp] melintasi / dekat ≤ 20 m dari salah satu sungai [ww]? */
+    private fun crossesWater(bp: FloatArray, ww: List<FloatArray>): Boolean {
+        if (ww.isEmpty() || bp.size < 4) return false
+        val mx = (bp[0] + bp[bp.size - 2]) * 0.5f
+        val my = (bp[1] + bp[bp.size - 1]) * 0.5f
+        for (w in ww) {
+            for (i in 0 until w.size / 2 - 1) {
+                if (distanceToSegment(mx, my, w[2 * i], w[2 * i + 1], w[2 * i + 2], w[2 * i + 3]) <= 20f) return true
+            }
+        }
+        return false
+    }
+
+    /**
+     * v1.18: dinding & struktur jembatan (Opsi A beton / Opsi B rangka baja), flyover (Jersey barrier + PJU),
+     * dan terowongan (fasad mulut portal + dinding + cove sudut atas + rusuk portal berkala).
+     */
+    private fun walls(w: Writer, p: FloatArray, width: Float, isTunnel: Boolean, bridgeStyle: Byte) {
+        val off = width / 2f + 0.22f
+        val h = when {
+            isTunnel -> TUNNEL_WALL_M
+            bridgeStyle == BRIDGE_VIADUCT -> 0.96f
+            else -> 0.64f
+        }
+        val capHalf = if (bridgeStyle == BRIDGE_VIADUCT) 0.16f else 0.14f
+        var totalLen = 0f
+        for (i in 0 until p.size / 2 - 1) {
+            val dx = p[2 * i + 2] - p[2 * i]; val dy = p[2 * i + 3] - p[2 * i + 1]
+            totalLen += sqrt(dx * dx + dy * dy)
+        }
         var distAcc = 0f
-        var nextPortal = 4f
+        var nextPortal = if (isTunnel) 0.5f else 4f
+        var nextPost = 2f
+        var nextPju = 14f
+        var nextJoint = 36f
+        var drewEntry = false
         for (i in 0 until p.size / 2 - 1) {
             val x0 = p[2 * i]; val y0 = p[2 * i + 1]; val x1 = p[2 * i + 2]; val y1 = p[2 * i + 3]
             val dx = x1 - x0; val dy = y1 - y0
@@ -640,13 +814,39 @@ object RoadGeometry {
                 val tx = nx * capHalf * sgn; val ty = ny * capHalf * sgn
                 w.tri(x0 + ox - tx, y0 + oy - ty, x1 + ox - tx, y1 + oy - ty, x1 + ox + tx, y1 + oy + ty, h)
                 w.tri(x0 + ox - tx, y0 + oy - ty, x1 + ox + tx, y1 + oy + ty, x0 + ox + tx, y0 + oy + ty, h)
+                if (!isTunnel) {
+                    val dOff = off + 1.35f
+                    val sx = (x0 + x1) * 0.5f + nx * dOff * sgn; val sy = (y0 + y1) * 0.5f + ny * dOff * sgn
+                    rect(w, sx, sy, ux, uy, len * 0.5f, 1.15f, Z_DROP_SHADOW, shade = 0.55f)
+                } else {
+                    val ix = nx * (off - 0.32f) * sgn; val iy = ny * (off - 0.32f) * sgn
+                    w.quadVRange(x0 + ix, y0 + iy, x1 + ix, y1 + iy, h, h + 0.52f, WALL_SHADE * 0.85f)
+                }
+            }
+            if (!drewEntry) {
+                drewEntry = true
+                if (isTunnel) {
+                    rect(w, x0, y0, nx, ny, off + 1.4f, 0.45f, TUNNEL_PORTAL_Z + 0.35f, shade = 0.92f)
+                    for (sgn in intArrayOf(-1, 1)) {
+                        val ox = nx * (off + 0.65f) * sgn; val oy = ny * (off + 0.65f) * sgn
+                        w.quadV(x0 + ox - ux * 0.4f, y0 + oy - uy * 0.4f, x0 + ox + ux * 0.4f, y0 + oy + uy * 0.4f,
+                            TUNNEL_PORTAL_Z + 0.45f, 0.85f)
+                    }
+                } else {
+                    rect(w, x0 + ux * 0.15f, y0 + uy * 0.15f, nx, ny, width * 0.5f, 0.14f, 0.026f, shade = 0.35f)
+                    if (bridgeStyle != BRIDGE_VIADUCT) {
+                        for (sgn in intArrayOf(-1, 1)) {
+                            val ox = nx * off * sgn; val oy = ny * off * sgn
+                            w.quadV(x0 + ox - ux * 0.22f, y0 + oy - uy * 0.22f, x0 + ox + ux * 0.22f, y0 + oy + uy * 0.22f, 1.42f, 0.88f)
+                        }
+                    }
+                }
             }
             if (isTunnel) {
                 while (nextPortal <= distAcc + len) {
                     val t = nextPortal - distAcc
                     val px = x0 + ux * t; val py = y0 + uy * t
-                    // balok portal tipis melintang di atas (z = 4,6 m) + 2 pilar pendek dari dinding (2,6 → 4,6 m)
-                    rect(w, px, py, nx, ny, off + capHalf, 0.24f, TUNNEL_PORTAL_Z, shade = 0.85f)
+                    rect(w, px, py, nx, ny, off + capHalf, 0.26f, TUNNEL_PORTAL_Z, shade = 0.85f)
                     for (sgn in intArrayOf(-1, 1)) {
                         val ox = nx * off * sgn; val oy = ny * off * sgn
                         w.quadVRange(px + ox - ux * 0.2f, py + oy - uy * 0.2f, px + ox + ux * 0.2f, py + oy + uy * 0.2f,
@@ -654,8 +854,100 @@ object RoadGeometry {
                     }
                     nextPortal += TUNNEL_PORTAL_STEP_M
                 }
-                distAcc += len
+            } else if (bridgeStyle == BRIDGE_VIADUCT) {
+                while (nextPju <= distAcc + len) {
+                    val t = nextPju - distAcc
+                    val px = x0 + ux * t; val py = y0 + uy * t
+                    for (sgn in intArrayOf(-1, 1)) {
+                        val ox = nx * off * sgn; val oy = ny * off * sgn
+                        w.quadVRange(px + ox - ux * 0.08f, py + oy - uy * 0.08f, px + ox + ux * 0.08f, py + oy + uy * 0.08f,
+                            h, 5.10f, 0.82f)
+                        rect(w, px + nx * (off - 0.70f) * sgn, py + ny * (off - 0.70f) * sgn, nx, ny, 0.72f, 0.07f, 5.10f, 0.84f)
+                    }
+                    nextPju += 28f
+                }
+                while (nextJoint <= distAcc + len) {
+                    val t = nextJoint - distAcc
+                    rect(w, x0 + ux * t, y0 + uy * t, nx, ny, width * 0.5f, 0.14f, 0.026f, shade = 0.35f)
+                    nextJoint += 36f
+                }
+            } else {
+                for (sgn in intArrayOf(-1, 1)) {
+                    val ox = nx * off * sgn; val oy = ny * off * sgn
+                    w.quadVRange(x0 + ox, y0 + oy, x1 + ox, y1 + oy, 1.00f, 1.10f, 0.80f)
+                }
+                while (nextPost <= distAcc + len) {
+                    val t = nextPost - distAcc
+                    val px = x0 + ux * t; val py = y0 + uy * t
+                    val frac = if (totalLen > 1f) ((distAcc + t) / totalLen).coerceIn(0f, 1f) else 0.5f
+                    val archZ = if (bridgeStyle == BRIDGE_ARCH) 1.06f + 3.2f * sin(frac * PI).toFloat() else 1.06f
+                    for (sgn in intArrayOf(-1, 1)) {
+                        val ox = nx * off * sgn; val oy = ny * off * sgn
+                        w.quadVRange(px + ox - ux * 0.05f, py + oy - uy * 0.05f, px + ox + ux * 0.05f, py + oy + uy * 0.05f,
+                            h, archZ, 0.76f)
+                        if (bridgeStyle == BRIDGE_ARCH && archZ > 1.35f) {
+                            rect(w, px + ox, py + oy, ux, uy, 2.3f, 0.13f, archZ, shade = 0.88f)
+                        }
+                    }
+                    nextPost += 4.4f
+                }
             }
+            distAcc += len
+        }
+    }
+
+    /** v1.18: strip lampu LED putih-hangat tiap 12 m + reflektor dinding tiap 9 m di dalam terowongan. */
+    private fun tunnelLeds(w: Writer, p: FloatArray, width: Float) {
+        val off = width / 2f - 0.12f
+        val wallOff = width / 2f + 0.16f
+        var distAcc = 0f; var nextLed = 6f; var nextRef = 4.5f
+        for (i in 0 until p.size / 2 - 1) {
+            val x0 = p[2 * i]; val y0 = p[2 * i + 1]; val x1 = p[2 * i + 2]; val y1 = p[2 * i + 3]
+            val dx = x1 - x0; val dy = y1 - y0
+            val len = sqrt(dx * dx + dy * dy)
+            if (len < 1e-3f) continue
+            val ux = dx / len; val uy = dy / len; val nx = -uy; val ny = ux
+            while (nextLed <= distAcc + len) {
+                val t = nextLed - distAcc
+                val px = x0 + ux * t; val py = y0 + uy * t
+                for (sgn in intArrayOf(-1, 1)) {
+                    rect(w, px + nx * off * sgn, py + ny * off * sgn, ux, uy, 1.15f, 0.09f, TUNNEL_WALL_M + 0.12f, 1.0f)
+                }
+                nextLed += 12f
+            }
+            while (nextRef <= distAcc + len) {
+                val t = nextRef - distAcc
+                val px = x0 + ux * t; val py = y0 + uy * t
+                for (sgn in intArrayOf(-1, 1)) {
+                    val ox = nx * wallOff * sgn; val oy = ny * wallOff * sgn
+                    w.quadVRange(px + ox - ux * 0.16f, py + oy - uy * 0.16f, px + ox + ux * 0.16f, py + oy + uy * 0.16f,
+                        0.88f, 1.02f, 0.92f)
+                }
+                nextRef += 9f
+            }
+            distAcc += len
+        }
+    }
+
+    /** v1.18: kap lampu PJU menyala di ujung lengan tiang flyover tiap 28 m. */
+    private fun flyoverLamps(w: Writer, p: FloatArray, width: Float) {
+        val lampOff = width / 2f + 0.22f - 1.35f
+        var distAcc = 0f; var nextPju = 14f
+        for (i in 0 until p.size / 2 - 1) {
+            val x0 = p[2 * i]; val y0 = p[2 * i + 1]; val x1 = p[2 * i + 2]; val y1 = p[2 * i + 3]
+            val dx = x1 - x0; val dy = y1 - y0
+            val len = sqrt(dx * dx + dy * dy)
+            if (len < 1e-3f) continue
+            val ux = dx / len; val uy = dy / len; val nx = -uy; val ny = ux
+            while (nextPju <= distAcc + len) {
+                val t = nextPju - distAcc
+                val px = x0 + ux * t; val py = y0 + uy * t
+                for (sgn in intArrayOf(-1, 1)) {
+                    rect(w, px + nx * lampOff * sgn, py + ny * lampOff * sgn, ux, uy, 0.14f, 0.24f, 5.02f, 1.0f)
+                }
+                nextPju += 28f
+            }
+            distAcc += len
         }
     }
 

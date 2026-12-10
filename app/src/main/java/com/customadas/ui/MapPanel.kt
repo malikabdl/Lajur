@@ -139,6 +139,7 @@ fun MapPanel(
             outlinePaint.strokeCap = Paint.Cap.ROUND; outlinePaint.strokeJoin = Paint.Join.ROUND
         }
     }
+    val trafficLines = remember { ArrayList<Polyline>() }
     val destMarker = remember { Marker(map).apply { setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM); setInfoWindow(null) } }
     val shown = remember { arrayOfNulls<Any>(1) }
     // v1.11: gerak/putar/zoom mulus + mobil di 2/3 bawah panel (lebih banyak jalan di depan terlihat)
@@ -202,10 +203,39 @@ fun MapPanel(
                 if (route !== shown[0]) {
                     shown[0] = route
                     m.overlays.remove(routeLine); m.overlays.remove(destMarker)
+                    for (tl in trafficLines) m.overlays.remove(tl)
+                    trafficLines.clear()
                     if (route != null) {
                         routeLine.setPoints(List(route.size) { GeoPoint(route.lat[it], route.lon[it]) })
                         destMarker.position = GeoPoint(route.destLat, route.destLon)
-                        m.overlays.add(routeLine); m.overlays.add(destMarker)
+                        m.overlays.add(routeLine)
+                        // v1.19: hamparan segmen warna macet (kuning/merah/merah tua) di atas garis biru dasar
+                        val tf = route.traffic
+                        if (tf != null && tf.size >= route.size - 1) {
+                            var i = 0
+                            while (i < tf.size) {
+                                val lv = tf[i]
+                                if (lv == Route.TRAFFIC_FREE) { i++; continue }
+                                var j = i + 1
+                                while (j < tf.size && tf[j] == lv) j++
+                                val pts = ArrayList<GeoPoint>(j - i + 1)
+                                for (k in i..j) pts.add(GeoPoint(route.lat[k], route.lon[k]))
+                                val pl = Polyline(m).apply {
+                                    outlinePaint.color = when (lv) {
+                                        Route.TRAFFIC_MODERATE -> 0xEEF59E0B.toInt()
+                                        Route.TRAFFIC_HEAVY -> 0xEEEF4444.toInt()
+                                        else -> 0xEE991B1B.toInt()
+                                    }
+                                    outlinePaint.strokeWidth = 13f
+                                    outlinePaint.strokeCap = Paint.Cap.ROUND
+                                    outlinePaint.strokeJoin = Paint.Join.ROUND
+                                    setPoints(pts)
+                                }
+                                trafficLines.add(pl); m.overlays.add(pl)
+                                i = j
+                            }
+                        }
+                        m.overlays.add(destMarker)
                     }
                     m.invalidate()
                 }
@@ -214,24 +244,18 @@ fun MapPanel(
             }
         )
         if (pose.valid) {
-            // panah ego (heading-up -> selalu menghadap ke atas; utara-di-atas -> diputar sesuai arah mobil)
+            // v1.18: panah ego 1,35x dengan halo lingkaran putih + bayangan lembut agar tegas di bawah sinar matahari kabin
             val egoDy = if (follow && !northUp) (panelH * MapGlide.LOOK_AHEAD_FRAC).toInt() else 0
-            Canvas(Modifier.align(Alignment.Center).offset { IntOffset(0, egoDy) }.size(34.dp).graphicsLayer { rotationZ = if (northUp) smoothBearing else 0f }) {
+            Canvas(Modifier.align(Alignment.Center).offset { IntOffset(0, egoDy) }.size(44.dp).graphicsLayer { rotationZ = if (northUp) smoothBearing else 0f }) {
                 val w = size.width; val h = size.height
+                drawCircle(Color.Black.copy(alpha = 0.16f), radius = w * 0.49f, center = Offset(w / 2f, h / 2f + 1.5.dp.toPx()))
+                drawCircle(Color.White.copy(alpha = 0.94f), radius = w * 0.46f, center = Offset(w / 2f, h / 2f))
+                val pad = w * 0.16f
                 val path = Path().apply {
-                    moveTo(w / 2f, 0f); lineTo(w, h); lineTo(w / 2f, h * 0.74f); lineTo(0f, h); close()
+                    moveTo(w / 2f, pad); lineTo(w - pad, h - pad); lineTo(w / 2f, h * 0.68f); lineTo(pad, h - pad); close()
                 }
-                // v1.11: bayangan halus + garis tepi putih 2 dp → panah tetap tegas saat tepat di atas garis rute biru
-                val edge = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx(),
-                    join = androidx.compose.ui.graphics.StrokeJoin.Round)
-                translate(top = 1.5.dp.toPx()) {
-                    drawPath(path, Color.Black.copy(alpha = 0.28f),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 7.dp.toPx(),
-                            join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                }
-                drawPath(path, Color.White, style = edge)
-                drawPath(path, Color(0xFF2F6BFF))
-                drawCircle(Color.White, radius = w * 0.09f, center = Offset(w / 2f, h * 0.62f))
+                drawPath(path, Color(0xFF2563EB))
+                drawCircle(Color.White, radius = w * 0.08f, center = Offset(w / 2f, h * 0.58f))
             }
         } else {
             Text(
@@ -242,9 +266,33 @@ fun MapPanel(
                     .background(palette.card, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }
-        // v1.12 (P2-1): kartu tujuan cepat di bawah panel peta → tidak menutupi jalan di depan (look-ahead) & lebih mudah dijangkau
-        if (quick != null && follow) {
-            QuickDestCard(quick, pose, palette, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 28.dp))
+        // v1.18: saat navigasi aktif tampilkan ringkasan ETA/jarak rute; selain itu kartu tujuan cepat di bawah peta
+        if (follow) {
+            if (route != null) {
+                val mins = (route.durationS / 60.0).coerceAtLeast(1.0).toInt()
+                val km = (route.cumM.lastOrNull() ?: 0.0) / 1000.0
+                val etaMs = System.currentTimeMillis() + route.durationS.toLong() * 1000L
+                val etaStr = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(etaMs))
+                val shape = RoundedCornerShape(16.dp)
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 24.dp)
+                        .shadow(6.dp, shape).background(palette.card, shape).padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    val delayMin = route.trafficDelayS / 60
+                    val delayTxt = if (delayMin >= 2) "  (+$delayMin ${tr("m", "mnt")})" else ""
+                    Text(
+                        String.format(java.util.Locale.US, "%d %s  ·  %.1f km  ·  %s %s%s",
+                            mins, tr("min", "mnt"), km, tr("ETA", "Tiba"), etaStr, delayTxt),
+                        color = if (delayMin >= 10) Color(0xFFDC2626) else if (delayMin >= 2) Color(0xFFD97706) else palette.text,
+                        fontSize = HudType.Title, fontWeight = FontWeight.Bold, maxLines = 1
+                    )
+                    if (route.destName.isNotBlank()) {
+                        Text(route.destName, color = palette.dim, fontSize = HudType.Caption, maxLines = 1)
+                    }
+                }
+            } else if (quick != null) {
+                QuickDestCard(quick, pose, palette, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 28.dp))
+            }
         }
         if (follow) {
             Box(

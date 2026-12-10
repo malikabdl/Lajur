@@ -95,6 +95,8 @@ data class AppPrefs(
     val cameraSource: String = CAM_AUTO,
     /** v1.11: key Basemaps CARTO milik pengguna (gratis non-komersial, diminta sendiri). Kosong = tile Mapnik. */
     val cartoKey: String = "",
+    /** v1.19: API key opsional TomTom untuk routing live traffic (kosong = OSRM). */
+    val tomtomApiKey: String = "",
     /** v1.11: peta CARTO tanpa nama jalan/POI (bersih, tidak ada teks berputar saat heading-up). */
     val mapLabels: Boolean = false
 ) {
@@ -173,6 +175,7 @@ class AppSettings(context: Context) {
             engineAlerts = prefs.getBoolean(K_ENGINE, d.engineAlerts),
             cameraSource = prefs.getString(K_CAM_SRC, d.cameraSource) ?: d.cameraSource,
             cartoKey = prefs.getString(K_CARTO, d.cartoKey) ?: d.cartoKey,
+            tomtomApiKey = prefs.getString(K_TOMTOM, d.tomtomApiKey) ?: d.tomtomApiKey,
             mapLabels = prefs.getBoolean(K_MAP_LABELS, d.mapLabels)
         )
     }
@@ -236,6 +239,7 @@ class AppSettings(context: Context) {
             .putBoolean(K_ENGINE, p.engineAlerts)
             .putString(K_CAM_SRC, p.cameraSource)
             .putString(K_CARTO, p.cartoKey)
+            .putString(K_TOMTOM, p.tomtomApiKey)
             .putBoolean(K_MAP_LABELS, p.mapLabels)
             .apply()
     }
@@ -291,6 +295,7 @@ class AppSettings(context: Context) {
         const val K_ENGINE = "engine_alerts"
         const val K_CAM_SRC = "camera_source"
         const val K_CARTO = "carto_key"
+        const val K_TOMTOM = "tomtom_api_key"
         const val K_MAP_LABELS = "map_labels"
     }
 }

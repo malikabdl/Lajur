@@ -139,8 +139,9 @@ class RoadFeatureTest {
     @Test
     fun fase4_cellv5_school_hazard_andMaxHeight() {
         val cell = OverpassClient.Cell(-620, 10680)
-        assertTrue(cell.key.startsWith("cellv5_"))
-        assertTrue(cell.oldKeys.first().startsWith("cellv4_"))
+        assertTrue(cell.key.startsWith("cellv6_"))
+        assertTrue(cell.oldKeys.first().startsWith("cellv5_"))
+        assertTrue(cell.oldKeys.any { it.startsWith("cellv4_") })
 
         val json = """{"elements":[
             {"type":"way","center":{"lat":-6.2,"lon":106.8},"tags":{"amenity":"school","name":"SDN 01"}},

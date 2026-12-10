@@ -317,7 +317,7 @@ fun HUDOverlay(
             else 0f
             HudClock(pal, state.weatherLabel, Modifier.align(Alignment.TopEnd).padding(end = 24.dp, top = (16f + pipBottom).dp))
 
-            // ---- Tengah atas: kecepatan + rambu + status bermasalah + FCW / info ----
+            // ---- Tengah atas: kecepatan + rambu + badge zona pasif + status bermasalah + FCW / info ----
             Column(
                 Modifier.align(Alignment.TopCenter).padding(top = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -328,6 +328,14 @@ fun HUDOverlay(
                         LimitSign(state.assist.limitKmh, state.assist.overspeed, 56.dp,
                             Modifier.align(Alignment.CenterEnd).offset(x = 80.dp))
                     }
+                    if (state.fcwState < 2 && state.assist.zoneBadge != AssistState.BADGE_NONE) {
+                        val badgeOff = if (state.assist.limitKmh > 0) 144.dp else 80.dp
+                        ZoneBadgePill(state.assist.zoneBadge, state.assist.zoneBadgeText,
+                            Modifier.align(Alignment.CenterEnd).offset(x = badgeOff))
+                    }
+                }
+                if (state.fcwState < 2 && state.assist.restTag.isNotEmpty() && state.exitText.isEmpty()) {
+                    RestTagPill(state.assist.restTag, Modifier.padding(top = 4.dp))
                 }
                 ProblemChips(state, pal)
                 FcwBanner(state, blink, Modifier.padding(top = 6.dp), compact = false)
@@ -354,6 +362,70 @@ fun HUDOverlay(
         AnimatedVisibility(visible = !splashDone, enter = fadeIn(snap()), exit = fadeOut(tween(600))) {
             Splash(state, pal, onSkip = { splashDone = true })
         }
+    }
+}
+
+@Composable
+private fun ZoneBadgePill(badge: Int, text: String, modifier: Modifier = Modifier) {
+    when (badge) {
+        AssistState.BADGE_MAXHEIGHT -> {
+            val shape = RoundedCornerShape(10.dp)
+            Box(
+                modifier
+                    .background(Color(0xF0DC2626), shape)
+                    .border(2.dp, Color(0xFFFEF08A), shape)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text.ifEmpty { "MAX" }, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+        AssistState.BADGE_ETLE -> {
+            Box(
+                modifier.size(46.dp).background(Color(0xF01E293B), CircleShape).border(2.dp, Color(0xEEFFFFFF), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(Modifier.size(24.dp)) {
+                    drawRoundRect(Color.White, topLeft = Offset(2f, size.height * 0.28f), size = Size(size.width - 4f, size.height * 0.56f), cornerRadius = CornerRadius(4f, 4f))
+                    drawCircle(Color(0xFF1E293B), radius = size.minDimension * 0.20f, center = Offset(size.width / 2f, size.height * 0.56f))
+                    drawCircle(Color(0xFF38BDF8), radius = size.minDimension * 0.10f, center = Offset(size.width / 2f, size.height * 0.56f))
+                }
+            }
+        }
+        else -> {
+            // BADGE_SCHOOL, BADGE_HAZARD, BADGE_INCLINE, BADGE_ROUGH -> belah ketupat kuning rambu Indonesia
+            val label = when (badge) {
+                AssistState.BADGE_SCHOOL -> "ZoSS"
+                AssistState.BADGE_INCLINE -> "⟍"
+                AssistState.BADGE_ROUGH -> "〰"
+                else -> "!"
+            }
+            Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f; val cy = size.height / 2f; val r = size.minDimension * 0.46f
+                    val p = Path().apply {
+                        moveTo(cx, cy - r); lineTo(cx + r, cy); lineTo(cx, cy + r); lineTo(cx - r, cy); close()
+                    }
+                    drawPath(p, Color(0xFFFACC15))
+                    drawPath(p, Color(0xFF1E242E), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f))
+                }
+                Text(label, color = Color(0xFF181C24), fontSize = if (label.length > 1) 11.sp else 20.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestTagPill(text: String, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier
+            .background(Color(0xF21258C0), shape)
+            .border(1.5.dp, Color(0xEEFFFFFF), shape)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

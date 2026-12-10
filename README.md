@@ -8,13 +8,13 @@
 
 [Features](#-features) · [Demo](#-demo) · [Quick start](#-quick-start) · [Architecture](#%EF%B8%8F-architecture) · [Roadmap](#%EF%B8%8F-roadmap) · [FAQ](#-faq)
 
-![Version](https://img.shields.io/badge/version-1.17.0-2f7bff?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.19.0-2f7bff?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white)
 ![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-555?style=flat-square)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white)
 ![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white)
 ![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white)
-![Tests](https://img.shields.io/badge/unit%20tests-312%20passing-success?style=flat-square)
+![Tests](https://img.shields.io/badge/unit%20tests-318%20passing-success?style=flat-square)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)
 
 **Turn an ordinary dashcam and an Android head unit into a live 3D driver assistant —<br>
@@ -66,12 +66,12 @@ where your lane is, where you're going, and what the weather is doing — all on
 | | | |
 |:---:|---|---|
 | 🚗 | **3D road view** | Custom Mazda 2 ego mesh + all 8 road object classes (distinct cars, box trucks, buses, cyan motorbikes, mint bicycles, pedestrians, PM 49/2014 overhead & standing traffic lights, rounded STOP signs) with contact shadows and distance LOD. **Oncoming vehicles** on 2-way roads render **front-facing with headlights on**. |
-| 🛣️ | **Full OSM Indonesia roads** | **1–12 multi-lane** roads (`lanes:forward`/`backward`, `width`, `lane_markings`), **flyover/underpass `layer` separation** (no bleed-through), **`surface` shading** (concrete tolls, asphalt, paving, unpaved), **Busway/BRT** terracotta lanes, **`turn:lanes`** asphalt arrows, **green cycleways & raised sidewalks**, **3D yellow-striped speed bumps**, bridges, tunnels with portals, steel railway crossings, toll gates, & exit signs. |
+| 🛣️ | **Full OSM Indonesia roads** | **1–12 multi-lane** roads (`lanes:forward`/`backward`, `width`, `lane_markings`), **flyover/underpass `layer` separation** (*Jersey barriers*, rhythmic PJU streetlights & drop shadow), **`surface` shading** (concrete tolls, asphalt, paving, unpaved), **Busway/BRT** (`highway=busway` & `bus:lanes`), **`turn:lanes`** arrows, **green cycleways**, **Indonesian sidewalks** (black-white painted kerbs & yellow guiding blocks), **ZoSS red school zone carpets**, **3D ETLE cameras**, **blue toll Rest Area signs**, **yellow hazard signs**, **`maxheight` portals**, **river/arch bridges**, **LED-lit tunnels** (instant 0 ms headlights), railway crossings, toll gates, & exit signs. |
 | 🧭 | **Camera-assisted lane tracking** | Tracks which lane you're in (`1 / 2 / 3 / …`) by combining ADAS lane crossings (LDW) with GPS fallback, roundabout lock, and skipping busway lanes as default. |
 | 🎯 | **On-device detection** | YOLOv8n INT8 on the Mali-G52 GPU, Kalman tracking, distance and relative speed from one camera. |
 | 📐 | **Visual calibration** | Live dashcam picture in Settings with horizon and 5–30 m lines from the values you edit. Measure an object with a tape and Lajur fits the FOV and horizon for you. |
 | ⚠️ | **Zero-overlap HMI & warnings** | FCW and LDW with spoken alerts, red/orange screen edges, and a `"REM!"` banner that auto-dims `NavCard` so critical alerts never collide. Car-grade `≥ 52 dp` touch targets, LHT U-turn arrow, and distance-aware `ExitTag`. |
-| 🗺️ | **Navigation** | Address search, routing, turn cards with a `"then …"` preview, voice guidance; smooth Voyager map panel with bottom `QuickDestCard` (OSM or CARTO key); can mirror Google Maps / Waze. |
+| 🗺️ | **Navigation & Live Traffic (BYOK)** | Address search, routing, turn cards with `"then …"`, voice guidance, **bottom ETA/arrival card & white-halo ego arrow**; optional **TomTom live traffic API key** (free 2,500 req/day, no CC) colors 2D & 3D routes by congestion (**blue / amber / red / dark-red**) with 5-min ETA refresh & automatic **OSRM fallback**; can mirror Google Maps / Waze. |
 | 🚦 | **Smart co-driver** | OSM speed limits, `"the car ahead has moved off"`, traffic lights (`"it's green"`, long red), speed cameras, toll gates, railway crossings, rest areas, **steep inclines (`≥ 8%`)**, **rough roads (`smoothness`)**, **roundabouts**, **school zones (active Mon–Sat 06:00–16:00)**, **hazard zones** (sharp curve / flood / landslide), and **`maxheight` clearance alerts** (`Off / 2.2 / 2.8 / 3.5 m`). |
 | 🌧️ | **Live weather & lights** | Rain, drizzle, fog, overcast, thunderstorms (sky-only non-glare lightning `≤ 12%`, Mali-G52 FP16-safe shader), and snow; headlights auto-enable at night/tunnels with a **`+15%` boost on unlit (`lit=no`) roads**. |
 | 🌓 | **Day / night** | Theme and ego body paint adapt smoothly to the real sun position (soft non-glare night paint). |
@@ -112,6 +112,12 @@ where your lane is, where you're going, and what the weather is doing — all on
 
 | | |
 |---|---|
+| <img src="docs/preview/preview_zona_sekolah_zoss.png" alt="ZoSS school zone"> | <img src="docs/preview/v118_semua_gap_sheet.png" alt="ETLE, Rest Area, Hazard, maxheight"> |
+| **ZoSS School Zone (`v1.18`)** — red carpet, yellow sign & active badge | **ETLE, Rest Area, Hazard & `maxheight` (`v1.18`)** — 4 new 3D landmarks |
+| <img src="docs/preview/v118_jembatan_perbandingan.png" alt="Concrete vs river arch bridge"> | <img src="docs/preview/v118_terowongan_perbandingan.png" alt="Tunnel portal and LED interior"> |
+| **Bridges (`v1.18`)** — concrete vs river steel-arch (`cellv6`) | **Tunnels (`v1.18`)** — portal facade, LEDs & instant 0 ms headlights |
+| <img src="docs/preview/v118_flyover_trotoar.png" alt="Flyover PJU and Indonesian sidewalk"> | <img src="docs/preview/v118_fase4_sheet.png" alt="HMI ETA card and Assistant presets"> |
+| **Flyover PJU & Indonesian Sidewalk (`v1.18`)** — Jersey barrier & painted kerb | **HMI Upgrade (`v1.18`)** — Map ETA card, halo ego arrow & Assistant presets |
 | <img src="docs/preview/v117_ui_pengaturan_asisten.png" alt="Assistant settings v1.17.0"> | <img src="docs/preview/v112_terowongan_dalam.png" alt="3D tunnel with portals"> |
 | Settings — Assistant v1.17.0 (incline, rough road, school, hazard, `maxheight`) | 3D tunnel — 2.6 m walls + periodic overhead portal beams |
 | <img src="docs/preview/v112_kereta_siang.png" alt="3D railway crossing"> | <img src="docs/preview/v112_jembatan_siang.png" alt="3D bridge"> |
@@ -312,7 +318,9 @@ No accounts, generic User-Agent. Trips, incidents, and recordings are stored on 
 - [x] External HMI/3D/Mali-G52 audit hardening (`v1.12`): zero-overlap FCW/NavCard, `≥ 52 dp` touch targets, FP16-safe weather shader, Z-layer separation, contact shadows, PM 49/2014 traffic lights & LHT U-turn icon
 - [x] Multi-lane OSM roads (1–12 lanes, `lanes:forward`/`backward`, `width`), camera-assisted lane tracking, & front-facing oncoming vehicles with headlights (`v1.13`)
 - [x] Full Indonesian OSM road variables across 4 phases (`v1.14–v1.17`): flyover/underpass `layer`, concrete/asphalt/paving/unpaved `surface`, 3D speed bumps, Busway/BRT lanes, `turn:lanes` arrows, cycleways & sidewalks, `lit` night boost, roundabout lock, rough road & steep incline alerts, plus `cellv5` active school zones, hazards & `maxheight`
-- [ ] Road test of v1.2.2 – v1.17.0 on the TS10s
+- [x] 3D road landmarks & HMI polish (`v1.18`): ZoSS school carpet, 3D ETLE cameras, blue Rest Area signs, yellow Hazard signs, `maxheight` portals, river/arch bridges (`cellv6`), LED tunnels with instant 0 ms headlights, flyover PJU, Indonesian painted kerbs & guiding blocks, Map ETA card & Assistant presets
+- [x] Optional **TomTom live traffic routing (BYOK)** with traffic-colored 2D & 3D routes, 5-min ETA refresh, & automatic OSRM fallback (`v1.19`)
+- [ ] Road test of v1.2.2 – v1.19.0 on the TS10s
 - [ ] YOLO fine-tuned on Indonesian roads (motorbike-dense traffic, angkot)
 - [x] Any Android camera (Camera2) when there is no F-Vision dashcam: object detection only
 - [ ] Generic build: own lane detection, 64-bit

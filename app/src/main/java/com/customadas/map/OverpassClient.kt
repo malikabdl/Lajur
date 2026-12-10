@@ -25,18 +25,19 @@ class OverpassClient(private val cacheDir: File) {
         val west get() = lonIdx * CELL_DEG
         val north get() = south + CELL_DEG
         val east get() = west + CELL_DEG
-        /** v1.17: cache berisi jalan + kamera + gerbang tol + titik jalan + zona sekolah & hazard. */
-        val key get() = "cellv5_${latIdx}_$lonIdx"
-        /** Cache lama (v1.11–v1.16 cellv4, v1.10 cellv3, v1.9 cellv2, v0.9 cell), dipakai selama sel belum diunduh ulang. */
-        val oldKeys get() = listOf("cellv4_${latIdx}_$lonIdx", "cellv3_${latIdx}_$lonIdx", "cellv2_${latIdx}_$lonIdx", "cell_${latIdx}_$lonIdx")
+        /** v1.18: cache berisi jalan + kamera + gerbang tol + titik jalan + zona sekolah & hazard + sungai/kanal. */
+        val key get() = "cellv6_${latIdx}_$lonIdx"
+        /** Cache lama (v1.17 cellv5, v1.11–v1.16 cellv4, v1.10 cellv3, v1.9 cellv2, v0.9 cell), dipakai selama belum diunduh ulang. */
+        val oldKeys get() = listOf("cellv5_${latIdx}_$lonIdx", "cellv4_${latIdx}_$lonIdx", "cellv3_${latIdx}_$lonIdx", "cellv2_${latIdx}_$lonIdx", "cell_${latIdx}_$lonIdx")
     }
 
-    /** Isi sel: ruas jalan + kamera kecepatan + gerbang tol (v1.10). */
+    /** Isi sel: ruas jalan + kamera kecepatan + gerbang tol + fitur + sungai/kanal (v1.18). */
     class CellData(
         val ways: List<RoadWay>,
         val cameras: List<SpeedCam>,
         val tolls: List<TollGate> = emptyList(),
-        val features: List<RoadFeature> = emptyList()
+        val features: List<RoadFeature> = emptyList(),
+        val waterways: List<DoubleArray> = emptyList()
     )
 
     /** Isi sel; dari cache bila segar, atau unduh bila [allowDownload]. null = tidak tersedia. */
@@ -75,6 +76,7 @@ class OverpassClient(private val cacheDir: File) {
             "node[\"railway\"=\"level_crossing\"]($bbox);" +
             "node[\"traffic_calming\"~\"^(bump|hump|table|cushion)$\"]($bbox);" +
             "node[\"hazard\"]($bbox);" +
+            "way[\"waterway\"~\"^(river|canal)$\"]($bbox);" +
             ");out geom;" +
             // rest area & sekolah: hanya titik pusat (poligon besar tidak masuk cache)
             "nwr[\"highway\"~\"^(rest_area|services)$\"]($bbox);out center;" +
@@ -109,7 +111,7 @@ class OverpassClient(private val cacheDir: File) {
         private const val ENDPOINT = "https://overpass-api.de/api/interpreter"
         private const val USER_AGENT = "CustomAdasApp/0.9 (DIY head unit ADAS)"
         const val HIGHWAY_RE =
-            "^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|" +
+            "^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway|" +
                 "motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"
 
         /** v1.2: (maju, mundur) dari maxspeed[:forward/:backward] + oneway (motorway & bundaran = oneway tersirat). */
@@ -130,7 +132,7 @@ class OverpassClient(private val cacheDir: File) {
 
         fun cellOf(lat: Double, lon: Double) = Cell(floor(lat / CELL_DEG).toInt(), floor(lon / CELL_DEG).toInt())
 
-        fun parseCell(json: String): CellData = CellData(parse(json), parseCameras(json), parseTolls(json), parseFeatures(json))
+        fun parseCell(json: String): CellData = CellData(parse(json), parseCameras(json), parseTolls(json), parseFeatures(json), parseWaterways(json))
 
         /** Penyeberangan tanpa marka tidak digambar sebagai zebra. */
         private val UNMARKED = setOf("unmarked", "no", "informal")
@@ -339,6 +341,41 @@ class OverpassClient(private val cacheDir: File) {
             else -> RoadGeometry.SURFACE_ASPHALT
         }
 
+        /** v1.18: sub-tipe jembatan OSM → BRIDGE_NONE / CONCRETE / VIADUCT / ARCH. */
+        fun bridgeStyleOf(raw: String?, layer: Int, highwayType: String): Byte {
+            val s = raw?.trim()?.lowercase()
+            if (s == null || s.isEmpty() || s == "no" || s == "false") {
+                return if (layer > 0) RoadGeometry.BRIDGE_VIADUCT else RoadGeometry.BRIDGE_NONE
+            }
+            return when {
+                s == "viaduct" || (layer > 0 && FeaturePoints.isMajor(highwayType)) -> RoadGeometry.BRIDGE_VIADUCT
+                s == "truss" || s == "arch" || s == "suspension" || s == "cable_stayed" || s == "cantilever" -> RoadGeometry.BRIDGE_ARCH
+                else -> RoadGeometry.BRIDGE_CONCRETE
+            }
+        }
+
+        /** v1.18: parse garis sungai/kanal OSM (`waterway=river|canal`) untuk jembatan sungai 3D. */
+        fun parseWaterways(json: String): List<DoubleArray> {
+            val els = JSONObject(json).optJSONArray("elements") ?: return emptyList()
+            val out = ArrayList<DoubleArray>()
+            for (i in 0 until els.length()) {
+                val e = els.optJSONObject(i) ?: continue
+                if (e.optString("type") != "way") continue
+                val tags = e.optJSONObject("tags") ?: continue
+                val ww = tags.optString("waterway")
+                if (ww != "river" && ww != "canal") continue
+                val geom = e.optJSONArray("geometry") ?: continue
+                if (geom.length() < 2) continue
+                val c = DoubleArray(geom.length() * 2)
+                for (k in 0 until geom.length()) {
+                    val g = geom.getJSONObject(k)
+                    c[2 * k] = g.getDouble("lat"); c[2 * k + 1] = g.getDouble("lon")
+                }
+                out.add(c)
+            }
+            return out
+        }
+
         private fun yes(v: String?): Boolean = v != null && v != "no" && v != "false" && v.isNotEmpty()
 
         /** v1.10: node `barrier=toll_booth` → gerbang tol (tag name bila ada). Way toll_booth diabaikan. */
@@ -397,12 +434,14 @@ class OverpassClient(private val cacheDir: File) {
                 }
                 val laneMarkings = tags?.optString("lane_markings")?.lowercase() != "no"
                 val widthM = widthOf(tags?.optString("width"))
-                val bridge = yes(tags?.optString("bridge")?.takeIf { it.isNotEmpty() })
+                val bridgeRaw = tags?.optString("bridge")?.takeIf { it.isNotEmpty() }
+                val bridge = yes(bridgeRaw)
                 val tunnel = yes(tags?.optString("tunnel")?.takeIf { it.isNotEmpty() && it != "building_passage" })
                 val layer = layerOf(tags?.optString("layer")?.takeIf { it.isNotEmpty() }, bridge, tunnel)
+                val bridgeStyle = bridgeStyleOf(bridgeRaw, layer, type)
                 val surface = surfaceOf(tags?.optString("surface"))
                 val effLanes = RoadGeometry.effectiveLanes(type, lanes)
-                val busMask = busLaneMaskOf(tags, effLanes)
+                val busMask = if (type == "busway") 1 else busLaneMaskOf(tags, effLanes)
                 val swMask = sideMaskOf(tags, "sidewalk")
                 val cwMask = sideMaskOf(tags, "cycleway")
                 val turns = turnLanesOf(tags)
@@ -414,7 +453,7 @@ class OverpassClient(private val cacheDir: File) {
                 val maxHeightM = maxHeightOf(tags?.optString("maxheight"))
                 out.add(limitsOf(type, tags).let { (f, b) ->
                     RoadWay(type, c, f, b, lanes, bridge, tunnel, lanesFwd, lanesBwd, laneMarkings, widthM, layer, surface,
-                        busMask, swMask, cwMask, turns, lit, roundabout, roughRoad, steepIncline, tollRoad, maxHeightM)
+                        busMask, swMask, cwMask, turns, lit, roundabout, roughRoad, steepIncline, tollRoad, maxHeightM, bridgeStyle)
                 })
             }
             return out

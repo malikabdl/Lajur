@@ -108,6 +108,9 @@ class NavigationManager(context: Context, private val speed: SpeedProvider) {
 
     val voiceLanguageOk get() = voice?.languageOk ?: true
 
+    /** v1.19: API key opsional TomTom untuk routing live traffic (kosong = OSRM). */
+    @Volatile var tomtomApiKey: String = ""
+
     private fun clearRoute() {
         dest = null; tracker = null
         restoring = false
@@ -132,8 +135,9 @@ class NavigationManager(context: Context, private val speed: SpeedProvider) {
         publish()
         val lat = speed.lat; val lon = speed.lon
         val bearing = if (speed.hasBearing) speed.bearingDeg else null
+        val ttKey = tomtomApiKey
         net.execute {
-            val r = RouteClient.fetch(lat, lon, bearing, d)
+            val r = RouteClient.fetch(lat, lon, bearing, d, ttKey)
             exec.execute { applyRoute(d, r) }
         }
     }
@@ -233,6 +237,10 @@ class NavigationManager(context: Context, private val speed: SpeedProvider) {
                     voiceSay(ext, tr("Recalculating route", "Menghitung ulang rute"))
                     requestRoute(tr("Recalculating route…", "Menghitung ulang rute…"))
                 } else if (!allowNetwork) setTransient(tr("Can't recalculate route", "Tidak bisa hitung ulang rute"), 3000)
+            } else if (!p.arrived && !fetching && allowNetwork && tomtomApiKey.isNotBlank() &&
+                now - lastRouteReqMs >= TRAFFIC_REFRESH_MS) {
+                // v1.19: segarkan warna macet & ETA TomTom tiap 5 menit (~12 req/jam dari kuota 2.500/hari)
+                requestRoute("")
             }
             if (p.arrived && arrivedAtMs < 0) {
                 arrivedAtMs = now
@@ -290,6 +298,8 @@ class NavigationManager(context: Context, private val speed: SpeedProvider) {
         const val DRAW_AHEAD_M = 800.0
         const val ARROW_SHOW_M = 400.0
         const val REROUTE_MIN_MS = 20_000L
+        /** v1.19: penyegaran berkala kondisi lalu lintas & ETA TomTom (5 menit). */
+        const val TRAFFIC_REFRESH_MS = 5 * 60_000L
         const val GPS_WAIT_MS = 120_000L
         /** Pemulihan setelah head unit nyala: GPS dingin bisa lama. */
         const val RESTORE_GPS_WAIT_MS = 600_000L

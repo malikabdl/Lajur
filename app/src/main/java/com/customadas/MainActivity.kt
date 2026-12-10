@@ -188,9 +188,12 @@ class MainActivity : ComponentActivity() {
                         t.contains(RoadGeometry.eastM(sp.lon, t.originLon, t.originLat).toFloat(),
                             RoadGeometry.northM(sp.lat, t.originLat).toFloat())
                     } == true
-                    // v1.7: lampu mobil (malam matahari / kamera gelap / manual) — 10 Hz, hysteresis di Headlights
+                    // v1.18: palet gelap + lampu mobil langsung menyala seketika (0 ms) saat masuk mulut terowongan
+                    birdEye.renderer.palette = if (dayTheme && !inTunnel) RenderPalette.DAY else RenderPalette.NIGHT
                     birdEye.renderer.headlightsOn = app.headlights.update(System.currentTimeMillis(), prefs.headlightMode,
-                        sunNight || inTunnel, if (pipeline.demoMode) Float.NaN else pipeline.frameLuma)
+                        sunNight, if (pipeline.demoMode) Float.NaN else pipeline.frameLuma, inTunnel = inTunnel)
+                    birdEye.renderer.vehicleHeightM = prefs.vehicleHeightM
+                    app.nav.tomtomApiKey = prefs.tomtomApiKey
                     // v1.9.2: warna lampu lalu lintas terbaca → lampu terdekat di 3D (basi > 1 s / replay = tidak diketahui)
                     birdEye.renderer.trafficLightColor =
                         if (System.nanoTime() - pipeline.lightNs < 1_000_000_000L &&
@@ -220,9 +223,10 @@ class MainActivity : ComponentActivity() {
                         } else birdEye.renderer.mapSource = null
                         // v1.10: gerbang tol 3D memakai data peta yang sama (diunduh hanya bila peta / asisten aktif)
                         birdEye.renderer.tollSource = if (prefs.tollGates) app.mapRoads.tolls else null
-                        // v1.11 / v1.13: zebra/rel/dinding/marka multi-lajur di mesh + tiang lampu, papan exit & map-matching lajur
+                        // v1.11 / v1.13 / v1.18: zebra/rel/dinding/marka multi-lajur + kamera ETLE & map-matching lajur
                         app.mapRoads.markingsEnabled = prefs.osmMarkings
                         birdEye.renderer.featureSource = if (prefs.osmMarkings) app.mapRoads.features else null
+                        birdEye.renderer.cameraSource = if (prefs.osmMarkings && prefs.speedCameras) app.mapRoads.cameras else null
                         birdEye.renderer.snapSource = if (prefs.mapEnabled && prefs.osmMarkings) app.mapRoads.snapSegments else null
                     }
                     val world = pipeline.latestWorld.get()

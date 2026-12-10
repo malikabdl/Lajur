@@ -7,6 +7,7 @@ import android.opengl.Matrix
 import android.util.Log
 import com.customadas.BuildConfig
 import android.os.SystemClock
+import com.customadas.assist.CameraPoints
 import com.customadas.assist.TollPoints
 import com.customadas.fusion.FusedObject
 import com.customadas.fusion.WorldState
@@ -123,6 +124,10 @@ class BirdEyeRenderer(
     @Volatile var tollSource: AtomicReference<TollPoints?>? = null
     /** v1.11: titik OSM (MapRoads.features): tiang lampu, palang kereta, papan exit tol; null = tidak. */
     @Volatile var featureSource: AtomicReference<FeaturePoints?>? = null
+    /** v1.18: kamera kecepatan / ETLE OSM (MapRoads.cameras) untuk gantry 3D. */
+    @Volatile var cameraSource: AtomicReference<CameraPoints?>? = null
+    /** v1.18: tinggi kendaraan pengguna (m; 0 = nonaktif → portal maxheight tidak digambar). */
+    @Volatile var vehicleHeightM: Float = 0f
     /** v1.13: segmen jalan OSM untuk map-matching 3D & pelacakan lajur aktif (1/2/3). */
     @Volatile var snapSource: AtomicReference<RoadSnapSegments?>? = null
     private val roadLaneMatcher = RoadLaneMatcher()
@@ -230,15 +235,19 @@ class BirdEyeRenderer(
     private var mapVersion = -1
     private var mapVerts = 0
     private var mapEdgeVerts = 0
-    // v1.11 / v1.13 / v1.14: lapisan marka lajur | zebra | polisi tidur | rel | dinding di VBO yang sama
+    // v1.11 / v1.13 / v1.14 / v1.18: lapisan marka lajur | zebra | ZoSS | polisi tidur | rel | dekoratif | dinding
     private var mapLaneMarkStart = 0
     private var mapMarkStart = 0
+    private var mapZossStart = 0
     private var mapBumpStart = 0
     private var mapRailStart = 0
     private var mapBusStart = 0
     private var mapCycleStart = 0
     private var mapSidewalkStart = 0
+    private var mapGuideStart = 0
+    private var mapWaterStart = 0
     private var mapWallStart = 0
+    private var mapLedStart = 0
     private var mapWalls = WallWays.EMPTY
     private var mapBuckets = LayerBuckets.EMPTY
     private var mapNearestHalfW = 0f
@@ -1025,7 +1034,14 @@ class BirdEyeRenderer(
         GLES30.glVertexAttrib3f(A_OFFSET, 0f, 0f, 0f)
         GLES30.glVertexAttrib3f(A_SCALE, 1f, 1f, 1f)
         GLES30.glDisable(GLES30.GL_CULL_FACE)
-        // v1.14: gambar tingkat layer non-ego lebih dulu (redup & tanpa tulis depth) agar flyover/underpass bebas saling potong
+        // v1.18: pita sungai/kanal biru lembut di bawah jembatan (tanpa tulis depth, dilewati saat lowPoly)
+        if (!lowPoly && mapWallStart > mapWaterStart) {
+            GLES30.glDepthMask(false)
+            GLES30.glVertexAttrib4f(A_COLOR, pal.water[0], pal.water[1], pal.water[2], 1f)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapWaterStart, mapWallStart - mapWaterStart)
+            GLES30.glDepthMask(true)
+        }
+        // v1.14 / v1.18: gambar tingkat layer non-ego lebih dulu (redup x0,72 & tanpa tulis depth) agar flyover/underpass kontras
         val egoBucket = if (roadLaneMatcher.matched) LayerBuckets.bucketOf(roadLaneMatcher.egoLayer) else 1
         val bk = mapBuckets
         val hasBuckets = bk.surfCount[0] + bk.surfCount[1] + bk.surfCount[2] > 0
@@ -1034,11 +1050,11 @@ class BirdEyeRenderer(
             for (b in 0..2) {
                 if (b == egoBucket) continue
                 if (bk.edgeCount[b] > 0) {
-                    GLES30.glVertexAttrib4f(A_COLOR, pal.roadEdge[0] * 0.80f, pal.roadEdge[1] * 0.80f, pal.roadEdge[2] * 0.80f, 1f)
+                    GLES30.glVertexAttrib4f(A_COLOR, pal.roadEdge[0] * 0.72f, pal.roadEdge[1] * 0.72f, pal.roadEdge[2] * 0.72f, 1f)
                     GLES30.glDrawArrays(GLES30.GL_TRIANGLES, bk.edgeStart[b], bk.edgeCount[b])
                 }
                 if (bk.surfCount[b] > 0) {
-                    GLES30.glVertexAttrib4f(A_COLOR, pal.road[0] * 0.80f, pal.road[1] * 0.80f, pal.road[2] * 0.80f, 1f)
+                    GLES30.glVertexAttrib4f(A_COLOR, pal.road[0] * 0.72f, pal.road[1] * 0.72f, pal.road[2] * 0.72f, 1f)
                     GLES30.glDrawArrays(GLES30.GL_TRIANGLES, bk.surfStart[b], bk.surfCount[b])
                 }
             }
@@ -1060,9 +1076,14 @@ class BirdEyeRenderer(
             GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapEdgeVerts, mapLaneMarkStart - mapEdgeVerts)
         }
         // v1.11 / v1.13: marka pembagi multi-lajur (shade 0,86/0,94) + zebra (shade 1,0) dalam 1 draw call
-        if (mapBumpStart > mapLaneMarkStart) {
+        if (mapZossStart > mapLaneMarkStart) {
             GLES30.glVertexAttrib4f(A_COLOR, pal.lane[0], pal.lane[1], pal.lane[2], 1f)
-            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapLaneMarkStart, mapBumpStart - mapLaneMarkStart)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapLaneMarkStart, mapZossStart - mapLaneMarkStart)
+        }
+        // v1.18: karpet merah Zona Selamat Sekolah (ZoSS, selalu tampil 24 jam di aspal)
+        if (mapBumpStart > mapZossStart) {
+            GLES30.glVertexAttrib4f(A_COLOR, pal.zoss[0], pal.zoss[1], pal.zoss[2], 1f)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapZossStart, mapBumpStart - mapZossStart)
         }
         // v1.14: strip polisi tidur 3D (kuning-oranye redup)
         if (mapRailStart > mapBumpStart) {
@@ -1083,26 +1104,35 @@ class BirdEyeRenderer(
                 GLES30.glVertexAttrib4f(A_COLOR, pal.cycleLane[0], pal.cycleLane[1], pal.cycleLane[2], 1f)
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapCycleStart, mapSidewalkStart - mapCycleStart)
             }
-            if (mapWallStart > mapSidewalkStart) {
+            if (mapGuideStart > mapSidewalkStart) {
                 GLES30.glVertexAttrib4f(A_COLOR, pal.sidewalk[0], pal.sidewalk[1], pal.sidewalk[2], 1f)
-                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapSidewalkStart, mapWallStart - mapSidewalkStart)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapSidewalkStart, mapGuideStart - mapSidewalkStart)
+            }
+            if (mapWaterStart > mapGuideStart) {
+                GLES30.glVertexAttrib4f(A_COLOR, pal.guideBlock[0], pal.guideBlock[1], pal.guideBlock[2], 1f)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapGuideStart, mapWaterStart - mapGuideStart)
             }
         }
         val ww = mapWalls
-        if (ww.size > 0 && mapVerts > mapWallStart) {
+        if (ww.size > 0 && mapLedStart > mapWallStart) {
             // hanya dinding ruas yang sedang dilewati ego (posisi ego di koordinat lokal mesh tergeser)
             val ex = (dispE - RoadGeometry.eastM(mapOriginLon, poseOriginLon, poseOriginLat) - mapShiftE).toFloat()
             val ey = (dispN - RoadGeometry.northM(mapOriginLat, poseOriginLat) - mapShiftN).toFloat()
             var colorSet = false
             for (k in 0 until ww.size) {
                 if (!ww.contains(k, ex, ey)) continue
-                val first = ww.first[k]; val cnt = minOf(ww.count[k], mapVerts - first)
+                val first = ww.first[k]; val cnt = minOf(ww.count[k], mapLedStart - first)
                 if (cnt <= 0) continue
                 if (!colorSet) {
                     GLES30.glVertexAttrib4f(A_COLOR, pal.wall[0], pal.wall[1], pal.wall[2], 1f)
                     colorSet = true
                 }
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLES, first, cnt)
+            }
+            // v1.18: lampu LED putih-hangat terowongan & kap lampu PJU flyover (dilewati saat lowPoly)
+            if (colorSet && !lowPoly && mapVerts > mapLedStart) {
+                GLES30.glVertexAttrib4f(A_COLOR, pal.tunnelLed[0], pal.tunnelLed[1], pal.tunnelLed[2], 1f)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapLedStart, mapVerts - mapLedStart)
             }
         }
         GLES30.glEnable(GLES30.GL_CULL_FACE)
@@ -1133,8 +1163,27 @@ class BirdEyeRenderer(
         GLES30.glDepthMask(false)
         if (to > from) {
             val a = if (nav.dimRoute) pal.route[3] * 0.4f else pal.route[3]
-            GLES30.glVertexAttrib4f(A_COLOR, pal.route[0], pal.route[1], pal.route[2], a)
-            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, from * RouteGeometry.VERTS_PER_SEG, (to - from) * RouteGeometry.VERTS_PER_SEG)
+            val tf = nav.route.get()?.traffic
+            if (tf == null || tf.size < to) {
+                GLES30.glVertexAttrib4f(A_COLOR, pal.route[0], pal.route[1], pal.route[2], a)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, from * RouteGeometry.VERTS_PER_SEG, (to - from) * RouteGeometry.VERTS_PER_SEG)
+            } else {
+                // v1.19: gambar run segmen sewarna sesuai kepadatan lalu lintas TomTom (tanpa alokasi)
+                var s = from
+                while (s < to) {
+                    val lv = tf[s]
+                    var e = s + 1
+                    while (e < to && tf[e] == lv) e++
+                    when (lv) {
+                        com.customadas.nav.Route.TRAFFIC_MODERATE -> GLES30.glVertexAttrib4f(A_COLOR, 0.96f, 0.62f, 0.04f, a)
+                        com.customadas.nav.Route.TRAFFIC_HEAVY -> GLES30.glVertexAttrib4f(A_COLOR, 0.94f, 0.27f, 0.27f, a)
+                        com.customadas.nav.Route.TRAFFIC_JAM -> GLES30.glVertexAttrib4f(A_COLOR, 0.65f, 0.10f, 0.10f, a)
+                        else -> GLES30.glVertexAttrib4f(A_COLOR, pal.route[0], pal.route[1], pal.route[2], a)
+                    }
+                    GLES30.glDrawArrays(GLES30.GL_TRIANGLES, s * RouteGeometry.VERTS_PER_SEG, (e - s) * RouteGeometry.VERTS_PER_SEG)
+                    s = e
+                }
+            }
         }
         if (arrow in 0 until routeArrowCount) {
             GLES30.glVertexAttrib4f(A_COLOR, pal.lane[0], pal.lane[1], pal.lane[2], 0.95f)
@@ -1175,12 +1224,16 @@ class BirdEyeRenderer(
         mapEdgeVerts = mesh.edgeVerts.coerceAtMost(n)
         mapMarkStart = mesh.markStart.coerceIn(mapEdgeVerts, n)
         mapLaneMarkStart = mesh.laneMarkStart.coerceIn(mapEdgeVerts, mapMarkStart)
-        mapBumpStart = mesh.bumpStart.coerceIn(mapMarkStart, n)
+        mapZossStart = mesh.zossStart.coerceIn(mapMarkStart, n)
+        mapBumpStart = mesh.bumpStart.coerceIn(mapZossStart, n)
         mapRailStart = mesh.railStart.coerceIn(mapBumpStart, n)
         mapBusStart = mesh.busStart.coerceIn(mapRailStart, n)
         mapCycleStart = mesh.cycleStart.coerceIn(mapBusStart, n)
         mapSidewalkStart = mesh.sidewalkStart.coerceIn(mapCycleStart, n)
-        mapWallStart = mesh.wallStart.coerceIn(mapSidewalkStart, n)
+        mapGuideStart = mesh.guideStart.coerceIn(mapSidewalkStart, n)
+        mapWaterStart = mesh.waterStart.coerceIn(mapGuideStart, n)
+        mapWallStart = mesh.wallStart.coerceIn(mapWaterStart, n)
+        mapLedStart = mesh.ledStart.coerceIn(mapWallStart, n)
         mapWalls = mesh.wallWays
         mapBuckets = mesh.layerBuckets
         mapNearestHalfW = if (mesh.nearestM <= mesh.nearestHalfW + 10f) mesh.nearestHalfW else 0f
@@ -1418,6 +1471,86 @@ class BirdEyeRenderer(
                     ObjectShapes.EXIT_PANEL_Z + ObjectShapes.EXIT_PANEL_H + 0.4f)
                 if (exitFound) { exitText = ex.text[eb]; exitDistM = exY.toInt() }
             }
+
+            // ---- v1.18: rambu kuning Zona Selamat Sekolah (24 jam di pangkal kiri ZoSS) ----
+            val sch = fp[FeatureKind.SCHOOL]
+            var sb = -1; var scX = 0f; var scY = Float.MAX_VALUE
+            for (i in 0 until sch.count) {
+                featToEgo(sch, i, oE, oN, c, s)
+                val gx = featPos[0]; val gy = featPos[1]
+                if (gy < SIG_MIN_M || gy > 150f || abs(gx) > SIDE_BASE_M + gy * SIDE_SLOPE || gy >= scY) continue
+                sb = i; scX = gx; scY = gy
+            }
+            if (sb >= 0) {
+                val half = sch.roadW[sb] / 2f
+                val sx = ObjectShapes.roadsideX(scX - half - SIG_KERB_M, -(half + SIG_KERB_M), half + SIG_KERB_M)
+                if (inFrustum(sx, scY, 1.5f) && nf + ObjectShapes.SCHOOL_PARTS <= MAX_INSTANCES) {
+                    val fade = ((scY - FAR_FADE_START_M) / FAR_FADE_LEN_M).coerceIn(0f, FAR_FADE_MAX)
+                    nf = ObjectShapes.schoolSign(instFar, nf, MAX_INSTANCES, sx, scY, lowPoly, fade, pal.bg[0], pal.bg[1], pal.bg[2])
+                }
+            }
+
+            // ---- v1.18: papan biru Rest Area tol (jalan utama, pasangan exitSign) ----
+            val rest = fp[FeatureKind.REST]
+            var rtb = -1; var rtX = 0f; var rtY = Float.MAX_VALUE
+            for (i in 0 until rest.count) {
+                if (!rest.major[i]) continue
+                featToEgo(rest, i, oE, oN, c, s)
+                val gx = featPos[0]; val gy = featPos[1]
+                if (gy < EXIT_MIN_M || gy > EXIT_VIEW_M || abs(gx) > SIDE_BASE_M + gy * SIDE_SLOPE + 40f || gy >= rtY) continue
+                rtb = i; rtX = gx; rtY = gy
+            }
+            if (rtb >= 0) {
+                val half = rest.roadW[rtb] / 2f
+                val fade = ((rtY - FAR_FADE_START_M) / FAR_FADE_LEN_M).coerceIn(0f, FAR_FADE_MAX)
+                if (inFrustum(rtX, rtY, 3.5f) && nf + ObjectShapes.REST_PARTS <= MAX_INSTANCES) {
+                    nf = ObjectShapes.restSign(instFar, nf, MAX_INSTANCES, 0f, rtY, half, lowPoly, fade, pal.bg[0], pal.bg[1], pal.bg[2])
+                }
+            }
+
+            // ---- v1.18: rambu kuning Area Rawan (HAZARD) di tepi kiri ----
+            val haz = fp[FeatureKind.HAZARD]
+            var hb = -1; var hzX = 0f; var hzY = Float.MAX_VALUE
+            for (i in 0 until haz.count) {
+                featToEgo(haz, i, oE, oN, c, s)
+                val gx = featPos[0]; val gy = featPos[1]
+                if (gy < SIG_MIN_M || gy > 160f || abs(gx) > SIDE_BASE_M + gy * SIDE_SLOPE || gy >= hzY) continue
+                hb = i; hzX = gx; hzY = gy
+            }
+            if (hb >= 0) {
+                val half = haz.roadW[hb] / 2f
+                val hx = ObjectShapes.roadsideX(hzX - half - SIG_KERB_M, -(half + SIG_KERB_M), half + SIG_KERB_M)
+                if (inFrustum(hx, hzY, 1.5f) && nf + ObjectShapes.HAZARD_PARTS <= MAX_INSTANCES) {
+                    val fade = ((hzY - FAR_FADE_START_M) / FAR_FADE_LEN_M).coerceIn(0f, FAR_FADE_MAX)
+                    nf = ObjectShapes.hazardSign(instFar, nf, MAX_INSTANCES, hx, hzY, lowPoly, fade, pal.bg[0], pal.bg[1], pal.bg[2])
+                }
+            }
+        }
+        // ---- v1.18: gantry kamera kecepatan / ETLE 3D ----
+        val cp = if (posePresent) cameraSource?.get() else null
+        if (cp != null && cp.count > 0) {
+            val oE = RoadGeometry.eastM(cp.originLon, poseOriginLon, poseOriginLat) + mapShiftE - dispE
+            val oN = RoadGeometry.northM(cp.originLat, poseOriginLat) + mapShiftN - dispN
+            val hr = Math.toRadians(dispHeading.toDouble())
+            val c = cos(hr); val s = sin(hr)
+            var cb = -1; var cmX = 0f; var cmY = Float.MAX_VALUE
+            for (i in 0 until cp.count) {
+                val e = oE + cp.x[i]; val nn = oN + cp.y[i]
+                val gx = (e * c - nn * s).toFloat(); val gy = (e * s + nn * c).toFloat()
+                if (gy < SIG_MIN_M || gy > 180f || abs(gx) > SIDE_BASE_M + gy * SIDE_SLOPE || gy >= cmY) continue
+                cb = i; cmX = gx; cmY = gy
+            }
+            if (cb >= 0 && inFrustum(cmX, cmY, 3f) && nf + ObjectShapes.CAMERA_PARTS <= MAX_INSTANCES) {
+                val half = if (mapNearestHalfW > 1f) mapNearestHalfW else 3.5f
+                val fade = ((cmY - FAR_FADE_START_M) / FAR_FADE_LEN_M).coerceIn(0f, FAR_FADE_MAX)
+                nf = ObjectShapes.speedCamera(instFar, nf, MAX_INSTANCES, cmX, cmY, half, lowPoly, fade, pal.bg[0], pal.bg[1], pal.bg[2])
+            }
+        }
+        // ---- v1.18: portal batas tinggi kolong (maxheight) bila profil tinggi kendaraan aktif ----
+        val mh = roadLaneMatcher.egoMaxHeightM
+        if (vehicleHeightM > 0f && mh > 0f && nf + ObjectShapes.HEIGHT_PARTS <= MAX_INSTANCES) {
+            val half = if (mapNearestHalfW > 1f) mapNearestHalfW else 3.5f
+            nf = ObjectShapes.heightPortal(instFar, nf, MAX_INSTANCES, 0f, 24f, half, mh, lowPoly, 0f, pal.bg[0], pal.bg[1], pal.bg[2])
         }
         if (!exitFound) { exitFx = Float.NaN; exitFy = Float.NaN; exitDistM = 0 }
         return (n shl 16) or nf
@@ -1609,8 +1742,9 @@ class BirdEyeRenderer(
 
         // v0.8.1: objek tersusun dari beberapa kotak (maks ObjectShapes.MAX_PARTS) -> 512 instance (~32 KB, v1.6 16 float)
         private const val MAX_INSTANCES = 512
-        /** Cadangan slot instance untuk objek OSM (gerbang tol 38 + palang kereta 16 + exit 6 + 2 tiang lampu 12). */
-        private const val OSM_INST_RESERVE = ObjectShapes.TOLL_PARTS + ObjectShapes.RAIL_PARTS + ObjectShapes.EXIT_PARTS + 12
+        /** Cadangan slot instance untuk objek OSM (gerbang tol 38 + palang kereta 16 + exit 6 + 2 lampu 12 + v1.18 36). */
+        private const val OSM_INST_RESERVE = ObjectShapes.TOLL_PARTS + ObjectShapes.RAIL_PARTS + ObjectShapes.EXIT_PARTS + 12 +
+            ObjectShapes.SCHOOL_PARTS + ObjectShapes.CAMERA_PARTS + ObjectShapes.REST_PARTS + ObjectShapes.HAZARD_PARTS + ObjectShapes.HEIGHT_PARTS
         private const val INST_FLOATS = ObjectShapes.INST_FLOATS
         private const val MAX_DYN_VERTS = 6144     // v1.12: 3-cincin softEllipse + bayangan kontak kendaraan + 1-kipas lampu
         // v1.12 (P1-8): tumpukan Z tegas (jarak ≥ 4–10 mm) di atas RoadGeometry (0..0,032) & di bawah RouteGeometry (0,076)

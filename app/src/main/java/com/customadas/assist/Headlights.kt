@@ -10,8 +10,8 @@ class Headlights {
     private var camDark = false
     private var sinceMs = -1L
 
-    /** [luma] = rata-rata kecerahan Y 0..255 (NaN = tidak ada gambar kamera, mis. DEMO). */
-    fun update(nowMs: Long, mode: Int, night: Boolean, luma: Float): Boolean {
+    /** [luma] = rata-rata kecerahan Y 0..255 (NaN = tidak ada gambar kamera, mis. DEMO). [inTunnel] = nyala instan 0 ms. */
+    fun update(nowMs: Long, mode: Int, night: Boolean, luma: Float, inTunnel: Boolean = false): Boolean {
         if (luma.isNaN()) { camDark = false; sinceMs = -1L }
         else {
             val wantChange = if (camDark) luma > BRIGHT_LUMA else luma < DARK_LUMA
@@ -24,7 +24,7 @@ class Headlights {
         return when (mode) {
             MODE_ON -> true
             MODE_OFF -> false
-            else -> night || camDark
+            else -> night || inTunnel || camDark
         }
     }
 

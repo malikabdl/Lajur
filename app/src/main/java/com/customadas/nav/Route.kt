@@ -28,7 +28,13 @@ class Route(
     val durationS: Double,
     val destLat: Double,
     val destLon: Double,
-    val destName: String
+    val destName: String,
+    /** v1.19: level kepadatan lalu lintas per segmen (0=lancar, 1=padat, 2=macet, 3=macet total); null bila OSRM. */
+    val traffic: ByteArray? = null,
+    /** v1.19: tambahan waktu macet (detik; 0 bila tidak ada / OSRM). */
+    val trafficDelayS: Int = 0,
+    /** v1.19: penyedia rute ("OSRM" atau "TomTom"). */
+    val provider: String = "OSRM"
 ) {
     val size get() = lat.size
     val cumM: DoubleArray = DoubleArray(lat.size).also { c ->
@@ -43,6 +49,11 @@ class Route(
     }
 
     companion object {
+        const val TRAFFIC_FREE: Byte = 0
+        const val TRAFFIC_MODERATE: Byte = 1
+        const val TRAFFIC_HEAVY: Byte = 2
+        const val TRAFFIC_JAM: Byte = 3
+
         /**
          * Bangun rute dengan langkah yang dipetakan ke titik geometri terdekat (pencarian maju agar rute bolak-balik
          * tidak salah titik). [stepLocs] = lat,lon per langkah.
@@ -50,7 +61,8 @@ class Route(
         fun build(
             lat: DoubleArray, lon: DoubleArray, durationS: Double, destName: String,
             stepLocs: DoubleArray, stepManeuver: List<Maneuver>, stepExit: IntArray, stepName: List<String>,
-            stepInstr: List<String>
+            stepInstr: List<String>,
+            traffic: ByteArray? = null, trafficDelayS: Int = 0, provider: String = "OSRM"
         ): Route {
             val tmp = Route(lat, lon, emptyList(), durationS, lat.last(), lon.last(), destName)
             val steps = ArrayList<RouteStep>(stepManeuver.size)
@@ -68,7 +80,7 @@ class Route(
                 from = best
                 steps.add(RouteStep(best, stepManeuver[k], stepExit[k], stepName[k], stepInstr[k], tmp.cumM[best]))
             }
-            return Route(lat, lon, steps, durationS, lat.last(), lon.last(), destName)
+            return Route(lat, lon, steps, durationS, lat.last(), lon.last(), destName, traffic, trafficDelayS, provider)
         }
     }
 }

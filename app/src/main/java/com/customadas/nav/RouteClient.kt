@@ -19,8 +19,11 @@ object RouteClient {
     private const val ENDPOINT = "https://routing.openstreetmap.de/routed-car/route/v1/driving/"
     const val USER_AGENT = "CustomAdasApp/1.0 (DIY head unit ADAS)"
 
-    /** Unduh rute; null bila gagal (tanpa internet, HTTP error, tanpa rute). Panggil dari thread latar. */
-    fun fetch(fromLat: Double, fromLon: Double, bearingDeg: Float?, to: Place): Route? {
+    /** Unduh rute; bila [tomtomKey] diisi coba TomTom live traffic dulu lalu fallback otomatis ke OSRM. Panggil dari thread latar. */
+    fun fetch(fromLat: Double, fromLon: Double, bearingDeg: Float?, to: Place, tomtomKey: String = ""): Route? {
+        if (tomtomKey.isNotBlank()) {
+            TomTomRouteClient.fetch(fromLat, fromLon, bearingDeg, to, tomtomKey)?.let { return it }
+        }
         val url = buildString {
             append(ENDPOINT)
             append(String.format(Locale.US, "%.6f,%.6f;%.6f,%.6f", fromLon, fromLat, to.lon, to.lat))

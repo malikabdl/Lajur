@@ -62,6 +62,10 @@ class AssistCenter(private val app: CustomAdasApplication) {
     private var bannerText = ""
     private var bannerKind = AssistState.BANNER_NONE
     private var bannerUntil = 0L
+    // v1.18: badge zona pasif & pil Rest Area di HUD
+    private var zoneBadge = AssistState.BADGE_NONE
+    private var zoneBadgeText = ""
+    private var restTag = ""
     @Volatile private var manualPending = false
 
     private val tick = object : Runnable {
@@ -241,6 +245,38 @@ class AssistCenter(private val app: CustomAdasApplication) {
                     banner(text, kindBanner, now, 6000L)
                     break                                   // satu pengumuman per putaran
                 }
+                // v1.18: perbarui badge pasif zona aktif & pil Rest Area (tanpa alokasi)
+                var zb = AssistState.BADGE_NONE; var zt = ""; var rt = ""
+                if (prefs.vehicleHeightM > 0f && roadMatcher.matched && FeatureAlerts.maxHeightExceeded(roadMatcher.egoMaxHeightM, prefs.vehicleHeightM)) {
+                    zb = AssistState.BADGE_MAXHEIGHT; zt = "MAX ${"%.1f".format(roadMatcher.egoMaxHeightM)} m"
+                } else if (prefs.schoolZoneAlerts && FeatureAlerts.isSchoolHours(epoch) && fp[FeatureKind.SCHOOL].count > 0 &&
+                    FeatureAlerts.ahead(FeatureKind.SCHOOL, fp[FeatureKind.SCHOOL], x, y, sp.bearingDeg, featDist) >= 0) {
+                    zb = AssistState.BADGE_SCHOOL
+                } else if (prefs.hazardAlerts && fp[FeatureKind.HAZARD].count > 0 &&
+                    FeatureAlerts.ahead(FeatureKind.HAZARD, fp[FeatureKind.HAZARD], x, y, sp.bearingDeg, featDist) >= 0) {
+                    zb = AssistState.BADGE_HAZARD
+                } else if (prefs.speedCameras) {
+                    val cp = app.mapRoads.cameras.get()
+                    if (cp != null && cp.count > 0 &&
+                        SpeedCameraMatcher.ahead(cp.x, cp.y, cp.count,
+                            RoadGeometry.eastM(sp.lon, cp.originLon, cp.originLat).toFloat(),
+                            RoadGeometry.northM(sp.lat, cp.originLat).toFloat(), sp.bearingDeg, camDist, 250f, 30f) >= 0) {
+                        zb = AssistState.BADGE_ETLE
+                    }
+                }
+                if (zb == AssistState.BADGE_NONE && roadMatcher.matched) {
+                    if (prefs.inclineAlerts && roadMatcher.steepIncline != 0) zb = AssistState.BADGE_INCLINE
+                    else if (prefs.roughRoadAlerts && roadMatcher.isRoughRoad) zb = AssistState.BADGE_ROUGH
+                }
+                if (prefs.restAreaAlerts && fp[FeatureKind.REST].count > 0) {
+                    val ri = FeatureAlerts.ahead(FeatureKind.REST, fp[FeatureKind.REST], x, y, sp.bearingDeg, featDist)
+                    if (ri >= 0 && featDist[0] <= 1000f) {
+                        val nm = fp[FeatureKind.REST].text[ri].trim()
+                        val dm = ((featDist[0] / 50f).toInt() * 50).coerceAtLeast(50)
+                        rt = if (nm.isNotEmpty()) "REST AREA · $nm · $dm m" else "REST AREA · $dm m"
+                    }
+                }
+                zoneBadge = zb; zoneBadgeText = zt; restTag = rt
             }
         }
 
@@ -326,7 +362,10 @@ class AssistCenter(private val app: CustomAdasApplication) {
             bannerKind = bannerKind,
             recording = events.recording,
             tripKm = if (trip.active) kotlin.math.round(trip.distanceM / 100f) / 10f else -1f,
-            tripMin = (fatigue.drivingMs / 60_000L).toInt()
+            tripMin = (fatigue.drivingMs / 60_000L).toInt(),
+            zoneBadge = zoneBadge,
+            zoneBadgeText = zoneBadgeText,
+            restTag = restTag
         )
         if (s != state.get()) state.set(s)
     }

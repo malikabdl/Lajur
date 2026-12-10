@@ -267,6 +267,32 @@ private fun AlertsGroup(adas: AdasConfig, prefs: AppPrefs, onAdas: (AdasConfig) 
 
 @Composable
 private fun AssistGroup(prefs: AppPrefs, trips: List<Trip>, onChange: (AppPrefs) -> Unit) {
+    // v1.18: 3 preset cepat Asisten agar pengemudi tidak perlu mengubah 10+ saklar satu per satu
+    val presetIdx = when {
+        prefs.roughRoadAlerts && prefs.roundaboutAlerts && prefs.signalAhead -> 2
+        !prefs.signalAhead && !prefs.bumpAlerts && !prefs.roughRoadAlerts && !prefs.roundaboutAlerts -> 0
+        else -> 1
+    }
+    Segmented(
+        title = tr("Assistant profile", "Profil cepat asisten"),
+        options = listOf(tr("Quiet (Toll)", "Hening (Tol)"), tr("Standard", "Standar"), tr("Full", "Lengkap")),
+        selected = presetIdx,
+        sub = tr("Quickly switch alert density for highways, daily city driving, or all OSM alerts",
+            "Ganti cepat kepadatan peringatan untuk jalan tol, harian kota, atau semua peringatan OSM")
+    ) { idx ->
+        onChange(when (idx) {
+            0 -> prefs.copy(speedCameras = true, tollGates = true, railAlerts = true, restAreaAlerts = true,
+                exitAlerts = true, inclineAlerts = true, schoolZoneAlerts = true, hazardAlerts = true,
+                signalAhead = false, bumpAlerts = false, roughRoadAlerts = false, roundaboutAlerts = false)
+            2 -> prefs.copy(speedCameras = true, tollGates = true, railAlerts = true, restAreaAlerts = true,
+                exitAlerts = true, inclineAlerts = true, schoolZoneAlerts = true, hazardAlerts = true,
+                signalAhead = true, bumpAlerts = true, roughRoadAlerts = true, roundaboutAlerts = true)
+            else -> prefs.copy(speedCameras = true, tollGates = true, railAlerts = true, restAreaAlerts = true,
+                exitAlerts = false, inclineAlerts = true, schoolZoneAlerts = true, hazardAlerts = true,
+                signalAhead = false, bumpAlerts = false, roughRoadAlerts = false, roundaboutAlerts = false)
+        })
+    }
+    Divider()
     ToggleRow(tr("Speed limits from OSM", "Batas kecepatan dari OSM"), tr("Sign next to the speed; warning above the limit + tolerance", "Rambu di samping kecepatan; peringatan bila lewat batas + toleransi"), prefs.speedLimit) {
         onChange(prefs.copy(speedLimit = it))
     }
@@ -396,6 +422,7 @@ private fun MapNavGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
     ToggleRow(tr("OSM map", "Peta OSM"), tr("Map panel on the left + map roads in 3D. Your GPS position is sent to OpenStreetMap servers when fetching the map", "Panel peta di kiri + jalan dari peta di 3D. Posisi GPS terkirim ke server OpenStreetMap saat mengambil peta"),
         prefs.mapEnabled) { onChange(prefs.copy(mapEnabled = it)) }
     if (prefs.mapEnabled) CartoKeyField(prefs.cartoKey) { onChange(prefs.copy(cartoKey = it)) }
+    TomTomKeyField(prefs.tomtomApiKey) { onChange(prefs.copy(tomtomApiKey = it)) }
     if (prefs.mapEnabled && MapTiles.cleanKey(prefs.cartoKey).isNotEmpty()) {
         ToggleRow(tr("Street names on the map", "Nama jalan di peta"),
             tr("Off = clean map: roads and route only, no text spinning with the map. Street names stay on the turn card",
@@ -420,6 +447,37 @@ private fun CartoKeyField(value: String, onChange: (String) -> Unit) {
             Box(Modifier.weight(1f).height(52.dp).background(c.seg, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) Text(tr("No key (OSM map)", "Belum ada key (peta OSM)"), color = c.dim, fontSize = HudType.Body)
+                BasicTextField(
+                    value = value, onValueChange = { onChange(it.trim()) }, singleLine = true,
+                    textStyle = TextStyle(color = c.text, fontSize = HudType.Body),
+                    cursorBrush = SolidColor(c.accent),
+                    visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (value.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                PillButton2(if (show) tr("Hide", "Sembunyikan") else tr("Show", "Tampilkan"), primary = false, onClick = { show = !show })
+                Spacer(Modifier.width(8.dp))
+                PillButton2(tr("Clear", "Hapus"), primary = false, onClick = { onChange("") })
+            }
+        }
+    }
+}
+
+@Composable
+private fun TomTomKeyField(value: String, onChange: (String) -> Unit) {
+    val c = LocalSet.current
+    var show by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(tr("Live traffic routing: TomTom key", "Rute anti-macet: key TomTom"), color = c.text, fontSize = HudType.Title, fontWeight = FontWeight.Bold)
+        Text(tr("Optional. Free 2,500 routes/day (no credit card) at developer.tomtom.com. Colors the route line by traffic density and updates ETA every 5 min. Empty = free OSRM (OSM).",
+                "Opsional. Gratis 2.500 rute/hari (tanpa kartu kredit) di developer.tomtom.com. Mewarnai garis rute sesuai macet & menyegarkan ETA tiap 5 menit. Kosong = OSRM (OSM) gratis."),
+            color = c.dim, fontSize = HudType.Caption, lineHeight = 18.sp)
+        Row(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).height(52.dp).background(c.seg, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Text(tr("No key (OSRM routing)", "Belum ada key (rute OSRM)"), color = c.dim, fontSize = HudType.Body)
                 BasicTextField(
                     value = value, onValueChange = { onChange(it.trim()) }, singleLine = true,
                     textStyle = TextStyle(color = c.text, fontSize = HudType.Body),
