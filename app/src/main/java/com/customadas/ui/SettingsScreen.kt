@@ -122,7 +122,9 @@ fun SettingsScreen(
     /** v1.4: tr("Test warnings (DEMO)", "Uji peringatan (DEMO)") — tutup Pengaturan & nyalakan skenario DEMO. */
     onDemo: () -> Unit = {},
     /** v1.4: teks status lisensi di kaki sidebar. */
-    licenseText: String = ""
+    licenseText: String = "",
+    /** v1.20: buka galeri & pemutar video MP4 langsung di Lajur. */
+    onOpenGallery: () -> Unit = {}
 ) {
     val c = if (day) SetColors.DAY else SetColors.NIGHT
     var group by remember { mutableIntStateOf(SettingsCatalog.ALERTS) }
@@ -198,7 +200,7 @@ fun SettingsScreen(
                         SettingsCatalog.DISPLAY -> DisplayGroup(prefs, setPrefs)
                         SettingsCatalog.MAP_NAV -> MapNavGroup(prefs, setPrefs)
                         SettingsCatalog.SPEED -> SpeedGroup(prefs, obdDevices, obdStatus, obdStats, setPrefs)
-                        SettingsCatalog.RECORD -> RecordGroup(prefs, session, eventsInfo, onToggleSessionRec, onReplay, setPrefs)
+                        SettingsCatalog.RECORD -> RecordGroup(prefs, session, eventsInfo, onToggleSessionRec, onReplay, onOpenGallery, setPrefs)
                         SettingsCatalog.CALIB -> {
                             Segmented(null, CAL_STEPS, calStep, null) { calStep = it; info = "" }
                             // v1.10: gambar dashcam + garis dari draft — slider langsung terlihat sebelum Simpan
@@ -521,8 +523,25 @@ private fun SpeedGroup(prefs: AppPrefs, obdDevices: List<Pair<String, String>>, 
 
 @Composable
 private fun RecordGroup(prefs: AppPrefs, session: SessionUi, eventsInfo: String, onToggleSessionRec: () -> Unit,
-                        onReplay: (String?) -> Unit, onChange: (AppPrefs) -> Unit) {
-    ToggleRow(tr("Record incidents automatically", "Rekam kejadian otomatis"), tr("Critical FCW, hard braking, or long-press the 3D view: 10 s before + 10 s after", "FCW kritis, rem mendadak, atau tahan layar 3D: 10 s sebelum + 10 s sesudah"),
+                        onReplay: (String?) -> Unit, onOpenGallery: () -> Unit, onChange: (AppPrefs) -> Unit) {
+    SectionTitle(tr("Dashcam MP4 & gallery", "Dashcam MP4 & galeri"))
+    PillButton2(tr("Open MP4 Video Gallery", "Buka Galeri Video MP4"), primary = true, onClick = onOpenGallery)
+    ToggleRow(
+        tr("Continuous dashcam loop (MP4)", "Rekam dashcam loop (MP4)"),
+        tr("1-minute H.264 720p clips in head unit storage; auto-pauses when > 65 °C", "Klip 1 menit H.264 720p di memori head unit; otomatis jeda saat suhu > 65 °C"),
+        prefs.dashcamLoopRec
+    ) { onChange(prefs.copy(dashcamLoopRec = it)) }
+    if (prefs.dashcamLoopRec) {
+        Stepper(
+            tr("Max loop storage (GB)", "Batas ruang loop (GB)"),
+            tr("Oldest clips deleted automatically (±1.1 GB/hour, 5 GB ≈ 4.5 hours)", "Klip tertua dihapus otomatis (±1,1 GB/jam, 5 GB ≈ 4,5 jam)"),
+            prefs.dashcamMaxGb,
+            StepperSpec.DASHCAM_GB
+        ) { onChange(prefs.copy(dashcamMaxGb = it)) }
+        Hint(tr("Saved in /sdcard/CustomAdas/dashcam (separate from incidents).", "Tersimpan di /sdcard/CustomAdas/dashcam (terpisah dari kejadian)."))
+    }
+    Divider()
+    ToggleRow(tr("Record incidents automatically", "Rekam kejadian otomatis"), tr("Critical FCW, hard braking, or long-press the 3D view: 10 s before + 10 s after (MP4)", "FCW kritis, rem mendadak, atau tahan layar 3D: 10 s sebelum + 10 s sesudah (MP4)"),
         prefs.eventRec) { onChange(prefs.copy(eventRec = it)) }
     if (prefs.eventRec) {
         Stepper(tr("Keep latest incidents", "Simpan kejadian terakhir"), tr("Oldest are deleted automatically (±6 MB each)", "Yang tertua dihapus otomatis (±6 MB per kejadian)"), prefs.eventKeep,
@@ -1215,5 +1234,6 @@ data class StepperSpec(val min: Int, val max: Int, val step: Int) {
     companion object {
         val TOLERANCE = StepperSpec(0, 15, 1)
         val EVENT_KEEP = StepperSpec(20, 300, 10)
+        val DASHCAM_GB = StepperSpec(1, 10, 1)
     }
 }

@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
             var hud by remember { mutableStateOf(HudState()) }
             var sessionListKey by remember { mutableIntStateOf(0) }
             var showSettings by remember { mutableStateOf(false) }
+            var showGallery by remember { mutableStateOf(false) }
             var settingsPaused by remember { mutableStateOf(false) }
             var showCamera by remember { mutableStateOf(false) }
             var laneWidth by remember { mutableStateOf(-1f) }
@@ -339,6 +340,7 @@ class MainActivity : ComponentActivity() {
                         onFullscreen = { openFullscreen() },
                         onSaveEvent = { app.assist.manualEvent() },
                         onStopNav = { app.nav.stopNavigation() },
+                        onOpenGallery = { showGallery = true },
                         onToggleMap = {
                             val p = app.settings.current
                             setPrefs(p.copy(mapEnabled = !p.mapEnabled))
@@ -435,7 +437,8 @@ class MainActivity : ComponentActivity() {
                         onClose = { showSettings = false },
                         day = dayTheme,
                         onDemo = { showSettings = false; pipeline.demoMode = true },
-                        licenseText = if (hud.verifyResult == 1) tr("ADAS license valid", "ADAS lisensi valid") else ""
+                        licenseText = if (hud.verifyResult == 1) tr("ADAS license valid", "ADAS lisensi valid") else "",
+                        onOpenGallery = { showSettings = false; showGallery = true }
                     )
                     }
                     if (settingsPaused) {
@@ -446,6 +449,16 @@ class MainActivity : ComponentActivity() {
                             Modifier.align(Alignment.BottomCenter).padding(bottom = 104.dp)
                         )
                     }
+                }
+
+                if (showGallery) {
+                    // Keselamatan HMI: tutup galeri otomatis bila mobil mulai melaju (> 8 km/h)
+                    if (pipeline.egoSpeedKmh > 8f) showGallery = false
+                    else com.customadas.ui.VideoGalleryScreen(
+                        day = dayTheme,
+                        maxGb = app.settings.current.dashcamMaxGb,
+                        onClose = { showGallery = false }
+                    )
                 }
             }
         }

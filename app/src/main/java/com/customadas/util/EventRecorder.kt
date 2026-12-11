@@ -179,6 +179,15 @@ class EventRecorder(
         lastDir = d
         savedEvents++
         Log.i(TAG, "Kejadian selesai: $lastDir ($frames frame)")
+        // v1.20: langsung kemas kejadian ke clip.mp4 (H.264) di thread latar agar langsung bisa diputar di Galeri Lajur
+        if (d != null) {
+            try {
+                val ok = Mp4ClipEncoder.encodeJpegDirToMp4(d, File(d, Mp4ClipEncoder.EVENT_CLIP_NAME), FPS)
+                Log.i(TAG, "Kejadian MP4 ${d.name}: ${if (ok) "ok" else "skip"}")
+            } catch (e: Exception) {
+                Log.w(TAG, "encode MP4 kejadian gagal: $e")
+            }
+        }
         try {
             val names = rootDir.list()?.toList() ?: emptyList()
             for (n in EventRetention.toDelete(names, keep)) File(rootDir, n).deleteRecursively()

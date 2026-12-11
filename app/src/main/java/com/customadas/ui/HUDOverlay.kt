@@ -133,7 +133,9 @@ data class HudActions(
     /** v1.2: simpan kejadian sekarang (rekam ±10 s sebelum & sesudah) */
     val onSaveEvent: () -> Unit = {},
     /** v1.4 (F5): akhiri navigasi dari dock (ketuk dua kali: tr("End", "Akhiri") → tr("Sure?", "Yakin?")) */
-    val onStopNav: () -> Unit = {}
+    val onStopNav: () -> Unit = {},
+    /** v1.20: buka galeri & pemutar video MP4 dashcam */
+    val onOpenGallery: () -> Unit = {}
 )
 
 /** Warna HUD per tema (v0.9; v1.3: kaca + kartu navigasi biru + scrim atas + glow angka). */
@@ -1219,6 +1221,7 @@ private fun MenuSheet(state: HudState, pal: HudPalette, actions: HudActions, onC
                 SheetTile(if (state.demoMode) tr("DEMO on", "DEMO aktif") else "DEMO", if (state.demoMode) tr("tap to turn off", "ketuk untuk mematikan") else tr("30-second scenario", "skenario 30 detik"),
                     state.demoMode, pal, actions.onToggleDemo)
             }
+            if (!driving) SheetTile(tr("Videos", "Galeri MP4"), tr("dashcam & events", "dashcam & kejadian"), false, pal) { onClose(); actions.onOpenGallery() }
             if (!driving) SheetTile(tr("Settings", "Pengaturan"), tr("calibration & options", "kalibrasi & opsi"), false, pal) { onClose(); actions.onSettings() }
         }
         if (driving) {

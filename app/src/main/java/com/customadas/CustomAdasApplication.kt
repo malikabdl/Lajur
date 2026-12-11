@@ -8,6 +8,7 @@ import com.customadas.pipeline.AdasPipeline
 import com.customadas.util.AppSettings
 import com.customadas.util.AppPrefs
 import com.customadas.util.CalibrationManager
+import com.customadas.util.DashcamRecorder
 import com.customadas.util.DatasetRecorder
 import com.customadas.util.IntrinsicCalibrationSession
 import com.customadas.util.SessionRecorder
@@ -40,6 +41,14 @@ class CustomAdasApplication : Application() {
     /** Perekam sesi berkendara (frame + hasil) untuk replay & analisis PC (Fase 5). */
     val session by lazy { SessionRecorder(pipeline.ring, { pipeline.egoSpeedKmh }, pipeline.latestWorld) }
 
+    /** v1.20: perekam dashcam loop MP4 H.264 (klip 1 menit, kuota maks GB di memori head unit). */
+    val dashcam by lazy {
+        DashcamRecorder(
+            pipeline.ring,
+            paused = { pipeline.demoMode || pipeline.replay.isRunning || thermal.level.lowPoly }
+        )
+    }
+
     /** Terapkan preferensi ke komponen yang sedang hidup. */
     fun applyPrefs(p: AppPrefs) {
         settings.update(p)
@@ -47,6 +56,8 @@ class CustomAdasApplication : Application() {
         recorder.intervalMs = (p.recordIntervalS * 1000).toLong()
         recorder.minSpeedKmh = p.recordMinSpeedKmh
         recorder.smart = p.datasetSmart
+        dashcam.enabled = p.dashcamLoopRec
+        dashcam.maxGb = p.dashcamMaxGb
         pipeline.setYoloModel(p.yoloModel)
         pipeline.cameraSource = p.cameraSource
         speed.configureObd(p.obdEnabled, p.obdAddress)

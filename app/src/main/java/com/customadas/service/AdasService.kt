@@ -65,6 +65,7 @@ class AdasService : Service() {
             checkAutoHorizon()
         }
         app.recorder.start()
+        app.dashcam.start()
         // v1.2: satu suara bersama — peringatan (AssistCenter) memotong suara navigasi
         val v = Voice(this).also { voice = it }
         app.nav.start(v)
@@ -111,6 +112,7 @@ class AdasService : Service() {
         voice?.release()
         voice = null
         app.recorder.stop()
+        app.dashcam.stop()
         app.session.stop()
         app.pipeline.replay.let { if (it.isRunning) app.pipeline.setReplay(null) }
         app.thermal.stop()
