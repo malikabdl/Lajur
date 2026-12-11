@@ -52,8 +52,8 @@
 
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <h1 data-i18n="hero_title">Calm 3D ADAS on a 32-bit head unit.</h1>
-          <p class="hero-lede" data-i18n="hero_lede">YOLOv8n, 3D Indonesian roads, live traffic routing, and a 5 GB MP4 dashcam.</p>
+          <h1 data-i18n="hero_title">3D ADAS for 32-bit Android head units.</h1>
+          <p class="hero-lede" data-i18n="hero_lede">YOLOv8n, Indonesian 3D maps, live traffic, and a 5 GB MP4 dashcam.</p>
           <div class="actions">
             <a class="btn btn-primary" href="#install" data-i18n="hero_cta_install">Install guide</a>
             <a class="btn btn-day" href="https://github.com/malikabdl/Lajur" data-i18n="hero_cta_repo">View repository</a>
@@ -84,7 +84,7 @@
       <div class="wrap">
         <div class="sec-head">
           <h2 data-i18n="views_title">Four real road conditions</h2>
-          <p class="sec-note" data-i18n="views_note">Every screen below is captured directly from Lajur's OpenGL ES 3.0 renderer and live map modules.</p>
+          <p class="sec-note" data-i18n="views_note">Captured directly from the OpenGL ES 3.0 renderer and live map modules.</p>
         </div>
 
         <div class="switcher-layout">
@@ -107,7 +107,7 @@
             <figure class="glass product-frame tab-panel" role="tabpanel" id="panel-tunnel" aria-labelledby="tab-tunnel" hidden>
               <img src="./preview/v118_terowongan_perbandingan.png" alt="Lajur LED tunnel comparison at portal entry and inside the tunnel" width="1333" height="800" loading="lazy">
               <figcaption class="panel-caption">
-                <p data-i18n="cap_tunnel">The moment GPS touches a tunnel portal, the 3D theme switches to night and headlights turn on instantly.</p>
+                <p data-i18n="cap_tunnel">Entering a tunnel switches the 3D view to night mode and turns headlights on at 0 ms.</p>
                 <span class="panel-tag num" data-i18n="tag_tunnel">0 ms switch</span>
               </figcaption>
             </figure>
@@ -135,8 +135,8 @@
     <section id="model" class="sec-compare">
       <div class="wrap">
         <div class="sec-head">
-          <h2 data-i18n="model_title">Smooth ego mesh without GPU strain</h2>
-          <p class="sec-note" data-i18n="model_note">Smooth 38-degree crease normals compute once at startup, paired with a per-pixel clearcoat shader on the ego car alone.</p>
+          <h2 data-i18n="model_title">Smoother ego car at the same GPU load</h2>
+          <p class="sec-note" data-i18n="model_note">Crease normals under 38 degrees are smoothed once at startup, with clearcoat shading on the ego car only.</p>
         </div>
 
         <figure class="bone-well">
@@ -174,7 +174,7 @@
       <div class="wrap">
         <div class="sec-head">
           <h2 data-i18n="specs_title">Hardware and capabilities</h2>
-          <p class="sec-note" data-i18n="specs_note">Built for 32-bit Android head units running daily in warm cabins with no required cloud backend.</p>
+          <p class="sec-note" data-i18n="specs_note">Made for 32-bit head units that sit in hot car cabins every day, running offline.</p>
         </div>
 
         <table class="spec-table">
@@ -226,7 +226,7 @@
       <div class="wrap install-grid">
         <div class="glass install-card">
           <h2 data-i18n="inst_title">Install on your head unit</h2>
-          <p class="install-lede" data-i18n="inst_lede">Run the bundled probe while parked, then install the APK over ADB with no root required.</p>
+          <p class="install-lede" data-i18n="inst_lede">Check your unit while parked, then install the APK over ADB. No root needed.</p>
           <ol class="steps-list">
             <li>
               <span class="step-idx num">01</span>
@@ -325,29 +325,29 @@
       const dict = {
         en: {
           nav_views: 'Views', nav_model: '3D Model', nav_specs: 'Specs', nav_install: 'Install', nav_github: 'Open GitHub',
-          hero_title: 'Calm 3D ADAS on a 32-bit head unit.',
-          hero_lede: 'YOLOv8n, 3D Indonesian roads, live traffic routing, and a 5 GB MP4 dashcam.',
+          hero_title: '3D ADAS for 32-bit Android head units.',
+          hero_lede: 'YOLOv8n, Indonesian 3D maps, live traffic, and a 5 GB MP4 dashcam.',
           hero_cta_install: 'Install guide', hero_cta_repo: 'View repository',
           strip_target: 'Target hardware', strip_release: 'Latest release', strip_tests: 'JVM tests', strip_tests_val: '332 passing',
           views_title: 'Four real road conditions',
-          views_note: 'Every screen below is captured directly from Lajur\'s OpenGL ES 3.0 renderer and live map modules.',
+          views_note: 'Captured directly from the OpenGL ES 3.0 renderer and live map modules.',
           tab_traffic: 'CARTO and TomTom', tab_tunnel: 'LED Tunnels', tab_zoss: 'School zones and ETLE', tab_arterial: 'Arterial and busway',
-          cap_traffic: 'CARTO and TomTom API keys stay local on the device with automatic fallback to OSRM and Mapnik.',
+          cap_traffic: 'CARTO and TomTom API keys stay local on the device, with automatic fallback to OSRM and Mapnik.',
           tag_traffic: 'Local API keys',
-          cap_tunnel: 'The moment GPS touches a tunnel portal, the 3D theme switches to night and headlights turn on instantly.',
+          cap_tunnel: 'Entering a tunnel switches the 3D view to night mode and turns headlights on at 0 ms.',
           tag_tunnel: '0 ms switch',
           cap_zoss: 'School zone alerts speak only during active school hours from Monday to Saturday, 06:00 to 16:00 WIB.',
           cap_arterial: 'Lajur reads OpenStreetMap tags directly from its cellv6 tile cache without repeated map downloads.',
-          model_title: 'Smooth ego mesh without GPU strain',
-          model_note: 'Smooth 38-degree crease normals compute once at startup, paired with a per-pixel clearcoat shader on the ego car alone.',
-          model_cap: 'Hood and roof panels render smoothly without enabling 4x MSAA so the Mali-G52 MP2 stays cool.',
+          model_title: 'Smoother ego car at the same GPU load',
+          model_note: 'Crease normals under 38 degrees are smoothed once at startup, with clearcoat shading on the ego car only.',
+          model_cap: 'Hood and roof panels render smoothly without 4x MSAA so the Mali-G52 MP2 stays cool.',
           model_tris: '3088 triangles',
           fig_1: 'Pure armeabi-v7a build for Unisoc UIS7862',
           fig_2: 'Loop MP4 dashcam quota, about 4.5 hours',
           fig_3: 'Extra clearcoat shader cost per frame',
           fig_4: 'JVM unit tests passing before every release',
           specs_title: 'Hardware and capabilities',
-          specs_note: 'Built for 32-bit Android head units running daily in warm cabins with no required cloud backend.',
+          specs_note: 'Made for 32-bit head units that sit in hot car cabins every day, running offline.',
           th_comp: 'Component', th_impl: 'Implementation in v1.20.2',
           sp_1_k: 'Target head unit', sp_1_v: 'Topway TS10s, Unisoc UIS7862 32-bit armeabi-v7a, Mali-G52 MP2 GPU, Android 12',
           sp_2_k: 'Camera and ADAS', sp_2_v: 'F-Vision UVC 1280x720 dashcam for LDW and FCW, or DEMO and Replay mode without a camera',
@@ -355,39 +355,39 @@
           sp_4_k: 'MP4 dashcam', sp_4_v: '1-minute H.264 2.5 Mbps loop clips, Auto Night Boost in low light, and in-app video gallery',
           sp_5_k: 'Maps and routing', sp_5_v: '3D OpenStreetMap Indonesia roads, CARTO Voyager or Dark Matter tiles, TomTom Live and OSRM',
           inst_title: 'Install on your head unit',
-          inst_lede: 'Run the bundled probe while parked, then install the APK over ADB with no root required.',
-          step_1: 'Verify 32-bit ABI, USB permissions, and F-Vision camera over ADB.',
-          step_2: 'Extract native vendor libraries from your own device (optional for DEMO mode).',
-          step_3: 'Or download a clean APK directly from GitHub Releases.',
+          inst_lede: 'Check your unit while parked, then install the APK over ADB. No root needed.',
+          step_1: 'Check 32-bit ABI, USB permissions, and the F-Vision camera over ADB.',
+          step_2: 'Pull native vendor libraries from your own device (optional for DEMO mode).',
+          step_3: 'Or grab a clean APK directly from GitHub Releases.',
           inst_cta_guide: 'Read install guide', inst_cta_apk: 'Download release APK',
           strip_night: 'Night theme', strip_thermal: 'Thermal guard', strip_thermal_val: '65 C auto-pause', strip_source: 'Source code',
           foot_guide: 'Install guide', foot_repo: 'GitHub repository', foot_apk: 'Release APKs', foot_devices: 'Tested devices'
         },
         id: {
           nav_views: 'Tampilan', nav_model: 'Model 3D', nav_specs: 'Spesifikasi', nav_install: 'Instalasi', nav_github: 'Buka GitHub',
-          hero_title: 'ADAS 3D tenang di head unit 32-bit.',
+          hero_title: 'ADAS 3D untuk head unit Android 32-bit.',
           hero_lede: 'YOLOv8n, peta 3D Indonesia, lalu lintas langsung, dan dashcam MP4 5 GB.',
           hero_cta_install: 'Panduan instalasi', hero_cta_repo: 'Lihat repositori',
           strip_target: 'Target perangkat', strip_release: 'Versi rilis', strip_tests: 'Pengujian JVM', strip_tests_val: '332 lulus',
           views_title: 'Empat kondisi jalan Indonesia',
-          views_note: 'Setiap layar di bawah adalah hasil tangkapan langsung dari mesin render OpenGL ES 3.0 dan modul peta Lajur.',
+          views_note: 'Tangkapan langsung dari mesin OpenGL ES 3.0 dan modul peta Lajur.',
           tab_traffic: 'CARTO dan TomTom', tab_tunnel: 'Terowongan LED', tab_zoss: 'Zona sekolah dan ETLE', tab_arterial: 'Arteri dan busway',
-          cap_traffic: 'Kunci API CARTO dan TomTom disimpan lokal di perangkat dengan fallback otomatis ke OSRM dan Mapnik.',
+          cap_traffic: 'Kunci API CARTO dan TomTom disimpan lokal di perangkat, dengan fallback otomatis ke OSRM dan Mapnik.',
           tag_traffic: 'Kunci API lokal',
-          cap_tunnel: 'Begitu GPS menyentuh mulut terowongan, tema 3D beralih ke mode malam dan lampu ego menyala seketika.',
+          cap_tunnel: 'Saat masuk terowongan, tampilan 3D langsung pindah ke mode malam dan lampu menyala di 0 ms.',
           tag_tunnel: '0 ms beralih',
           cap_zoss: 'Peringatan zona sekolah hanya berbunyi pada jam sekolah Senin sampai Sabtu pukul 06.00 hingga 16.00 WIB.',
           cap_arterial: 'Lajur membaca tag OpenStreetMap langsung dari cache cellv6 tanpa mengunduh peta berulang.',
-          model_title: 'Model ego halus tanpa membebani GPU',
-          model_note: 'Smooth crease normals 38 derajat dihitung sekali saat aplikasi dibuka, dipadukan shader clearcoat khusus satu mobil ego.',
-          model_cap: 'Permukaan kap mesin dan atap lebih halus tanpa menyalakan 4x MSAA sehingga suhu Mali-G52 MP2 tetap stabil.',
+          model_title: 'Bodi mobil lebih halus tanpa tambah beban GPU',
+          model_note: 'Normal di bawah 38 derajat dihaluskan sekali saat dibuka, ditambah shader clearcoat khusus mobil sendiri.',
+          model_cap: 'Kap mesin dan atap tampil halus tanpa 4x MSAA sehingga suhu Mali-G52 MP2 tetap terjaga.',
           model_tris: '3088 segitiga',
           fig_1: 'Khusus armeabi-v7a untuk Unisoc UIS7862',
           fig_2: 'Kuota loop dashcam MP4, sekitar 4,5 jam',
           fig_3: 'Tambahan waktu shader clearcoat per frame',
           fig_4: 'Unit test JVM lulus sebelum setiap rilis',
           specs_title: 'Perangkat dan kemampuan',
-          specs_note: 'Dirancang untuk head unit Android 32-bit yang berjalan harian di kabin panas tanpa layanan cloud wajib.',
+          specs_note: 'Dibuat untuk head unit 32-bit yang dipakai harian di kabin panas dan tetap jalan offline.',
           th_comp: 'Komponen', th_impl: 'Implementasi di v1.20.2',
           sp_1_k: 'Head unit target', sp_1_v: 'Topway TS10s, Unisoc UIS7862 32-bit armeabi-v7a, GPU Mali-G52 MP2, Android 12',
           sp_2_k: 'Kamera dan ADAS', sp_2_v: 'Dashcam F-Vision UVC 1280x720 untuk LDW dan FCW, atau mode DEMO dan Replay tanpa kamera',
@@ -395,7 +395,7 @@
           sp_4_k: 'Rekam dashcam MP4', sp_4_v: 'Loop 1 menit H.264 2,5 Mbps, Auto Night Boost saat gelap, dan galeri pemutar video di dalam aplikasi',
           sp_5_k: 'Peta dan navigasi', sp_5_v: 'Jalan 3D OpenStreetMap Indonesia, panel CARTO Voyager atau Dark Matter, serta rute TomTom Live dan OSRM',
           inst_title: 'Pasang di head unit Anda',
-          inst_lede: 'Gunakan skrip bawaan untuk memeriksa perangkat saat mobil terparkir, lalu pasang APK tanpa root.',
+          inst_lede: 'Cek perangkat saat mobil parkir, lalu pasang APK lewat ADB tanpa root.',
           step_1: 'Periksa ABI 32-bit, izin USB, dan kamera F-Vision lewat ADB.',
           step_2: 'Salin pustaka native dari perangkat milik sendiri (opsional untuk mode DEMO).',
           step_3: 'Atau unduh langsung APK bersih dari halaman GitHub Releases.',
