@@ -28,7 +28,8 @@ class AssistCenter(private val app: CustomAdasApplication) {
     val trips = TripStore(File(app.filesDir, "trips.jsonl"))
     val events = EventRecorder(
         app.pipeline.ring, { app.pipeline.egoSpeedKmh }, app.pipeline.latestWorld,
-        paused = { app.thermal.level.lowPoly || app.pipeline.replay.isRunning || app.pipeline.demoMode }
+        paused = { app.thermal.level.lowPoly || app.pipeline.replay.isRunning || app.pipeline.demoMode },
+        isDark = { com.customadas.util.NightBoostLut.shouldBoost(app.pipeline.frameLuma, !com.customadas.util.SunCalc.isDay(System.currentTimeMillis(), app.speed.lat, app.speed.lon)) }
     )
 
     private val handler = Handler(Looper.getMainLooper())
@@ -332,6 +333,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
         // ---- 4. rekam kejadian ----
         events.enabled = prefs.eventRec
         events.keep = prefs.eventKeep
+        events.nightBoost = prefs.nightBoost
         val fresh = p.demoMode || sp.source == "OBD" || sp.source == "GPS"
         val reason = if (manualPending) { manualPending = false; EventTrigger.Reason.MANUAL }
             else trigger.update(ego, fresh, fcw, now)

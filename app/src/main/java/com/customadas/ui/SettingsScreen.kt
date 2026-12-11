@@ -540,6 +540,11 @@ private fun RecordGroup(prefs: AppPrefs, session: SessionUi, eventsInfo: String,
         ) { onChange(prefs.copy(dashcamMaxGb = it)) }
         Hint(tr("Saved in /sdcard/CustomAdas/dashcam (separate from incidents).", "Tersimpan di /sdcard/CustomAdas/dashcam (terpisah dari kejadian)."))
     }
+    ToggleRow(
+        tr("Auto Night Boost (low-light)", "Peningkat malam (Night Boost)"),
+        tr("Automatically lifts dark shadows in night MP4 recordings without blowing out headlights", "Angkat bayangan gelap otomatis di rekaman MP4 malam tanpa membuat lampu lawan silau"),
+        prefs.nightBoost
+    ) { onChange(prefs.copy(nightBoost = it)) }
     Divider()
     ToggleRow(tr("Record incidents automatically", "Rekam kejadian otomatis"), tr("Critical FCW, hard braking, or long-press the 3D view: 10 s before + 10 s after (MP4)", "FCW kritis, rem mendadak, atau tahan layar 3D: 10 s sebelum + 10 s sesudah (MP4)"),
         prefs.eventRec) { onChange(prefs.copy(eventRec = it)) }

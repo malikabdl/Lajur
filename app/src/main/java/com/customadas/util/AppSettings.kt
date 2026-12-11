@@ -58,6 +58,8 @@ data class AppPrefs(
     /** v1.20: rekam dashcam loop MP4 (klip 1 menit) + batas kuota GB di memori head unit (bawaan 5 GB). */
     val dashcamLoopRec: Boolean = true,
     val dashcamMaxGb: Int = 5,
+    /** v1.20.2: peningkat kecerahan malam otomatis (shadow lift) pada rekaman MP4 saat gelap. */
+    val nightBoost: Boolean = true,
     /** Rekam kejadian otomatis (FCW kritis, rem mendadak, tombol). */
     val eventRec: Boolean = true,
     /** Jumlah kejadian yang disimpan; yang tertua dihapus otomatis. */
@@ -156,6 +158,7 @@ class AppSettings(context: Context) {
             restReminder = prefs.getBoolean(K_REST, d.restReminder),
             dashcamLoopRec = prefs.getBoolean(K_DASHCAM_LOOP, d.dashcamLoopRec),
             dashcamMaxGb = prefs.getInt(K_DASHCAM_GB, d.dashcamMaxGb).coerceIn(1, 10),
+            nightBoost = prefs.getBoolean(K_NIGHT_BOOST, d.nightBoost),
             eventRec = prefs.getBoolean(K_EVENT_REC, d.eventRec),
             eventKeep = prefs.getInt(K_EVENT_KEEP, d.eventKeep),
             datasetSmart = prefs.getBoolean(K_DS_SMART, d.datasetSmart),
@@ -222,6 +225,7 @@ class AppSettings(context: Context) {
             .putBoolean(K_REST, p.restReminder)
             .putBoolean(K_DASHCAM_LOOP, p.dashcamLoopRec)
             .putInt(K_DASHCAM_GB, p.dashcamMaxGb.coerceIn(1, 10))
+            .putBoolean(K_NIGHT_BOOST, p.nightBoost)
             .putBoolean(K_EVENT_REC, p.eventRec)
             .putInt(K_EVENT_KEEP, p.eventKeep)
             .putBoolean(K_DS_SMART, p.datasetSmart)
@@ -306,5 +310,6 @@ class AppSettings(context: Context) {
         const val K_MAP_LABELS = "map_labels"
         const val K_DASHCAM_LOOP = "dashcam_loop_rec"
         const val K_DASHCAM_GB = "dashcam_max_gb"
+        const val K_NIGHT_BOOST = "night_boost"
     }
 }

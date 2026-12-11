@@ -66,10 +66,12 @@ data class DashcamClip(
 class DashcamRecorder(
     private val ring: FrameRingBuffer,
     private val paused: () -> Boolean,
+    private val isDark: () -> Boolean = { false },
     private val rootDir: File = defaultRoot()
 ) {
     @Volatile var enabled = true
     @Volatile var maxGb = DEFAULT_MAX_GB
+    @Volatile var nightBoost = true
     @Volatile var recording = false
         private set
     @Volatile var clipsSaved = 0
@@ -148,6 +150,7 @@ class DashcamRecorder(
                     recording = true
                 }
 
+                if (nightBoost && isDark()) NightBoostLut.applyToYPlane(frame, W * H)
                 val ptsUs = (t0 - segStartMs).coerceAtLeast(0L) * 1000L
                 session?.feedI420(frame, ptsUs)
 

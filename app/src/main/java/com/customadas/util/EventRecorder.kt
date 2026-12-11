@@ -32,10 +32,12 @@ class EventRecorder(
     private val world: AtomicReference<WorldState>,
     /** true = jeda pra-buffer (termal HOT/CRITICAL, replay). */
     private val paused: () -> Boolean,
+    private val isDark: () -> Boolean = { false },
     private val rootDir: File = defaultRoot()
 ) {
     @Volatile var enabled = true
     @Volatile var keep = 100
+    @Volatile var nightBoost = true
     @Volatile var recording = false
         private set
     @Volatile var savedEvents = 0
@@ -126,6 +128,7 @@ class EventRecorder(
     }
 
     private fun encode(s: Slot) {
+        if (nightBoost && isDark()) NightBoostLut.applyToYPlane(frame, W * H)
         DatasetRecorder.i420ToNv21(frame, nv21, W, H)
         s.jpeg.reset()
         YuvImage(nv21, ImageFormat.NV21, W, H, null).compressToJpeg(rect, JPEG_QUALITY, s.jpeg)

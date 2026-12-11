@@ -45,7 +45,8 @@ class CustomAdasApplication : Application() {
     val dashcam by lazy {
         DashcamRecorder(
             pipeline.ring,
-            paused = { pipeline.demoMode || pipeline.replay.isRunning || thermal.level.lowPoly }
+            paused = { pipeline.demoMode || pipeline.replay.isRunning || thermal.level.lowPoly },
+            isDark = { com.customadas.util.NightBoostLut.shouldBoost(pipeline.frameLuma, !com.customadas.util.SunCalc.isDay(System.currentTimeMillis(), speed.lat, speed.lon)) }
         )
     }
 
@@ -58,6 +59,7 @@ class CustomAdasApplication : Application() {
         recorder.smart = p.datasetSmart
         dashcam.enabled = p.dashcamLoopRec
         dashcam.maxGb = p.dashcamMaxGb
+        dashcam.nightBoost = p.nightBoost
         pipeline.setYoloModel(p.yoloModel)
         pipeline.cameraSource = p.cameraSource
         speed.configureObd(p.obdEnabled, p.obdAddress)
