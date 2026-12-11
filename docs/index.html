@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lajur | ADAS 3D untuk Head Unit Android</title>
-  <meta name="description" content="Lajur v1.20.2 menggabungkan YOLOv8n, jalan 3D OpenStreetMap Indonesia, CARTO, TomTom Live Traffic, dan dashcam MP4 5 GB di head unit Android 32-bit.">
+  <title>Lajur | 3D ADAS for Android Head Units</title>
+  <meta name="description" content="Lajur v1.20.2 brings YOLOv8n, 3D Indonesian OpenStreetMap roads, CARTO, TomTom Live Traffic, and a 5 GB MP4 dashcam to 32-bit Android head units.">
   <link rel="icon" type="image/svg+xml" href="./assets/lajur-favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,15 +18,21 @@
         <img class="brand-mark" src="./assets/lajur-logo-dark.svg" alt="" width="28" height="28">
         <span>Lajur</span>
       </a>
-      <nav aria-label="Navigasi utama">
+      <nav aria-label="Primary navigation">
         <ul class="nav-links">
-          <li><a href="#tampilan">Tampilan</a></li>
-          <li><a href="#perbandingan">Model 3D</a></li>
-          <li><a href="#spesifikasi">Spesifikasi</a></li>
-          <li><a href="#instalasi">Instalasi</a></li>
+          <li><a href="#views" data-i18n="nav_views">Views</a></li>
+          <li><a href="#model" data-i18n="nav_model">3D Model</a></li>
+          <li><a href="#specs" data-i18n="nav_specs">Specs</a></li>
+          <li><a href="#install" data-i18n="nav_install">Install</a></li>
         </ul>
       </nav>
-      <a class="btn btn-primary" href="https://github.com/malikabdl/Lajur">Buka GitHub</a>
+      <div class="masthead-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button class="lang-btn" type="button" data-lang="en" aria-pressed="true">En</button>
+          <button class="lang-btn" type="button" data-lang="id" aria-pressed="false">Id</button>
+        </div>
+        <a class="btn btn-primary" href="https://github.com/malikabdl/Lajur" data-i18n="nav_github">Open GitHub</a>
+      </div>
     </div>
   </header>
 
@@ -46,78 +52,78 @@
 
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <h1>ADAS 3D tenang di head unit 32-bit.</h1>
-          <p class="hero-lede">YOLOv8n, peta 3D Indonesia, lalu lintas langsung, dan dashcam MP4 5 GB.</p>
+          <h1 data-i18n="hero_title">Calm 3D ADAS on a 32-bit head unit.</h1>
+          <p class="hero-lede" data-i18n="hero_lede">YOLOv8n, 3D Indonesian roads, live traffic routing, and a 5 GB MP4 dashcam.</p>
           <div class="actions">
-            <a class="btn btn-primary" href="#instalasi">Panduan instalasi</a>
-            <a class="btn btn-day" href="https://github.com/malikabdl/Lajur">Lihat repositori</a>
+            <a class="btn btn-primary" href="#install" data-i18n="hero_cta_install">Install guide</a>
+            <a class="btn btn-day" href="https://github.com/malikabdl/Lajur" data-i18n="hero_cta_repo">View repository</a>
           </div>
         </div>
 
         <figure class="glass product-frame">
-          <img src="./preview/v117_arteri_jakarta_siang.png" alt="Tampilan 3D Lajur di arteri Jakarta siang hari dengan jalur busway, panah lajur, trotoar, dan panel peta" width="1333" height="800" fetchpriority="high">
+          <img src="./preview/v117_arteri_jakarta_siang.png" alt="Lajur 3D arterial view in Jakarta during the day with busway lane, turn arrows, sidewalk, and map panel" width="1333" height="800" fetchpriority="high">
           <figcaption class="glass-strip">
             <div class="strip-cell">
-              <span class="strip-label">Target perangkat</span>
+              <span class="strip-label" data-i18n="strip_target">Target hardware</span>
               <span class="strip-val num">TS10s armeabi-v7a</span>
             </div>
             <div class="strip-cell">
-              <span class="strip-label">Versi rilis</span>
+              <span class="strip-label" data-i18n="strip_release">Latest release</span>
               <span class="strip-val num">v1.20.2</span>
             </div>
             <div class="strip-cell">
-              <span class="strip-label">Pengujian JVM</span>
-              <span class="strip-val num">332 lulus</span>
+              <span class="strip-label" data-i18n="strip_tests">JVM tests</span>
+              <span class="strip-val num" data-i18n="strip_tests_val">332 passing</span>
             </div>
           </figcaption>
         </figure>
       </div>
     </section>
 
-    <section id="tampilan" class="sec-switcher">
+    <section id="views" class="sec-switcher">
       <div class="wrap">
         <div class="sec-head">
-          <h2>Empat kondisi jalan Indonesia</h2>
-          <p class="sec-note">Setiap layar di bawah adalah hasil tangkapan langsung dari mesin render OpenGL ES 3.0 dan modul peta Lajur.</p>
+          <h2 data-i18n="views_title">Four real road conditions</h2>
+          <p class="sec-note" data-i18n="views_note">Every screen below is captured directly from Lajur's OpenGL ES 3.0 renderer and live map modules.</p>
         </div>
 
         <div class="switcher-layout">
-          <div class="tab-list" role="tablist" aria-label="Pilih tangkapan layar Lajur">
-            <button class="tab-btn" type="button" role="tab" id="tab-traffic" aria-selected="true" aria-controls="panel-traffic">CARTO dan TomTom</button>
-            <button class="tab-btn" type="button" role="tab" id="tab-terowongan" aria-selected="false" aria-controls="panel-terowongan">Terowongan LED</button>
-            <button class="tab-btn" type="button" role="tab" id="tab-zoss" aria-selected="false" aria-controls="panel-zoss">Zona sekolah dan ETLE</button>
-            <button class="tab-btn" type="button" role="tab" id="tab-arteri" aria-selected="false" aria-controls="panel-arteri">Arteri dan busway</button>
+          <div class="tab-list" role="tablist" aria-label="Select Lajur screenshot">
+            <button class="tab-btn" type="button" role="tab" id="tab-traffic" aria-selected="true" aria-controls="panel-traffic" data-i18n="tab_traffic">CARTO and TomTom</button>
+            <button class="tab-btn" type="button" role="tab" id="tab-tunnel" aria-selected="false" aria-controls="panel-tunnel" data-i18n="tab_tunnel">LED Tunnels</button>
+            <button class="tab-btn" type="button" role="tab" id="tab-zoss" aria-selected="false" aria-controls="panel-zoss" data-i18n="tab_zoss">School zones and ETLE</button>
+            <button class="tab-btn" type="button" role="tab" id="tab-arterial" aria-selected="false" aria-controls="panel-arterial" data-i18n="tab_arterial">Arterial and busway</button>
           </div>
 
           <div class="panels">
             <figure class="glass product-frame tab-panel" role="tabpanel" id="panel-traffic" aria-labelledby="tab-traffic">
-              <img src="./preview/v119_carto_tomtom_combined.png" alt="Gabungan peta CARTO Voyager siang dan Dark Matter malam dengan rute TomTom Live Traffic Jakarta" width="1334" height="720" loading="lazy">
+              <img src="./preview/v119_carto_tomtom_combined.png" alt="CARTO Voyager day and Dark Matter night tiles overlaid with live TomTom traffic in Jakarta" width="1334" height="720" loading="lazy">
               <figcaption class="panel-caption">
-                <p>Kunci API CARTO dan TomTom disimpan lokal di perangkat dengan fallback otomatis ke OSRM dan Mapnik.</p>
-                <span class="panel-tag">Kunci API lokal</span>
+                <p data-i18n="cap_traffic">CARTO and TomTom API keys stay local on the device with automatic fallback to OSRM and Mapnik.</p>
+                <span class="panel-tag" data-i18n="tag_traffic">Local API keys</span>
               </figcaption>
             </figure>
 
-            <figure class="glass product-frame tab-panel" role="tabpanel" id="panel-terowongan" aria-labelledby="tab-terowongan" hidden>
-              <img src="./preview/v118_terowongan_perbandingan.png" alt="Perbandingan terowongan LED Lajur saat masuk portal dan di dalam terowongan" width="1333" height="800" loading="lazy">
+            <figure class="glass product-frame tab-panel" role="tabpanel" id="panel-tunnel" aria-labelledby="tab-tunnel" hidden>
+              <img src="./preview/v118_terowongan_perbandingan.png" alt="Lajur LED tunnel comparison at portal entry and inside the tunnel" width="1333" height="800" loading="lazy">
               <figcaption class="panel-caption">
-                <p>Begitu GPS menyentuh mulut terowongan, tema 3D beralih ke mode malam dan lampu ego menyala seketika.</p>
-                <span class="panel-tag num">0 ms beralih</span>
+                <p data-i18n="cap_tunnel">The moment GPS touches a tunnel portal, the 3D theme switches to night and headlights turn on instantly.</p>
+                <span class="panel-tag num" data-i18n="tag_tunnel">0 ms switch</span>
               </figcaption>
             </figure>
 
             <figure class="glass product-frame tab-panel" role="tabpanel" id="panel-zoss" aria-labelledby="tab-zoss" hidden>
-              <img src="./preview/v118_fase4_sheet.png" alt="Tampilan HUD dengan zona sekolah ZoSS, kamera ETLE, dan profil cepat asisten suara" width="1333" height="800" loading="lazy">
+              <img src="./preview/v118_fase4_sheet.png" alt="HUD view with ZoSS school zone, ETLE camera, and quick assistant presets" width="1333" height="800" loading="lazy">
               <figcaption class="panel-caption">
-                <p>Peringatan zona sekolah hanya berbunyi pada jam sekolah Senin sampai Sabtu pukul 06.00 hingga 16.00 WIB.</p>
+                <p data-i18n="cap_zoss">School zone alerts speak only during active school hours from Monday to Saturday, 06:00 to 16:00 WIB.</p>
                 <span class="panel-tag num">06.00 WIB</span>
               </figcaption>
             </figure>
 
-            <figure class="glass product-frame tab-panel" role="tabpanel" id="panel-arteri" aria-labelledby="tab-arteri" hidden>
-              <img src="./preview/v117_arteri_jakarta_siang.png" alt="Arteri Jakarta dengan jalur busway, panah arah lajur, trotoar, dan jalur sepeda" width="1333" height="800" loading="lazy">
+            <figure class="glass product-frame tab-panel" role="tabpanel" id="panel-arterial" aria-labelledby="tab-arterial" hidden>
+              <img src="./preview/v117_arteri_jakarta_siang.png" alt="Jakarta arterial road with busway lane, turn arrows, sidewalk, and green cycleway" width="1333" height="800" loading="lazy">
               <figcaption class="panel-caption">
-                <p>Lajur membaca tag OpenStreetMap langsung dari cache cellv6 tanpa mengunduh peta berulang.</p>
+                <p data-i18n="cap_arterial">Lajur reads OpenStreetMap tags directly from its cellv6 tile cache without repeated map downloads.</p>
                 <span class="panel-tag">OSM cellv6</span>
               </figcaption>
             </figure>
@@ -126,85 +132,85 @@
       </div>
     </section>
 
-    <section id="perbandingan" class="sec-compare">
+    <section id="model" class="sec-compare">
       <div class="wrap">
         <div class="sec-head">
-          <h2>Model ego halus tanpa membebani GPU</h2>
-          <p class="sec-note">Smooth crease normals 38 derajat dihitung sekali saat aplikasi dibuka, dipadukan shader clearcoat khusus satu mobil ego.</p>
+          <h2 data-i18n="model_title">Smooth ego mesh without GPU strain</h2>
+          <p class="sec-note" data-i18n="model_note">Smooth 38-degree crease normals compute once at startup, paired with a per-pixel clearcoat shader on the ego car alone.</p>
         </div>
 
         <figure class="bone-well">
           <div class="bone-card">
-            <img src="./preview/v119_ego_smooth_vs_old.png" alt="Perbandingan model 3D Mazda 2 sebelum dan sesudah smooth crease normals dan clearcoat di v1.19.1" width="1400" height="760" loading="lazy">
+            <img src="./preview/v119_ego_smooth_vs_old.png" alt="Comparison of the 3D Mazda 2 ego model before and after smooth crease normals and clearcoat in v1.19.1" width="1400" height="760" loading="lazy">
           </div>
           <figcaption class="bone-caption">
-            <p>Permukaan kap mesin dan atap lebih halus tanpa menyalakan 4x MSAA sehingga suhu Mali-G52 MP2 tetap stabil.</p>
-            <span class="bone-meta num">3088 segitiga</span>
+            <p data-i18n="model_cap">Hood and roof panels render smoothly without enabling 4x MSAA so the Mali-G52 MP2 stays cool.</p>
+            <span class="bone-meta num" data-i18n="model_tris">3088 triangles</span>
           </figcaption>
         </figure>
 
         <div class="figures">
           <div class="fig-cell">
             <span class="fig-num">32<span class="fig-unit">bit</span></span>
-            <span class="fig-label">Khusus armeabi-v7a untuk Unisoc UIS7862</span>
+            <span class="fig-label" data-i18n="fig_1">Pure armeabi-v7a build for Unisoc UIS7862</span>
           </div>
           <div class="fig-cell">
             <span class="fig-num fig-num-signal">5<span class="fig-unit">GB</span></span>
-            <span class="fig-label">Kuota loop dashcam MP4, sekitar 4,5 jam</span>
+            <span class="fig-label" data-i18n="fig_2">Loop MP4 dashcam quota, about 4.5 hours</span>
           </div>
           <div class="fig-cell">
-            <span class="fig-num fig-num-warm">0,2<span class="fig-unit">ms</span></span>
-            <span class="fig-label">Tambahan waktu shader clearcoat per frame</span>
+            <span class="fig-num fig-num-warm">0.2<span class="fig-unit">ms</span></span>
+            <span class="fig-label" data-i18n="fig_3">Extra clearcoat shader cost per frame</span>
           </div>
           <div class="fig-cell">
             <span class="fig-num">332</span>
-            <span class="fig-label">Unit test JVM lulus sebelum setiap rilis</span>
+            <span class="fig-label" data-i18n="fig_4">JVM unit tests passing before every release</span>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="spesifikasi" class="sec-specs">
+    <section id="specs" class="sec-specs">
       <div class="wrap">
         <div class="sec-head">
-          <h2>Perangkat dan kemampuan</h2>
-          <p class="sec-note">Dirancang untuk head unit Android 32-bit yang berjalan harian di kabin panas tanpa layanan cloud wajib.</p>
+          <h2 data-i18n="specs_title">Hardware and capabilities</h2>
+          <p class="sec-note" data-i18n="specs_note">Built for 32-bit Android head units running daily in warm cabins with no required cloud backend.</p>
         </div>
 
         <table class="spec-table">
           <thead>
             <tr>
-              <th scope="col">Komponen</th>
-              <th scope="col">Implementasi di v1.20.2</th>
+              <th scope="col" data-i18n="th_comp">Component</th>
+              <th scope="col" data-i18n="th_impl">Implementation in v1.20.2</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <th scope="row">Head unit target</th>
-              <td>Topway TS10s, Unisoc UIS7862 32-bit armeabi-v7a, GPU Mali-G52 MP2, Android 12</td>
+              <th scope="row" data-i18n="sp_1_k">Target head unit</th>
+              <td data-i18n="sp_1_v">Topway TS10s, Unisoc UIS7862 32-bit armeabi-v7a, Mali-G52 MP2 GPU, Android 12</td>
             </tr>
             <tr>
-              <th scope="row">Kamera dan ADAS</th>
-              <td>Dashcam F-Vision UVC 1280x720 untuk LDW dan FCW, atau mode DEMO dan Replay tanpa kamera</td>
+              <th scope="row" data-i18n="sp_2_k">Camera and ADAS</th>
+              <td data-i18n="sp_2_v">F-Vision UVC 1280x720 dashcam for LDW and FCW, or DEMO and Replay mode without a camera</td>
             </tr>
             <tr>
-              <th scope="row">Deteksi dan OCR</th>
-              <td>YOLOv8n INT8 delapan kelas jalan raya serta pembaca plat nomor Indonesia offline via ML Kit</td>
+              <th scope="row" data-i18n="sp_3_k">Detection and OCR</th>
+              <td data-i18n="sp_3_v">YOLOv8n INT8 across 8 road classes plus offline Indonesian license plate reader via ML Kit</td>
             </tr>
             <tr>
-              <th scope="row">Rekam dashcam MP4</th>
-              <td>Loop 1 menit H.264 2,5 Mbps, Auto Night Boost saat gelap, dan galeri pemutar video di dalam aplikasi</td>
+              <th scope="row" data-i18n="sp_4_k">MP4 dashcam</th>
+              <td data-i18n="sp_4_v">1-minute H.264 2.5 Mbps loop clips, Auto Night Boost in low light, and in-app video gallery</td>
             </tr>
             <tr>
-              <th scope="row">Peta dan navigasi</th>
-              <td>Jalan 3D OpenStreetMap Indonesia, panel CARTO Voyager atau Dark Matter, serta rute TomTom Live dan OSRM</td>
+              <th scope="row" data-i18n="sp_5_k">Maps and routing</th>
+              <td data-i18n="sp_5_v">3D OpenStreetMap Indonesia roads, CARTO Voyager or Dark Matter tiles, TomTom Live and OSRM</td>
             </tr>
           </tbody>
         </table>
       </div>
     </section>
 
-    <section id="instalasi" class="sec-install">
+    <section id="install" class="sec-install">
       <img
         class="close-photo"
         src="https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/Utah_State_Route_24%2C_Near_Mile_92_view_in_Direction_North-West_110814_2.jpg/1920px-Utah_State_Route_24%2C_Near_Mile_92_view_in_Direction_North-West_110814_2.jpg"
@@ -219,50 +225,50 @@
 
       <div class="wrap install-grid">
         <div class="glass install-card">
-          <h2>Pasang di head unit Anda</h2>
-          <p class="install-lede">Gunakan skrip bawaan untuk memeriksa perangkat saat mobil terparkir, lalu pasang APK tanpa root.</p>
+          <h2 data-i18n="inst_title">Install on your head unit</h2>
+          <p class="install-lede" data-i18n="inst_lede">Run the bundled probe while parked, then install the APK over ADB with no root required.</p>
           <ol class="steps-list">
             <li>
               <span class="step-idx num">01</span>
               <div class="step-body">
                 <code class="step-cmd">python -I scripts/probe.py</code>
-                <span class="step-note">Periksa ABI 32-bit, izin USB, dan kamera F-Vision lewat ADB.</span>
+                <span class="step-note" data-i18n="step_1">Verify 32-bit ABI, USB permissions, and F-Vision camera over ADB.</span>
               </div>
             </li>
             <li>
               <span class="step-idx num">02</span>
               <div class="step-body">
                 <code class="step-cmd">python -I scripts/setup_vendor.py --source &lt;apk-fvision&gt;</code>
-                <span class="step-note">Salin pustaka native dari perangkat milik sendiri (opsional untuk mode DEMO).</span>
+                <span class="step-note" data-i18n="step_2">Extract native vendor libraries from your own device (optional for DEMO mode).</span>
               </div>
             </li>
             <li>
               <span class="step-idx num">03</span>
               <div class="step-body">
                 <code class="step-cmd">./gradlew assembleDebug</code>
-                <span class="step-note">Atau unduh langsung APK bersih dari halaman GitHub Releases.</span>
+                <span class="step-note" data-i18n="step_3">Or download a clean APK directly from GitHub Releases.</span>
               </div>
             </li>
           </ol>
           <div class="actions">
-            <a class="btn btn-primary" href="https://github.com/malikabdl/Lajur/blob/main/PROMPT.id.md">Baca panduan instalasi</a>
-            <a class="btn" href="https://github.com/malikabdl/Lajur/releases">Unduh APK rilis</a>
+            <a class="btn btn-primary" id="guide-link" href="https://github.com/malikabdl/Lajur/blob/main/PROMPT.md" data-i18n="inst_cta_guide">Read install guide</a>
+            <a class="btn" href="https://github.com/malikabdl/Lajur/releases" data-i18n="inst_cta_apk">Download release APK</a>
           </div>
         </div>
 
         <figure class="glass product-frame">
-          <img src="./preview/v117_arteri_jakarta_malam.png" alt="Tampilan malam hari Lajur 3D di arteri Jakarta dengan sorot lampu depan dan panel peta gelap" width="1333" height="800" loading="lazy">
+          <img src="./preview/v117_arteri_jakarta_malam.png" alt="Lajur 3D night view on a Jakarta arterial road with headlight beam and dark map panel" width="1333" height="800" loading="lazy">
           <figcaption class="glass-strip">
             <div class="strip-cell">
-              <span class="strip-label">Mode malam</span>
+              <span class="strip-label" data-i18n="strip_night">Night theme</span>
               <span class="strip-val">Dark Matter 2x</span>
             </div>
             <div class="strip-cell">
-              <span class="strip-label">Batas termal</span>
-              <span class="strip-val num">65 C auto-jeda</span>
+              <span class="strip-label" data-i18n="strip_thermal">Thermal guard</span>
+              <span class="strip-val num" data-i18n="strip_thermal_val">65 C auto-pause</span>
             </div>
             <div class="strip-cell">
-              <span class="strip-label">Sumber kode</span>
+              <span class="strip-label" data-i18n="strip_source">Source code</span>
               <span class="strip-val">github.com/malikabdl/Lajur</span>
             </div>
           </figcaption>
@@ -279,10 +285,10 @@
       </p>
       <div class="mast-row">
         <ul class="mast-links">
-          <li><a href="https://github.com/malikabdl/Lajur/blob/main/PROMPT.id.md">Panduan instalasi</a></li>
-          <li><a href="https://github.com/malikabdl/Lajur">Repositori GitHub</a></li>
-          <li><a href="https://github.com/malikabdl/Lajur/releases">Rilis APK</a></li>
-          <li><a href="https://github.com/malikabdl/Lajur/blob/main/devices/README.md">Perangkat teruji</a></li>
+          <li><a id="footer-guide-link" href="https://github.com/malikabdl/Lajur/blob/main/PROMPT.md" data-i18n="foot_guide">Install guide</a></li>
+          <li><a href="https://github.com/malikabdl/Lajur" data-i18n="foot_repo">GitHub repository</a></li>
+          <li><a href="https://github.com/malikabdl/Lajur/releases" data-i18n="foot_apk">Release APKs</a></li>
+          <li><a href="https://github.com/malikabdl/Lajur/blob/main/devices/README.md" data-i18n="foot_devices">Tested devices</a></li>
         </ul>
         <span class="mast-meta num">Lajur v1.20.2</span>
       </div>
@@ -315,6 +321,112 @@
           }
         });
       });
+
+      const dict = {
+        en: {
+          nav_views: 'Views', nav_model: '3D Model', nav_specs: 'Specs', nav_install: 'Install', nav_github: 'Open GitHub',
+          hero_title: 'Calm 3D ADAS on a 32-bit head unit.',
+          hero_lede: 'YOLOv8n, 3D Indonesian roads, live traffic routing, and a 5 GB MP4 dashcam.',
+          hero_cta_install: 'Install guide', hero_cta_repo: 'View repository',
+          strip_target: 'Target hardware', strip_release: 'Latest release', strip_tests: 'JVM tests', strip_tests_val: '332 passing',
+          views_title: 'Four real road conditions',
+          views_note: 'Every screen below is captured directly from Lajur\'s OpenGL ES 3.0 renderer and live map modules.',
+          tab_traffic: 'CARTO and TomTom', tab_tunnel: 'LED Tunnels', tab_zoss: 'School zones and ETLE', tab_arterial: 'Arterial and busway',
+          cap_traffic: 'CARTO and TomTom API keys stay local on the device with automatic fallback to OSRM and Mapnik.',
+          tag_traffic: 'Local API keys',
+          cap_tunnel: 'The moment GPS touches a tunnel portal, the 3D theme switches to night and headlights turn on instantly.',
+          tag_tunnel: '0 ms switch',
+          cap_zoss: 'School zone alerts speak only during active school hours from Monday to Saturday, 06:00 to 16:00 WIB.',
+          cap_arterial: 'Lajur reads OpenStreetMap tags directly from its cellv6 tile cache without repeated map downloads.',
+          model_title: 'Smooth ego mesh without GPU strain',
+          model_note: 'Smooth 38-degree crease normals compute once at startup, paired with a per-pixel clearcoat shader on the ego car alone.',
+          model_cap: 'Hood and roof panels render smoothly without enabling 4x MSAA so the Mali-G52 MP2 stays cool.',
+          model_tris: '3088 triangles',
+          fig_1: 'Pure armeabi-v7a build for Unisoc UIS7862',
+          fig_2: 'Loop MP4 dashcam quota, about 4.5 hours',
+          fig_3: 'Extra clearcoat shader cost per frame',
+          fig_4: 'JVM unit tests passing before every release',
+          specs_title: 'Hardware and capabilities',
+          specs_note: 'Built for 32-bit Android head units running daily in warm cabins with no required cloud backend.',
+          th_comp: 'Component', th_impl: 'Implementation in v1.20.2',
+          sp_1_k: 'Target head unit', sp_1_v: 'Topway TS10s, Unisoc UIS7862 32-bit armeabi-v7a, Mali-G52 MP2 GPU, Android 12',
+          sp_2_k: 'Camera and ADAS', sp_2_v: 'F-Vision UVC 1280x720 dashcam for LDW and FCW, or DEMO and Replay mode without a camera',
+          sp_3_k: 'Detection and OCR', sp_3_v: 'YOLOv8n INT8 across 8 road classes plus offline Indonesian license plate reader via ML Kit',
+          sp_4_k: 'MP4 dashcam', sp_4_v: '1-minute H.264 2.5 Mbps loop clips, Auto Night Boost in low light, and in-app video gallery',
+          sp_5_k: 'Maps and routing', sp_5_v: '3D OpenStreetMap Indonesia roads, CARTO Voyager or Dark Matter tiles, TomTom Live and OSRM',
+          inst_title: 'Install on your head unit',
+          inst_lede: 'Run the bundled probe while parked, then install the APK over ADB with no root required.',
+          step_1: 'Verify 32-bit ABI, USB permissions, and F-Vision camera over ADB.',
+          step_2: 'Extract native vendor libraries from your own device (optional for DEMO mode).',
+          step_3: 'Or download a clean APK directly from GitHub Releases.',
+          inst_cta_guide: 'Read install guide', inst_cta_apk: 'Download release APK',
+          strip_night: 'Night theme', strip_thermal: 'Thermal guard', strip_thermal_val: '65 C auto-pause', strip_source: 'Source code',
+          foot_guide: 'Install guide', foot_repo: 'GitHub repository', foot_apk: 'Release APKs', foot_devices: 'Tested devices'
+        },
+        id: {
+          nav_views: 'Tampilan', nav_model: 'Model 3D', nav_specs: 'Spesifikasi', nav_install: 'Instalasi', nav_github: 'Buka GitHub',
+          hero_title: 'ADAS 3D tenang di head unit 32-bit.',
+          hero_lede: 'YOLOv8n, peta 3D Indonesia, lalu lintas langsung, dan dashcam MP4 5 GB.',
+          hero_cta_install: 'Panduan instalasi', hero_cta_repo: 'Lihat repositori',
+          strip_target: 'Target perangkat', strip_release: 'Versi rilis', strip_tests: 'Pengujian JVM', strip_tests_val: '332 lulus',
+          views_title: 'Empat kondisi jalan Indonesia',
+          views_note: 'Setiap layar di bawah adalah hasil tangkapan langsung dari mesin render OpenGL ES 3.0 dan modul peta Lajur.',
+          tab_traffic: 'CARTO dan TomTom', tab_tunnel: 'Terowongan LED', tab_zoss: 'Zona sekolah dan ETLE', tab_arterial: 'Arteri dan busway',
+          cap_traffic: 'Kunci API CARTO dan TomTom disimpan lokal di perangkat dengan fallback otomatis ke OSRM dan Mapnik.',
+          tag_traffic: 'Kunci API lokal',
+          cap_tunnel: 'Begitu GPS menyentuh mulut terowongan, tema 3D beralih ke mode malam dan lampu ego menyala seketika.',
+          tag_tunnel: '0 ms beralih',
+          cap_zoss: 'Peringatan zona sekolah hanya berbunyi pada jam sekolah Senin sampai Sabtu pukul 06.00 hingga 16.00 WIB.',
+          cap_arterial: 'Lajur membaca tag OpenStreetMap langsung dari cache cellv6 tanpa mengunduh peta berulang.',
+          model_title: 'Model ego halus tanpa membebani GPU',
+          model_note: 'Smooth crease normals 38 derajat dihitung sekali saat aplikasi dibuka, dipadukan shader clearcoat khusus satu mobil ego.',
+          model_cap: 'Permukaan kap mesin dan atap lebih halus tanpa menyalakan 4x MSAA sehingga suhu Mali-G52 MP2 tetap stabil.',
+          model_tris: '3088 segitiga',
+          fig_1: 'Khusus armeabi-v7a untuk Unisoc UIS7862',
+          fig_2: 'Kuota loop dashcam MP4, sekitar 4,5 jam',
+          fig_3: 'Tambahan waktu shader clearcoat per frame',
+          fig_4: 'Unit test JVM lulus sebelum setiap rilis',
+          specs_title: 'Perangkat dan kemampuan',
+          specs_note: 'Dirancang untuk head unit Android 32-bit yang berjalan harian di kabin panas tanpa layanan cloud wajib.',
+          th_comp: 'Komponen', th_impl: 'Implementasi di v1.20.2',
+          sp_1_k: 'Head unit target', sp_1_v: 'Topway TS10s, Unisoc UIS7862 32-bit armeabi-v7a, GPU Mali-G52 MP2, Android 12',
+          sp_2_k: 'Kamera dan ADAS', sp_2_v: 'Dashcam F-Vision UVC 1280x720 untuk LDW dan FCW, atau mode DEMO dan Replay tanpa kamera',
+          sp_3_k: 'Deteksi dan OCR', sp_3_v: 'YOLOv8n INT8 delapan kelas jalan raya serta pembaca plat nomor Indonesia offline via ML Kit',
+          sp_4_k: 'Rekam dashcam MP4', sp_4_v: 'Loop 1 menit H.264 2,5 Mbps, Auto Night Boost saat gelap, dan galeri pemutar video di dalam aplikasi',
+          sp_5_k: 'Peta dan navigasi', sp_5_v: 'Jalan 3D OpenStreetMap Indonesia, panel CARTO Voyager atau Dark Matter, serta rute TomTom Live dan OSRM',
+          inst_title: 'Pasang di head unit Anda',
+          inst_lede: 'Gunakan skrip bawaan untuk memeriksa perangkat saat mobil terparkir, lalu pasang APK tanpa root.',
+          step_1: 'Periksa ABI 32-bit, izin USB, dan kamera F-Vision lewat ADB.',
+          step_2: 'Salin pustaka native dari perangkat milik sendiri (opsional untuk mode DEMO).',
+          step_3: 'Atau unduh langsung APK bersih dari halaman GitHub Releases.',
+          inst_cta_guide: 'Baca panduan instalasi', inst_cta_apk: 'Unduh APK rilis',
+          strip_night: 'Mode malam', strip_thermal: 'Batas termal', strip_thermal_val: '65 C auto-jeda', strip_source: 'Sumber kode',
+          foot_guide: 'Panduan instalasi', foot_repo: 'Repositori GitHub', foot_apk: 'Rilis APK', foot_devices: 'Perangkat teruji'
+        }
+      };
+
+      const langBtns = Array.from(document.querySelectorAll('.lang-btn'));
+      const guideLinks = [document.getElementById('guide-link'), document.getElementById('footer-guide-link')];
+      function setLang(lang) {
+        const pack = dict[lang] || dict.en;
+        document.documentElement.lang = lang;
+        document.title = lang === 'id' ? 'Lajur | ADAS 3D untuk Head Unit Android' : 'Lajur | 3D ADAS for Android Head Units';
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const k = el.getAttribute('data-i18n');
+          if (pack[k]) el.textContent = pack[k];
+        });
+        const guideHref = lang === 'id'
+          ? 'https://github.com/malikabdl/Lajur/blob/main/PROMPT.id.md'
+          : 'https://github.com/malikabdl/Lajur/blob/main/PROMPT.md';
+        guideLinks.forEach((a) => { if (a) a.href = guideHref; });
+        langBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+        try { localStorage.setItem('lajur_lang', lang); } catch (_) {}
+      }
+      langBtns.forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
+      try {
+        const saved = localStorage.getItem('lajur_lang');
+        if (saved === 'id' || saved === 'en') setLang(saved);
+      } catch (_) {}
     })();
   </script>
 </body>

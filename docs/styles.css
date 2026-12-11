@@ -9,7 +9,10 @@
 
 :root {
   --nav-h: 68px;
-  --nav-glass: color-mix(in oklab, var(--color-paper) 74%, transparent);
+  --nav-glass: color-mix(in oklab, var(--color-paper) 78%, transparent);
+  --nav-shadow: 0 14px 36px -8px color-mix(in oklab, var(--color-shade) 68%, transparent),
+    0 4px 12px -2px color-mix(in oklab, var(--color-shade) 42%, transparent);
+  --top-veil: color-mix(in oklab, var(--color-shade) 34%, transparent);
   --fog-scrim: color-mix(in oklab, var(--color-fog) 82%, transparent);
   --fog-scrim-mid: color-mix(in oklab, var(--color-fog) 52%, transparent);
   --ghost-bg: color-mix(in oklab, var(--color-light) 10%, transparent);
@@ -47,7 +50,7 @@ body {
   padding-inline: var(--gutter);
 }
 
-/* ---- Masthead Nav (frosted slate glass) ---- */
+/* ---- Masthead Nav (frosted slate glass + soft diffused shadow) ---- */
 .masthead {
   position: sticky;
   top: 0;
@@ -55,7 +58,47 @@ body {
   background: var(--nav-glass);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
-  border-bottom: var(--rule-hair) solid var(--glass-row-rule);
+  box-shadow: var(--nav-shadow);
+}
+
+.masthead-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2xs);
+  border-radius: var(--radius-pill);
+  background: var(--ghost-bg);
+  border: var(--rule-hair) solid var(--glass-row-rule);
+}
+
+.lang-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out),
+    color var(--dur-short) var(--ease-out);
+}
+
+.lang-btn:hover {
+  color: var(--color-ink);
+}
+
+.lang-btn[aria-pressed="true"] {
+  background: var(--ghost-hover);
+  color: var(--color-ink);
 }
 
 .masthead-inner {
@@ -252,6 +295,7 @@ h3 {
   position: absolute;
   inset: 0;
   background:
+    linear-gradient(to bottom, var(--top-veil) 0%, transparent 18%),
     radial-gradient(ellipse 52% 62% at 22% 52%, var(--fog-scrim), var(--fog-scrim-mid) 52%, transparent 80%),
     linear-gradient(to bottom, transparent 68%, var(--color-paper) 100%);
   z-index: var(--z-base);
