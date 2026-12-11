@@ -130,7 +130,7 @@ fun NavCard(nav: NavState, pal: HudPalette, modifier: Modifier = Modifier, mini:
  */
 @Composable
 fun StepList(nav: NavState, pal: HudPalette, onClose: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier,
-             maxWidth: Dp = 400.dp) {
+             maxWidth: Dp = 400.dp, day: Boolean = true) {
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier
@@ -181,7 +181,7 @@ fun StepList(nav: NavState, pal: HudPalette, onClose: () -> Unit, onStop: () -> 
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            EndNavPill(onStop)
+            EndNavPill(onStop, day = day)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                 if (nav.etaEpochMs > 0L) Text(tr("arrive ${formatEta(nav.etaEpochMs)}", "tiba ${formatEta(nav.etaEpochMs)}"), color = pal.text, fontSize = HudType.Body,
                     fontWeight = FontWeight.Bold, style = HudNumberStyle)

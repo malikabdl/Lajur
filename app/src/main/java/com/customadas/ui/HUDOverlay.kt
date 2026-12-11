@@ -300,7 +300,7 @@ fun HUDOverlay(
                 CardStack(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 16.dp).graphicsLayer { alpha = navAlpha }, gap = 10.dp) {
                     if (stepsOpen && canList) {
                         StepList(nav, pal, onClose = { stepsOpen = false }, onStop = { stepsOpen = false; actions.onStopNav() },
-                            maxWidth = navMaxW)
+                            maxWidth = navMaxW, day = state.dayTheme)
                     } else {
                         NavCard(nav, pal, maxWidth = navMaxW, onClick = if (canList) ({ stepsOpen = true }) else null)
                     }
@@ -393,23 +393,62 @@ private fun ZoneBadgePill(badge: Int, text: String, modifier: Modifier = Modifie
             }
         }
         else -> {
-            // BADGE_SCHOOL, BADGE_HAZARD, BADGE_INCLINE, BADGE_ROUGH -> belah ketupat kuning rambu Indonesia
-            val label = when (badge) {
-                AssistState.BADGE_SCHOOL -> "ZoSS"
-                AssistState.BADGE_INCLINE -> "⟍"
-                AssistState.BADGE_ROUGH -> "〰"
-                else -> "!"
-            }
-            Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            // v1.19.2: BADGE_SCHOOL, BADGE_HAZARD, BADGE_INCLINE, BADGE_ROUGH -> belah ketupat kuning 54 dp 100% vektor Canvas (anti kotak Unicode di ROM TS10s)
+            Box(modifier.size(54.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     val cx = size.width / 2f; val cy = size.height / 2f; val r = size.minDimension * 0.46f
+                    val ink = Color(0xFF181C24)
                     val p = Path().apply {
                         moveTo(cx, cy - r); lineTo(cx + r, cy); lineTo(cx, cy + r); lineTo(cx - r, cy); close()
                     }
                     drawPath(p, Color(0xFFFACC15))
-                    drawPath(p, Color(0xFF1E242E), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f))
+                    drawPath(p, Color(0xFF1E242E), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.2f))
+                    val sw = size.minDimension * 0.065f
+                    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = sw,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round
+                    )
+                    when (badge) {
+                        AssistState.BADGE_SCHOOL -> {
+                            // Siluet pejalan kaki / anak sekolah menyeberang
+                            drawCircle(ink, radius = r * 0.14f, center = Offset(cx, cy - r * 0.40f))
+                            drawLine(ink, Offset(cx, cy - r * 0.24f), Offset(cx, cy + r * 0.10f), strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                            drawLine(ink, Offset(cx - r * 0.26f, cy - r * 0.06f), Offset(cx + r * 0.26f, cy - r * 0.14f), strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                            drawLine(ink, Offset(cx, cy + r * 0.10f), Offset(cx - r * 0.22f, cy + r * 0.44f), strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                            drawLine(ink, Offset(cx, cy + r * 0.10f), Offset(cx + r * 0.22f, cy + r * 0.44f), strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        }
+                        AssistState.BADGE_INCLINE -> {
+                            // Segitiga lereng curam + panah turun
+                            val slope = Path().apply {
+                                moveTo(cx - r * 0.42f, cy + r * 0.30f)
+                                lineTo(cx + r * 0.42f, cy + r * 0.30f)
+                                lineTo(cx - r * 0.42f, cy - r * 0.22f)
+                                close()
+                            }
+                            drawPath(slope, ink)
+                            drawLine(ink, Offset(cx - r * 0.12f, cy - r * 0.32f), Offset(cx + r * 0.32f, cy - r * 0.04f), strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        }
+                        AssistState.BADGE_ROUGH -> {
+                            // 2 gundukan jalan bergelombang / rusak
+                            val wave = Path().apply {
+                                moveTo(cx - r * 0.48f, cy + r * 0.18f)
+                                lineTo(cx - r * 0.30f, cy + r * 0.18f)
+                                lineTo(cx - r * 0.15f, cy - r * 0.16f)
+                                lineTo(cx, cy + r * 0.18f)
+                                lineTo(cx + r * 0.15f, cy - r * 0.16f)
+                                lineTo(cx + r * 0.30f, cy + r * 0.18f)
+                                lineTo(cx + r * 0.48f, cy + r * 0.18f)
+                            }
+                            drawPath(wave, ink, style = stroke)
+                        }
+                        else -> {
+                            // Tanda seru (!) vektor tebal untuk BADGE_HAZARD
+                            drawLine(ink, Offset(cx, cy - r * 0.40f), Offset(cx, cy + r * 0.12f), strokeWidth = sw * 1.25f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                            drawCircle(ink, radius = sw * 0.72f, center = Offset(cx, cy + r * 0.36f))
+                        }
+                    }
                 }
-                Text(label, color = Color(0xFF181C24), fontSize = if (label.length > 1) 11.sp else 20.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
     }
@@ -1019,7 +1058,8 @@ private fun Dock(state: HudState, pal: HudPalette, actions: HudActions, menuOpen
     ) {
         val nav = state.nav
         var info = false
-        if (nav != null && nav.routeActive) {
+        // v1.19.2: hindari duplikasi ETA/jarak saat MapPanel sudah menampilkan kartu ETA live di sisi kiri
+        if (!state.mapVisible && nav != null && nav.routeActive) {
             DockStat(formatEta(nav.etaEpochMs), tr("arrive", "tiba"), pal)
             DockStat(formatDistance(nav.remainingM), tr("left", "sisa"), pal)
             if (nav.etaEpochMs > 0L) {
@@ -1027,7 +1067,7 @@ private fun Dock(state: HudState, pal: HudPalette, actions: HudActions, menuOpen
                 DockStat(tr("$min min", "$min mnt"), tr("to go", "lagi"), pal)
             }
             info = true
-        } else if (nav != null && nav.etaText.isNotEmpty()) {
+        } else if (!state.mapVisible && nav != null && nav.etaText.isNotEmpty()) {
             DockStat(nav.etaText.substringBefore('·').trim().take(10), "ETA", pal)
             info = true
         }

@@ -287,6 +287,8 @@ class MainActivity : ComponentActivity() {
                         northUp = northUp,
                         cartoKey = app.settings.current.cartoKey,
                         mapLabels = app.settings.current.mapLabels,
+                        remainingM = hud.nav?.remainingM ?: Float.NaN,
+                        etaEpochMs = hud.nav?.etaEpochMs ?: 0L,
                         onToggleNorthUp = { northUp = !northUp; setPrefs(app.settings.current.copy(mapNorthUp = northUp)) },
                         modifier = Modifier
                             .align(Alignment.TopStart)

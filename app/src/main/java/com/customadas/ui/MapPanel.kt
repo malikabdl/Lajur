@@ -64,7 +64,9 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
 import java.io.File
 
 /** v1.4 (F4): data kartu tujuan cepat (tampil hanya bila tidak sedang navigasi). */
@@ -107,7 +109,10 @@ fun MapPanel(
     /** v1.11: key CARTO dari Pengaturan; kosong = Mapnik (malam dibalik warnanya seperti dulu). */
     cartoKey: String = "",
     /** v1.11: false = peta CARTO bersih tanpa nama jalan/POI (hanya berlaku dengan key). */
-    mapLabels: Boolean = false
+    mapLabels: Boolean = false,
+    /** v1.19.2: sisa jarak & ETA live dari NavigationManager (NaN / 0 = fallback total rute). */
+    remainingM: Float = Float.NaN,
+    etaEpochMs: Long = 0L
 ) {
     val ctx = LocalContext.current
     // v1.3.1: peta bisa digeser/dicubit HANYA saat berhenti; selama digeser tidak mengikuti mobil →
@@ -170,7 +175,7 @@ fun MapPanel(
                     map.mapOrientation = orient.toFloat()
                     applied[0] = out[0]; applied[1] = out[1]; applied[2] = orient; applied[3] = glide.zoom
                 }
-                if (northUpNow && kotlin.math.abs(smoothBearing - glide.bearing) >= 0.5f) smoothBearing = glide.bearing
+                if (kotlin.math.abs(smoothBearing - glide.bearing) >= 0.5f) smoothBearing = glide.bearing
             } else applied[0] = Double.NaN                // ikuti lagi → pasang ulang
             delay(if (moving) 50L else 200L)              // ±20 fps saat bergerak (CPU dibagi dengan ADAS/YOLO)
         }
@@ -266,26 +271,66 @@ fun MapPanel(
                     .background(palette.card, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }
-        // v1.18: saat navigasi aktif tampilkan ringkasan ETA/jarak rute; selain itu kartu tujuan cepat di bawah peta
+        // v1.18 / v1.19.2: saat navigasi aktif tampilkan ringkasan ETA/jarak live + pil delay kontras tinggi; selain itu kartu tujuan cepat
         if (follow) {
             if (route != null) {
-                val mins = (route.durationS / 60.0).coerceAtLeast(1.0).toInt()
-                val km = (route.cumM.lastOrNull() ?: 0.0) / 1000.0
-                val etaMs = System.currentTimeMillis() + route.durationS.toLong() * 1000L
-                val etaStr = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(etaMs))
+                val remM = if (!remainingM.isNaN() && remainingM >= 0f) remainingM else (route.cumM.lastOrNull() ?: 0.0).toFloat()
+                val etaMs = if (etaEpochMs > 0L) etaEpochMs else System.currentTimeMillis() + route.durationS.toLong() * 1000L
+                val mins = ((etaMs - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1L)
+                val etaStr = formatEta(etaMs)
+                val distStr = formatDistance(remM)
                 val shape = RoundedCornerShape(16.dp)
+                val delayMin = route.trafficDelayS / 60
                 Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 24.dp)
-                        .shadow(6.dp, shape).background(palette.card, shape).padding(horizontal = 14.dp, vertical = 10.dp)
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 28.dp)
+                        .shadow(6.dp, shape)
+                        .background(palette.card, shape)
+                        .border(1.dp, palette.cardBorder, shape)
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    val delayMin = route.trafficDelayS / 60
-                    val delayTxt = if (delayMin >= 2) "  (+$delayMin ${tr("m", "mnt")})" else ""
-                    Text(
-                        String.format(java.util.Locale.US, "%d %s  ·  %.1f km  ·  %s %s%s",
-                            mins, tr("min", "mnt"), km, tr("ETA", "Tiba"), etaStr, delayTxt),
-                        color = if (delayMin >= 10) Color(0xFFDC2626) else if (delayMin >= 2) Color(0xFFD97706) else palette.text,
-                        fontSize = HudType.Title, fontWeight = FontWeight.Bold, maxLines = 1
-                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "$mins ${tr("min", "mnt")}  ·  $distStr  ·  $etaStr",
+                            color = palette.text,
+                            fontSize = HudType.Title,
+                            fontWeight = FontWeight.Bold,
+                            style = HudNumberStyle,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (delayMin >= 2) {
+                            val severe = delayMin >= 10
+                            val pillBg = when {
+                                severe && day -> Color(0x24DC2626)
+                                severe -> Color(0x40EF4444)
+                                day -> Color(0x24D97706)
+                                else -> Color(0x38FBBF24)
+                            }
+                            val pillFg = when {
+                                severe && day -> Color(0xFFB91C1C)
+                                severe -> Color(0xFFFCA5A5)
+                                day -> Color(0xFFB45309)
+                                else -> Color(0xFFFCD34D)
+                            }
+                            val pillShape = RoundedCornerShape(8.dp)
+                            Text(
+                                "+$delayMin ${tr("m", "mnt")}",
+                                color = pillFg,
+                                fontSize = HudType.Caption,
+                                fontWeight = FontWeight.Bold,
+                                style = HudNumberStyle,
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .background(pillBg, pillShape)
+                                    .border(1.dp, pillFg.copy(alpha = 0.45f), pillShape)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                     if (route.destName.isNotBlank()) {
                         Text(route.destName, color = palette.dim, fontSize = HudType.Caption, maxLines = 1)
                     }
@@ -304,11 +349,12 @@ fun MapPanel(
             ) { Text("✕", color = palette.text, fontSize = HudType.Title, fontWeight = FontWeight.Bold) }
         } else {
             Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp)
+                    .heightIn(min = 52.dp)
                     .pressable { follow = true }
-                    .shadow(6.dp, RoundedCornerShape(24.dp))
-                    .background(palette.accent, RoundedCornerShape(24.dp))
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                    .shadow(6.dp, RoundedCornerShape(26.dp))
+                    .background(palette.accent, RoundedCornerShape(26.dp))
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Canvas(Modifier.size(18.dp)) { drawHudIcon(HudIcon.NAVIGATE, Color.White) }
@@ -316,10 +362,12 @@ fun MapPanel(
                     modifier = Modifier.padding(start = 8.dp))
             }
         }
-        // v1.5 (G2): kompas (selalu tampil; ketuk hanya saat berhenti) + zoom ± (hanya saat berhenti)
+        // v1.5 (G2) / v1.19.2: kompas mulus + zoom ± dinaikkan di atas kartu bawah agar tidak pernah bertabrakan
         val stopped = speedKmh <= DRIVE_LOCK_KMH
+        val hasBottomCard = follow && (route != null || quick != null)
+        val compassBottom = if (route != null && follow) 114.dp else if (hasBottomCard) 152.dp else 28.dp
         Column(
-            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 88.dp),
+            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = compassBottom),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
@@ -330,7 +378,7 @@ fun MapPanel(
                     .background(palette.card, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                val rot = if (northUp) 0f else -pose.bearingDeg
+                val rot = if (northUp) 0f else -smoothBearing
                 Canvas(Modifier.size(30.dp).graphicsLayer { rotationZ = rot }) { drawCompassNeedle(palette.dim) }
             }
             Text(if (northUp) tr("North", "Utara") else tr("Heading", "Arah"), color = palette.dim, fontSize = HudType.Caption,
@@ -387,6 +435,7 @@ private fun QuickDestCard(q: QuickDestUi, pose: MapPose, pal: HudPalette, modifi
             .fillMaxWidth()
             .shadow(8.dp, shape, ambientColor = Color(0x40000000), spotColor = Color(0x55000000))
             .background(pal.card, shape)
+            .border(1.dp, pal.cardBorder, shape)
     ) {
         Row(
             Modifier.fillMaxWidth().height(56.dp).pressable(onClick = q.onSearch).padding(horizontal = 16.dp),
