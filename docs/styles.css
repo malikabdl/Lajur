@@ -50,10 +50,12 @@ body {
   padding-inline: var(--gutter);
 }
 
-/* ---- Masthead Nav (frosted slate glass + soft diffused shadow) ---- */
+/* ---- Masthead Nav (frosted slate glass + soft diffused shadow over hero) ---- */
 .masthead {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: var(--z-sticky-nav);
   background: var(--nav-glass);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
@@ -266,10 +268,11 @@ h3 {
 /* ---- Hero (Dusk landscape + fog scrim + smoked glass product) ---- */
 .hero {
   position: relative;
-  min-height: min(calc(100svh - var(--nav-h)), 820px);
+  min-height: min(100svh, 880px);
   display: flex;
   align-items: center;
-  padding-block: var(--space-2xl);
+  padding-top: calc(var(--nav-h) + var(--space-2xl));
+  padding-bottom: var(--space-2xl);
   overflow: hidden;
 }
 
