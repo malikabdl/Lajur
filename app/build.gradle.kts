@@ -46,8 +46,8 @@ android {
         // (VSFILE kamera F-Vision) lewat legacy external storage, sama seperti
         // F-Vision asli (targetSdk 26). APK ini sideload, bukan Play Store.
         targetSdk = 29
-        versionCode = 33
-        versionName = "1.20.0"
+        versionCode = 34
+        versionName = "1.20.1"
 
         ndk {
             // HANYA 32-bit! TS10s = Unisoc UIS7862 + library F-Vision hanya armeabi-v7a
@@ -171,6 +171,9 @@ dependencies {
 
     // v0.9: panel peta OSM (Java murni, tanpa native -> aman untuk armeabi-v7a)
     implementation("org.osmdroid:osmdroid-android:6.1.18")
+
+    // v1.20.1: OCR plat nomor Indonesia 100% offline (bundled Latin v2, mendukung armeabi-v7a)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     testImplementation("junit:junit:4.13.2")
     // org.json asli untuk unit test (android.jar hanya berisi stub)

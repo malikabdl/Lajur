@@ -53,7 +53,11 @@ import com.customadas.util.DashcamClip
 import com.customadas.util.DashcamRecorder
 import com.customadas.util.DashcamRetention
 import com.customadas.util.Mp4ClipEncoder
+import com.customadas.util.PlateReader
 import com.customadas.util.tr
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -344,6 +348,11 @@ private fun ClipPlayerPane(
     var posMs by remember(clip.id) { mutableIntStateOf(0) }
     var durMs by remember(clip.id) { mutableIntStateOf(1) }
     var confirmDel by remember(clip.id) { mutableStateOf(false) }
+    var scanningPlate by remember(clip.id) { mutableStateOf(false) }
+    var detectedPlates by remember(clip.id) { mutableStateOf<List<String>>(emptyList()) }
+    var plateMsg by remember(clip.id) { mutableStateOf("") }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(confirmDel) {
         if (confirmDel) { delay(3000L); confirmDel = false }
@@ -446,16 +455,44 @@ private fun ClipPlayerPane(
             }
         }
 
-        // Info + Status
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // Info + Status + Hasil Baca Plat Indonesia
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(clip.title, color = pal.text, fontSize = HudType.Title, fontWeight = FontWeight.Bold)
-                Text(if (statusMsg.isNotEmpty()) statusMsg else clip.subtitle,
-                    color = if (statusMsg.isNotEmpty()) pal.accent else pal.dim, fontSize = HudType.Caption)
+                val infoLine = when {
+                    statusMsg.isNotEmpty() -> statusMsg
+                    plateMsg.isNotEmpty() -> plateMsg
+                    else -> clip.subtitle
+                }
+                Text(infoLine,
+                    color = if (statusMsg.isNotEmpty() || plateMsg.isNotEmpty()) pal.accent else pal.dim,
+                    fontSize = HudType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (detectedPlates.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    detectedPlates.take(2).forEach { plate ->
+                        val plateShape = RoundedCornerShape(8.dp)
+                        Box(
+                            Modifier
+                                .height(40.dp)
+                                .pressable {
+                                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cm?.setPrimaryClip(ClipData.newPlainText("Plate", plate))
+                                    plateMsg = tr("Copied: $plate", "Disalin: $plate")
+                                }
+                                .background(Color(0xFF0F172A), plateShape)
+                                .border(2.dp, Color.White, plateShape)
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(plate, color = Color.White, fontSize = HudType.Body, fontWeight = FontWeight.ExtraBold, style = HudNumberStyle)
+                        }
+                    }
+                }
             }
         }
 
-        // Kontrol 52 dp: Putar/Jeda | Simpan ke Galeri | Hapus
+        // Kontrol 52 dp: Putar/Jeda | Baca Plat | Simpan ke Galeri | Hapus
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (mp4 != null) {
                 Box(
@@ -466,7 +503,7 @@ private fun ClipPlayerPane(
                             if (vv.isPlaying) { vv.pause(); playing = false } else { vv.start(); playing = true }
                         }
                         .background(pal.accent, RoundedCornerShape(26.dp))
-                        .padding(horizontal = 22.dp),
+                        .padding(horizontal = 20.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(if (playing) tr("Pause", "Jeda") else tr("Play", "Putar"),
@@ -475,13 +512,42 @@ private fun ClipPlayerPane(
                 Box(
                     Modifier
                         .height(52.dp)
+                        .pressable {
+                            if (scanningPlate) return@pressable
+                            try { videoView?.pause(); playing = false } catch (_: Exception) {}
+                            scanningPlate = true
+                            plateMsg = tr("Reading license plate…", "Membaca plat nomor…")
+                            detectedPlates = emptyList()
+                            val targetMs = try { videoView?.currentPosition ?: posMs } catch (_: Exception) { posMs }
+                            scope.launch {
+                                val res = PlateReader.scanMp4Frame(mp4, targetMs)
+                                scanningPlate = false
+                                detectedPlates = res.plates
+                                plateMsg = when {
+                                    res.plates.isNotEmpty() -> tr("Detected (tap to copy)", "Plat terbaca (ketuk untuk salin)")
+                                    res.error.isNotEmpty() -> res.error
+                                    else -> tr("No plate readable on this frame — pause closer", "Plat tidak terbaca di frame ini — jeda saat lebih dekat")
+                                }
+                            }
+                        }
+                        .background(pal.segment, RoundedCornerShape(26.dp))
+                        .border(1.dp, border, RoundedCornerShape(26.dp))
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(if (scanningPlate) tr("Scanning…", "Memindai…") else tr("Read Plate", "Baca Plat"),
+                        color = pal.text, fontSize = HudType.Body, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    Modifier
+                        .height(52.dp)
                         .pressable { onExportGallery(mp4) }
                         .background(pal.segment, RoundedCornerShape(26.dp))
                         .border(1.dp, border, RoundedCornerShape(26.dp))
-                        .padding(horizontal = 18.dp),
+                        .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(tr("Save to Gallery", "Simpan ke Galeri"),
+                    Text(tr("Save to Gallery", "Simpan Galeri"),
                         color = pal.text, fontSize = HudType.Body, fontWeight = FontWeight.SemiBold)
                 }
             }
