@@ -29,6 +29,9 @@ uniform vec3 uFogAxis;
 
 out vec4 vColor;
 out float vDepth;
+out vec3 vNormal;
+out vec3 vWorldPos;
+out vec3 vBaseColor;
 
 void main() {
     // v1.6: kotak dalam (dikecilkan radius) disapu elipsoid radius R; atribut 5–7 bernilai 0 untuk geometri
@@ -40,6 +43,9 @@ void main() {
     vec3 world = inner + aNormal * R + aOffset;
     // v1.3: aShade < 0 = faktor alpha per-verteks (-aShade), warna tanpa shading — untuk pudar/bayangan/glow
     vColor = aShade >= 0.0 ? vec4(aColor.rgb * aShade, aColor.a) : vec4(aColor.rgb, aColor.a * -aShade);
+    vBaseColor = aColor.rgb;
+    vNormal = aNormal;
+    vWorldPos = world;
     vDepth = dot(world.xy, uFogAxis.xy) + uFogAxis.z;
     gl_Position = uMVP * vec4(world, 1.0);
 }

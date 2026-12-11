@@ -208,6 +208,8 @@ class BirdEyeRenderer(
     private var uFogRange = 0
     private var uFogAxis = 0
     private var uRound = 0
+    private var uCarMat = 0
+    private var uCamPos = 0
 
     // v1.6.1: 5 = kotak instanced objek jauh (LOD kubus), 6 = instance objek jauh
     // v1.9.1: 6 = mesh mobil ego (EgoMesh), vbo 7/8 = verteks/indeks ego
@@ -322,6 +324,8 @@ class BirdEyeRenderer(
         uFogRange = GLES30.glGetUniformLocation(program, "uFogRange")
         uFogAxis = GLES30.glGetUniformLocation(program, "uFogAxis")
         uRound = GLES30.glGetUniformLocation(program, "uRound")
+        uCarMat = GLES30.glGetUniformLocation(program, "uCarMat")
+        uCamPos = GLES30.glGetUniformLocation(program, "uCamPos")
         screenProgram = ShaderUtil.buildProgram(
             ShaderUtil.loadAsset(context, "shaders/screen_vertex.glsl"),
             ShaderUtil.loadAsset(context, "shaders/screen_fragment.glsl")
@@ -474,6 +478,7 @@ class BirdEyeRenderer(
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         drawSky(pal)
         GLES30.glUseProgram(program)
+        GLES30.glUniform1f(uCarMat, 0f)
         GLES30.glUniform3f(uFogColor, pal.bg[0], pal.bg[1], pal.bg[2])
         // v1.7 / v1.12 (P2-7): fog tetap aktif di lowPoly (biaya Mali-G52 ≈ 0, cegah cakrawala putus tajam)
         val fogK = (1f - RAIN_FOG * maxOf(rainAmt, snowAmt) - FOG_FOG * fogAmt).coerceAtLeast(0.25f)
@@ -656,6 +661,7 @@ class BirdEyeRenderer(
         var r = pal.route[0]; var g = pal.route[1]; var b = pal.route[2]
         if (w.fcwAlertState == 2) { r = 1f; g = 0.2f; b = 0.2f } else if (w.fcwAlertState == 1) { r = 1f; g = 0.62f; b = 0.12f }
         GLES30.glUseProgram(program)
+        GLES30.glUniform1f(uCarMat, 0f)
         GLES30.glUniformMatrix4fv(uMvp, 1, false, mvp, 0)
         GLES30.glUniform3f(uFogAxis, 0f, 1f, 0f)
         GLES30.glBindVertexArray(vao[1])
@@ -1602,6 +1608,9 @@ class BirdEyeRenderer(
         val s = EgoMesh.FLOATS * 4
         GLES30.glEnableVertexAttribArray(A_POS)
         GLES30.glVertexAttribPointer(A_POS, 3, GLES30.GL_FLOAT, false, s, 0)
+        // v1.19.1: ikat normal 3D (nx, ny, nz) untuk shading car-paint clearcoat & refleksi kaca per-piksel
+        GLES30.glEnableVertexAttribArray(A_NORMAL)
+        GLES30.glVertexAttribPointer(A_NORMAL, 3, GLES30.GL_FLOAT, false, s, 12)
         GLES30.glEnableVertexAttribArray(A_SHADE)
         GLES30.glVertexAttribPointer(A_SHADE, 1, GLES30.GL_FLOAT, false, s, 24)
         // atribut lain (warna, offset, skala, normal, radius, taper) konstan via glVertexAttrib* saat menggambar
@@ -1621,18 +1630,27 @@ class BirdEyeRenderer(
     private fun drawEgoMesh(m: EgoMesh, lit: Boolean, ep: FloatArray) {
         GLES30.glBindVertexArray(vao[6])
         GLES30.glUniform1f(uRound, 0f)
+        GLES30.glUniform3f(uCamPos, cam[0], cam[1], cam[2])
         GLES30.glVertexAttrib3f(A_OFFSET, 0f, 0f, 0f)
         GLES30.glVertexAttrib3f(A_SCALE, 1f, 1f, 1f)
-        GLES30.glVertexAttrib3f(A_NORMAL, 0f, 0f, 0f)
         GLES30.glVertexAttrib3f(A_ROUND, 0f, 0f, 0f)
         GLES30.glVertexAttrib3f(A_TAPER, 0f, 0f, 0f)
         if (egoMeshLocal) GLES30.glDisable(GLES30.GL_CULL_FACE)
         val r = m.ranges
         for (i in 0 until m.rangeCount) {
-            EgoMesh.color(r[i * 3], lit, ep[0], ep[1], ep[2], egoColor)
+            val mat = r[i * 3]
+            val carMat = if (lowPoly) 0f else when (mat) {
+                EgoMesh.MAT_PAINT -> 1f
+                EgoMesh.MAT_GLASS -> 2f
+                EgoMesh.MAT_RIM -> 3f
+                else -> 0f
+            }
+            GLES30.glUniform1f(uCarMat, carMat)
+            EgoMesh.color(mat, lit, ep[0], ep[1], ep[2], egoColor)
             GLES30.glVertexAttrib4f(A_COLOR, egoColor[0], egoColor[1], egoColor[2], egoColor[3])
             GLES30.glDrawElements(GLES30.GL_TRIANGLES, r[i * 3 + 2], GLES30.GL_UNSIGNED_SHORT, r[i * 3 + 1] * 2)
         }
+        GLES30.glUniform1f(uCarMat, 0f)
         if (egoMeshLocal) GLES30.glEnable(GLES30.GL_CULL_FACE)
         GLES30.glBindVertexArray(0)
     }
