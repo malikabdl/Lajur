@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@400;500;600&family=Wix+Madefor+Text:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=1202b">
+  <link rel="stylesheet" href="./styles.css?v=1202c">
 </head>
 <body>
   <header class="masthead">
@@ -427,6 +427,13 @@
         const saved = localStorage.getItem('lajur_lang');
         if (saved === 'id' || saved === 'en') setLang(saved);
       } catch (_) {}
+
+      const header = document.querySelector('.masthead');
+      function onScroll() {
+        if (header) header.classList.toggle('is-scrolled', window.scrollY > 36);
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
     })();
   </script>
 </body>

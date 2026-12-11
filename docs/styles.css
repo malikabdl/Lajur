@@ -8,11 +8,12 @@
 @import url("./base.css");
 
 :root {
-  --nav-h: 68px;
-  --nav-glass: color-mix(in oklab, var(--color-paper) 78%, transparent);
-  --nav-shadow: 0 14px 36px -8px color-mix(in oklab, var(--color-shade) 68%, transparent),
-    0 4px 12px -2px color-mix(in oklab, var(--color-shade) 42%, transparent);
-  --top-veil: color-mix(in oklab, var(--color-shade) 34%, transparent);
+  --nav-h: 76px;
+  --nav-top: color-mix(in oklab, var(--color-shade) 54%, transparent);
+  --nav-mid: color-mix(in oklab, var(--color-shade) 24%, transparent);
+  --nav-glass: color-mix(in oklab, var(--color-paper) 80%, transparent);
+  --nav-shadow: 0 18px 40px -10px color-mix(in oklab, var(--color-shade) 62%, transparent);
+  --top-veil: color-mix(in oklab, var(--color-shade) 28%, transparent);
   --fog-scrim: color-mix(in oklab, var(--color-fog) 82%, transparent);
   --fog-scrim-mid: color-mix(in oklab, var(--color-fog) 52%, transparent);
   --ghost-bg: color-mix(in oklab, var(--color-light) 10%, transparent);
@@ -50,13 +51,19 @@ body {
   padding-inline: var(--gutter);
 }
 
-/* ---- Masthead Nav (frosted slate glass + soft diffused shadow over hero) ---- */
+/* ---- Masthead Nav (seamless gradient melt at top, frosted glass on scroll) ---- */
 .masthead {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: var(--z-sticky-nav);
+  background: linear-gradient(to bottom, var(--nav-top) 0%, var(--nav-mid) 62%, transparent 100%);
+  transition: background-color var(--dur-short) var(--ease-out),
+    box-shadow var(--dur-short) var(--ease-out);
+}
+
+.masthead.is-scrolled {
   background: var(--nav-glass);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
