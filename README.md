@@ -2,23 +2,40 @@
 
 <div align="center">
 
-<img src="docs/readme/banner.svg" alt="Lajur" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/lajur-logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/lajur-logo-light.svg">
+  <img src="docs/assets/lajur-favicon.svg" alt="Lajur logo" width="88" height="88">
+</picture>
 
-**English** · [Bahasa Indonesia](README.id.md)
+<h1>Lajur</h1>
 
-[Features](#-features) · [Demo](#-demo) · [Quick start](#-quick-start) · [Architecture](#%EF%B8%8F-architecture) · [Roadmap](#%EF%B8%8F-roadmap) · [FAQ](#-faq)
+<p>
+  <strong>Calm 3D ADAS on a 32-bit Android head unit.</strong><br>
+  YOLOv8n object detection, Indonesian 3D OpenStreetMap roads, live TomTom traffic, 5 GB MP4 loop dashcam, and offline license plate OCR.
+</p>
 
-![Version](https://img.shields.io/badge/version-1.19.0-2f7bff?style=flat-square)
-![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white)
-![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-555?style=flat-square)
-![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white)
-![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white)
-![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white)
-![Tests](https://img.shields.io/badge/unit%20tests-318%20passing-success?style=flat-square)
-![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)
+<p>
+  <strong>English</strong> · <a href="README.id.md">Bahasa Indonesia</a> · <a href="https://malikabdl.github.io/Lajur/">Landing Page</a> · <a href="docs/brand-guidelines.md">Brand</a>
+</p>
 
-**Turn an ordinary dashcam and an Android head unit into a live 3D driver assistant —<br>
-object detection, collision & lane warnings, navigation, and a co-driver that speaks English or Indonesian.**
+<p>
+  <a href="#-features">Features</a> ·
+  <a href="#-demo">Demo</a> ·
+  <a href="#-quick-start">Quick start</a> ·
+  <a href="#%EF%B8%8F-architecture">Architecture</a> ·
+  <a href="#%EF%B8%8F-roadmap">Roadmap</a> ·
+  <a href="#-faq">FAQ</a>
+</p>
+
+![Version](https://img.shields.io/badge/version-1.20.2-9aa8ff?style=flat-square&labelColor=141824)
+![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white&labelColor=141824)
+![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-ebbf86?style=flat-square&labelColor=141824)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white&labelColor=141824)
+![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white&labelColor=141824)
+![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white&labelColor=141824)
+![Tests](https://img.shields.io/badge/unit%20tests-332%20passing-3ddc84?style=flat-square&labelColor=141824)
+![License](https://img.shields.io/badge/license-AGPL--3.0-2563eb?style=flat-square&labelColor=141824)
 
 </div>
 
@@ -65,7 +82,7 @@ where your lane is, where you're going, and what the weather is doing — all on
 
 | | | |
 |:---:|---|---|
-| 🚗 | **3D road view** | Custom Mazda 2 ego mesh + all 8 road object classes (distinct cars, box trucks, buses, cyan motorbikes, mint bicycles, pedestrians, PM 49/2014 overhead & standing traffic lights, rounded STOP signs) with contact shadows and distance LOD. **Oncoming vehicles** on 2-way roads render **front-facing with headlights on**. |
+| 🚗 | **3D road view** | Smooth Mazda 2 ego mesh (`v1.19.1`: `≤ 38°` crease normals + per-pixel clearcoat, reflective glass & metallic rims at `< 0.2 ms`) + all 8 road object classes with contact shadows, distance LOD, and **front-facing oncoming vehicles with headlights on**. |
 | 🛣️ | **Full OSM Indonesia roads** | **1–12 multi-lane** roads (`lanes:forward`/`backward`, `width`, `lane_markings`), **flyover/underpass `layer` separation** (*Jersey barriers*, rhythmic PJU streetlights & drop shadow), **`surface` shading** (concrete tolls, asphalt, paving, unpaved), **Busway/BRT** (`highway=busway` & `bus:lanes`), **`turn:lanes`** arrows, **green cycleways**, **Indonesian sidewalks** (black-white painted kerbs & yellow guiding blocks), **ZoSS red school zone carpets**, **3D ETLE cameras**, **blue toll Rest Area signs**, **yellow hazard signs**, **`maxheight` portals**, **river/arch bridges**, **LED-lit tunnels** (instant 0 ms headlights), railway crossings, toll gates, & exit signs. |
 | 🧭 | **Camera-assisted lane tracking** | Tracks which lane you're in (`1 / 2 / 3 / …`) by combining ADAS lane crossings (LDW) with GPS fallback, roundabout lock, and skipping busway lanes as default. |
 | 🎯 | **On-device detection** | YOLOv8n INT8 on the Mali-G52 GPU, Kalman tracking, distance and relative speed from one camera. |
@@ -77,7 +94,7 @@ where your lane is, where you're going, and what the weather is doing — all on
 | 🌓 | **Day / night** | Theme and ego body paint adapt smoothly to the real sun position (soft non-glare night paint). |
 | 🪟 | **Card & widget** | Lives in the head unit's home-screen map card (`719×465 dp`), plus a 4×2 widget. |
 | 🌡️ | **Thermal-aware** | Frame rate, detection rate, and decorative 3D layers (sidewalks, cycleways, `turn:lanes`) scale down automatically as the unit heats up (`lowPoly`). |
-| 🎞️ | **Record & replay** | Record sessions or datasets, replay them in-app, export annotated MP4 on a PC. |
+| 🎞️ | **5 GB MP4 Dashcam, Gallery & Plate OCR** | Hardware H.264 720p **1-minute loop MP4 recorder** (default 5 GB / ~4.5 h, configurable 1–10 GB, auto-pauses `> 65 °C`), **Auto Night Boost** shadow-lift LUT for dark roads, auto-MP4 incident clips, **in-app MP4 Video Gallery & Player**, and **1-tap offline Indonesian license plate reader** (Google ML Kit bundled + TNKB auto-corrector). |
 
 <p align="right"><a href="#top">back to top ↑</a></p>
 
@@ -85,8 +102,12 @@ where your lane is, where you're going, and what the weather is doing — all on
 
 <table>
 <tr>
-<td width="50%"><img src="docs/preview/v117_katalog_8_kelas.png" alt="All 8 3D road object classes v1.17.0"><br><sub><b>All 8 3D road classes + ego Mazda 2 (v1.17.0)</b> — pedestrian, car, box truck, bus, cyan motorbike, mint bicycle, PM 49/2014 APILL & rounded STOP sign</sub></td>
-<td width="50%"><img src="docs/preview/v117_ui_hud_nav_siang.png" alt="Active navigation HUD v1.17.0"><br><sub><b>Active navigation HUD (v1.17.0)</b> — LHT U-turn arrow, ≥ 52 dp buttons, distance <code>ExitTag</code>, <code>LeadTag</code>, & bottom <code>QuickDestCard</code></sub></td>
+<td width="50%"><img src="docs/preview/v119_carto_tomtom_combined.png" alt="CARTO Voyager & Dark Matter with TomTom Live Traffic"><br><sub><b>CARTO @2x + TomTom Live Traffic (v1.19)</b> — Day Voyager & Night Dark Matter tiles overlaid with real-time congestion segments & delay ETA</sub></td>
+<td width="50%"><img src="docs/preview/v119_ego_smooth_vs_old.png" alt="Smooth Mazda 2 3D ego mesh comparison"><br><sub><b>Smooth 3D Mazda 2 (v1.19.1)</b> — crease-angle normal smoothing (≤ 38°) + per-pixel clearcoat & reflective glass without 4× MSAA overhead</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/preview/v117_katalog_8_kelas.png" alt="All 8 3D road object classes v1.17.0"><br><sub><b>All 8 3D road classes + ego Mazda 2</b> — pedestrian, car, box truck, bus, cyan motorbike, mint bicycle, PM 49/2014 APILL & rounded STOP sign</sub></td>
+<td width="50%"><img src="docs/preview/v117_ui_hud_nav_siang.png" alt="Active navigation HUD v1.17.0"><br><sub><b>Active navigation HUD</b> — LHT U-turn arrow, ≥ 52 dp buttons, distance <code>ExitTag</code>, <code>LeadTag</code>, & bottom <code>QuickDestCard</code></sub></td>
 </tr>
 <tr>
 <td><img src="docs/preview/v117_arteri_jakarta_siang.png" alt="Indonesian urban arterial day"><br><sub><b>Indonesian urban arterial (day)</b> — Busway terracotta lane, <code>turn:lanes</code> arrows, green cycleway & concrete sidewalk</sub></td>

@@ -2,23 +2,40 @@
 
 <div align="center">
 
-<img src="docs/readme/banner_id.svg" alt="Lajur" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/lajur-logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/lajur-logo-light.svg">
+  <img src="docs/assets/lajur-favicon.svg" alt="Logo Lajur" width="88" height="88">
+</picture>
 
-[English](README.md) · **Bahasa Indonesia**
+<h1>Lajur</h1>
 
-[Fitur](#-fitur) · [Demo](#-demo) · [Mulai cepat](#-mulai-cepat) · [Arsitektur](#%EF%B8%8F-arsitektur) · [Rencana](#%EF%B8%8F-rencana) · [Tanya jawab](#-tanya-jawab)
+<p>
+  <strong>ADAS 3D tenang di head unit Android 32-bit.</strong><br>
+  Deteksi YOLOv8n, jalan 3D OpenStreetMap Indonesia, lalu lintas langsung TomTom, dashcam loop MP4 5 GB, dan baca plat nomor offline.
+</p>
 
-![Versi](https://img.shields.io/badge/versi-1.19.0-2f7bff?style=flat-square)
-![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white)
-![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-555?style=flat-square)
-![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white)
-![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white)
-![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white)
-![Test](https://img.shields.io/badge/unit%20test-318%20lulus-success?style=flat-square)
-![License](https://img.shields.io/badge/lisensi-AGPL--3.0-blue?style=flat-square)
+<p>
+  <a href="README.md">English</a> · <strong>Bahasa Indonesia</strong> · <a href="https://malikabdl.github.io/Lajur/">Landing Page</a> · <a href="docs/brand-guidelines.md">Brand</a>
+</p>
 
-**Ubah dashcam biasa dan head unit Android menjadi asisten mengemudi 3D —<br>
-deteksi objek, peringatan tabrakan & keluar lajur, navigasi, dan asisten yang berbicara bahasa Inggris atau Indonesia.**
+<p>
+  <a href="#-fitur">Fitur</a> ·
+  <a href="#-demo">Demo</a> ·
+  <a href="#-mulai-cepat">Mulai cepat</a> ·
+  <a href="#%EF%B8%8F-arsitektur">Arsitektur</a> ·
+  <a href="#%EF%B8%8F-rencana">Rencana</a> ·
+  <a href="#-tanya-jawab">Tanya jawab</a>
+</p>
+
+![Versi](https://img.shields.io/badge/versi-1.20.2-9aa8ff?style=flat-square&labelColor=141824)
+![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white&labelColor=141824)
+![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-ebbf86?style=flat-square&labelColor=141824)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white&labelColor=141824)
+![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white&labelColor=141824)
+![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white&labelColor=141824)
+![Test](https://img.shields.io/badge/unit%20test-332%20lulus-3ddc84?style=flat-square&labelColor=141824)
+![License](https://img.shields.io/badge/lisensi-AGPL--3.0-2563eb?style=flat-square&labelColor=141824)
 
 </div>
 
@@ -65,7 +82,7 @@ tujuan Anda, dan bagaimana cuacanya — semuanya diproses di perangkat, disetel 
 
 | | | |
 |:---:|---|---|
-| 🚗 | **Tampilan jalan 3D** | Mesh kustom ego Mazda 2 + seluruh 8 kelas objek jalan raya (mobil, truk boks, bus, motor cyan, sepeda hijau-mint, pejalan kaki, APILL overhead & tiang sesuai PM 49/2014, rambu STOP cakram tumpul) lengkap dengan bayangan kontak dan LOD jarak. **Kendaraan lawan arah** di jalan 2 arah otomatis tampil **menghadap depan dengan lampu utama menyala**. |
+| 🚗 | **Tampilan jalan 3D** | Mesh ego Mazda 2 halus (`v1.19.1`: normal `≤ 38°` + clearcoat glossy, kaca reflektif & velg metalik `< 0,2 ms`) + seluruh 8 kelas objek jalan raya dengan bayangan kontak, LOD jarak, dan **kendaraan lawan arah menghadap depan dengan lampu menyala**. |
 | 🛣️ | **Variabel penuh OSM jalan Indonesia** | Jalan **multi-lajur 1–12 lajur** (`lanes:forward`/`backward`, `width`, `lane_markings`), **flyover/underpass** (*Jersey barrier*, PJU ritmis & *drop shadow*), **`surface`** (beton tol, aspal, paving, tanah), **Busway/TransJakarta** (`highway=busway` & `bus:lanes`), panah **`turn:lanes`**, **jalur sepeda hijau**, **trotoar Indonesia** (kanstin belang hitam-putih & *guiding block* kuning), **karpet merah ZoSS**, **gantry ETLE 3D**, **papan biru Rest Area**, **rambu Hazard**, **portal `maxheight`**, **jembatan sungai rangka baja**, **terowongan LED + lampu instan 0 ms**, rel KAI, gerbang tol, & papan exit tol. |
 | 🧭 | **Pelacakan lajur berbantuan kamera** | Melacak posisi lajur ego (`lajur 1 / 2 / 3 / …`) memadukan garis lajur ADAS (LDW) + fallback GPS, penguncian bundaran, serta menghindari jalur busway sebagai lajur bawaan. |
 | 🎯 | **Deteksi di perangkat** | YOLOv8n INT8 di GPU Mali-G52, tracking Kalman, jarak & kecepatan relatif dari satu kamera. |
@@ -77,7 +94,7 @@ tujuan Anda, dan bagaimana cuacanya — semuanya diproses di perangkat, disetel 
 | 🌓 | **Siang / malam** | Tema dan cat bodi ego beradaptasi halus mengikuti posisi matahari (cat malam lembut tanpa silau). |
 | 🪟 | **Kartu & widget** | Tampil di kartu peta homescreen head unit (`719×465 dp`), plus widget 4×2. |
 | 🌡️ | **Sadar suhu** | FPS, laju deteksi, dan lapisan 3D dekoratif (trotoar, jalur sepeda, panah `turn:lanes`) turun otomatis saat head unit panas (`lowPoly`). |
-| 🎞️ | **Rekam & putar ulang** | Rekam sesi atau dataset, putar ulang di app, ekspor MP4 beranotasi di PC. |
+| 🎞️ | **Dashcam MP4 5 GB, Galeri & Baca Plat** | Perekam **dashcam loop MP4 1 menit** H.264 720p (bawaan 5 GB ≈ 4,5 jam, bisa diatur 1–10 GB, auto-jeda `> 65 °C`), **Auto Night Boost** untuk malam gelap, auto-MP4 kejadian, **Galeri & Pemutar Video MP4** langsung di Lajur, serta tombol **Baca Plat Nomor Indonesia offline** (ML Kit bundled + koreksi TNKB). |
 
 <p align="right"><a href="#top">kembali ke atas ↑</a></p>
 
@@ -85,8 +102,12 @@ tujuan Anda, dan bagaimana cuacanya — semuanya diproses di perangkat, disetel 
 
 <table>
 <tr>
-<td width="50%"><img src="docs/preview/v117_katalog_8_kelas.png" alt="Katalog lengkap 8 kelas objek 3D v1.17.0"><br><sub><b>Katalog 8 kelas objek 3D + ego Mazda 2 (v1.17.0)</b> — pejalan kaki, mobil, truk boks, bus, motor cyan, sepeda mint, APILL PM 49/2014 & rambu STOP</sub></td>
-<td width="50%"><img src="docs/preview/v117_ui_hud_nav_siang.png" alt="HUD navigasi aktif v1.17.0"><br><sub><b>HUD Navigasi aktif (v1.17.0)</b> — ikon putar balik LHT, tombol ≥ 52 dp, <code>ExitTag</code> berjarak, <code>LeadTag</code>, & <code>QuickDestCard</code> di bawah</sub></td>
+<td width="50%"><img src="docs/preview/v119_carto_tomtom_combined.png" alt="CARTO Voyager & Dark Matter dengan TomTom Live Traffic"><br><sub><b>CARTO @2x + TomTom Live Traffic (v1.19)</b> — peta Voyager siang & Dark Matter malam digabung warna kemacetan & delay ETA real-time</sub></td>
+<td width="50%"><img src="docs/preview/v119_ego_smooth_vs_old.png" alt="Perbandingan model 3D Mazda 2 halus"><br><sub><b>Model 3D Mazda 2 Halus (v1.19.1)</b> — smooth crease normals (≤ 38°) + clearcoat glossy & kaca reflektif tanpa beban 4× MSAA</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/preview/v117_katalog_8_kelas.png" alt="Katalog lengkap 8 kelas objek 3D v1.17.0"><br><sub><b>Katalog 8 kelas objek 3D + ego Mazda 2</b> — pejalan kaki, mobil, truk boks, bus, motor cyan, sepeda mint, APILL PM 49/2014 & rambu STOP</sub></td>
+<td width="50%"><img src="docs/preview/v117_ui_hud_nav_siang.png" alt="HUD navigasi aktif v1.17.0"><br><sub><b>HUD Navigasi aktif</b> — ikon putar balik LHT, tombol ≥ 52 dp, <code>ExitTag</code> berjarak, <code>LeadTag</code>, & <code>QuickDestCard</code> di bawah</sub></td>
 </tr>
 <tr>
 <td><img src="docs/preview/v117_arteri_jakarta_siang.png" alt="Arteri Jakarta siang"><br><sub><b>Arteri kota Indonesia (siang)</b> — jalur Busway terakota, panah <code>turn:lanes</code>, jalur sepeda hijau & trotoar beton</sub></td>
