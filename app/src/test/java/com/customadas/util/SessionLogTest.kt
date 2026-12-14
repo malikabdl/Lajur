@@ -27,7 +27,7 @@ class SessionLogTest {
         val s = SessionLog.appendResult(StringBuilder(), "000012.jpg", 1765000000123L, 61.25f, world()).toString()
         assertTrue(s, s.startsWith("{\"f\":\"000012.jpg\",\"t\":1765000000123,\"v\":61.25,\"ldw\":1,\"fcw\":2,\"obj\":[{\"id\":7,\"c\":1,\"n\":\"car\""))
         assertTrue(s, s.contains("\"b\":[0.41,0.48,0.56,0.62],\"d\":23.4,\"rv\":-5.1"))
-        assertTrue(s, s.endsWith("\"ll\":[-1.75,5,-1.8,20],\"rl\":[1.75,5]}"))
+        assertTrue(s, s.endsWith("\"ll\":[-1.75,5,-1.8,20],\"rl\":[1.75,5],\"fv\":2,\"fr\":\"\",\"fo\":-1}"))
         val e = SessionLog.parseEntry(s)!!
         assertEquals("000012.jpg", e.file)
         assertEquals(1765000000123L, e.epochMs)

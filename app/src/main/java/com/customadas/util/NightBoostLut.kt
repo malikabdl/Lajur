@@ -13,8 +13,12 @@ import kotlin.math.roundToInt
  * - Kanal warna `U/V` tidak diubah → warna tetap natural tanpa pergeseran tint.
  */
 object NightBoostLut {
-    /** Ambang kecerahan rata-rata frame (0..1) agar Night Boost aktif otomatis. */
-    const val DARK_LUMA_THRESHOLD = 0.36f
+    /**
+     * Ambang kecerahan rata-rata frame agar Night Boost aktif otomatis. Skala SAMA dengan
+     * `AdasPipeline.frameLuma` / [com.customadas.assist.Headlights.meanLuma]: rata-rata Y **0..255**
+     * (≈ 0,36 × 255). Lebih tinggi dari `Headlights.DARK_LUMA` (55) → senja/hujan gelap juga terangkat.
+     */
+    const val DARK_LUMA_THRESHOLD = 92f
 
     /** LUT 256-byte pra-hitung (0..255). Murni (diuji JVM). */
     val DEFAULT_LUT: ByteArray = buildLut(gamma = 0.65, toe = 14)
@@ -44,7 +48,7 @@ object NightBoostLut {
         return lut
     }
 
-    /** Aktif otomatis bila kamera membaca frame gelap (< 0.36), atau saat malam jika luma belum tersedia. */
+    /** Aktif otomatis bila rata-rata Y kamera (0..255) < [DARK_LUMA_THRESHOLD], atau saat malam jika luma belum tersedia. */
     fun shouldBoost(frameLuma: Float, isNightClock: Boolean): Boolean =
         if (!frameLuma.isNaN()) frameLuma < DARK_LUMA_THRESHOLD else isNightClock
 

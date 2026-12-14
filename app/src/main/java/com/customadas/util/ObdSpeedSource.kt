@@ -48,6 +48,9 @@ class ObdSpeedSource {
     /** Kode kerusakan tersimpan (mode 03); null = belum dibaca. */
     @Volatile var dtcs: List<String>? = null
         private set
+    /** v1.20.4: PID mode 01 yang didukung ECU (dari 0100/0120 saat sambung); null = belum dibaca / tak dijawab. */
+    @Volatile var supportedPids: IntArray? = null
+        private set
     /** Waktu (elapsedRealtime) data mesin terakhir; dipakai untuk menolak nilai basi. */
     @Volatile var engineUpdateMs = 0L
         private set
@@ -126,7 +129,12 @@ class ObdSpeedSource {
             command(output, input, cmd, if (cmd == "ATZ") 3000L else 1500L)
         }
         val can = Elm327.isCanProtocol(command(output, input, Elm327.PROTOCOL_CMD, 1500L))
-        Log.i(TAG, "OBD terhubung: $deviceName (CAN=$can)")
+        // v1.20.4: daftar PID yang didukung ECU → layar Diagnostik (sekali per sambungan)
+        Elm327.parseSupportedPids(command(output, input, Elm327.SUPPORTED_PIDS_CMD, 3000L), 0)?.let { a ->
+            val b = if (0x20 in a) Elm327.parseSupportedPids(command(output, input, Elm327.SUPPORTED_PIDS_CMD_2, 2000L), 0x20) else null
+            supportedPids = if (b == null) a else a + b
+        }
+        Log.i(TAG, "OBD terhubung: $deviceName (CAN=$can, pid=${supportedPids?.size ?: -1})")
         var misses = 0
         var loopN = 0
         var lastDtcMs = Long.MIN_VALUE / 2

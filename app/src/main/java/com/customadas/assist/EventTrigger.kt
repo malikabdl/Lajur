@@ -52,8 +52,10 @@ class EventTrigger {
 
 /** Retensi folder kejadian (murni): nama berawalan tanggal → urut = kronologis. */
 object EventRetention {
-    fun toDelete(names: List<String>, keep: Int): List<String> {
-        if (keep <= 0 || names.size <= keep) return emptyList()
-        return names.sorted().take(names.size - keep)
+    /** v1.20.5: [locked] (folder berpenanda `.locked` dari galeri) tidak dihapus dan tidak dihitung dalam [keep]. */
+    fun toDelete(names: List<String>, keep: Int, locked: Set<String> = emptySet()): List<String> {
+        val free = if (locked.isEmpty()) names else names.filter { it !in locked }
+        if (keep <= 0 || free.size <= keep) return emptyList()
+        return free.sorted().take(free.size - keep)
     }
 }

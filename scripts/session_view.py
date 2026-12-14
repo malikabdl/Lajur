@@ -75,6 +75,12 @@ def summary(rows):
     print(f"Lajur terlihat: {100 * lanes / len(rows):.0f}% frame")
     print(f"Objek/frame   : rata {np.mean(n_obj):.1f}, maks {max(n_obj)}")
     print(f"FCW           : {fcw} frame ({fcw2} kritis)   LDW: {ldw} frame")
+    why = {}
+    for r in rows:
+        if r.get("fcw", 0) == 2 and r.get("fr"):
+            why[r["fr"]] = why.get(r["fr"], 0) + 1
+    if why:   # v1.21: alasan FCW kritis (dist/ttc/vendor)
+        print("Alasan FCW    : " + ", ".join(f"{k} {v}" for k, v in sorted(why.items(), key=lambda x: -x[1])))
     if classes:
         print("Kelas         : " + ", ".join(f"{k} {v}" for k, v in sorted(classes.items(), key=lambda x: -x[1])))
 
@@ -123,6 +129,8 @@ def annotate(frame, r):
     txt = f"{r.get('v', 0):.0f} km/h   obj {len(r.get('obj', []))}   {r.get('f', '')}"
     cv2.putText(frame, txt, (10, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2)
     alerts = " ".join(t for t in (FCW_TXT.get(r.get("fcw", 0), ""), LDW_TXT.get(r.get("ldw", 0), "")) if t)
+    if alerts and r.get("fr"):
+        alerts += f" [{r['fr']}]"
     if alerts:
         col = (0, 0, 255) if r.get("fcw", 0) == 2 else (0, 190, 255)
         cv2.putText(frame, alerts, (w - 420, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.75, col, 2)

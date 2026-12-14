@@ -42,6 +42,24 @@ object Elm327 {
     const val VOLTAGE_CMD = "ATRV"
     const val PROTOCOL_CMD = "ATDPN"
     const val DTC_CMD = "03"
+    /** v1.20.4: bitmap PID mode 01 yang didukung ECU (0100 = PID 01–20, 0120 = 21–40). */
+    const val SUPPORTED_PIDS_CMD = "0100"
+    const val SUPPORTED_PIDS_CMD_2 = "0120"
+
+    /**
+     * Jawaban `41 00 AA BB CC DD` / `41 20 …` → nomor PID yang didukung (base+1 … base+32, bit tertinggi = PID terkecil).
+     * null = tidak ada jawaban yang bisa dibaca. Murni (diuji JVM).
+     */
+    fun parseSupportedPids(response: String, base: Int = 0): IntArray? {
+        val pid = "01" + String.format(java.util.Locale.US, "%02X", base)
+        val b = parsePidBytes(response, pid, 4) ?: return null
+        var n = 0
+        for (k in 0 until 32) if ((b[k / 8] shr (7 - k % 8)) and 1 == 1) n++
+        val out = IntArray(n)
+        var i = 0
+        for (k in 0 until 32) if ((b[k / 8] shr (7 - k % 8)) and 1 == 1) out[i++] = base + k + 1
+        return out
+    }
 
     /**
      * Byte data jawaban mode 01 untuk [pid] ("0105" → cari "4105"), maks [n] byte. null = tidak ada / NO DATA.

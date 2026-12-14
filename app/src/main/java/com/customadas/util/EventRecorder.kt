@@ -33,7 +33,9 @@ class EventRecorder(
     /** true = jeda pra-buffer (termal HOT/CRITICAL, replay). */
     private val paused: () -> Boolean,
     private val isDark: () -> Boolean = { false },
-    private val rootDir: File = defaultRoot()
+    private val rootDir: File = defaultRoot(),
+    /** v1.21: aturan FCW pipeline — alasan & objek penyebab ikut ditulis ke results.jsonl. */
+    private val fcwCause: () -> com.customadas.fusion.FcwRule? = { null }
 ) {
     @Volatile var enabled = true
     @Volatile var keep = 100
@@ -54,6 +56,8 @@ class EventRecorder(
         var epochMs = 0L
         var speedKmh = 0f
         var world: WorldState? = null
+        var fcwReason = 0
+        var fcwObj = -1
     }
 
     private val slots = Array(PRE_S * FPS) { Slot() }
@@ -135,6 +139,9 @@ class EventRecorder(
         s.epochMs = System.currentTimeMillis()
         s.speedKmh = speed()
         s.world = world.get()
+        val r = fcwCause()
+        s.fcwReason = r?.reason ?: 0
+        s.fcwObj = r?.objectId ?: -1
     }
 
     // ---- penulisan (hanya thread EventRecorder) ----
@@ -147,6 +154,9 @@ class EventRecorder(
         val name = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + "_" + reason
         val d = File(rootDir, name)
         if (!d.mkdirs()) { lastError = tr("Can't create $d (storage permission?)", "Tidak bisa membuat $d (izin penyimpanan?)"); return }
+        // v1.20.6: nomor urut bersama loop dashcam → urutan galeri tidak bergantung jam head unit
+        try { File(d, DashcamRetention.SEQ_FILE).writeText(ClipSeq.take(eventRoot = rootDir).toString()) }
+        catch (e: Exception) { Log.w(TAG, "seq kejadian gagal: $e") }
         dir = d; frames = 0
         writer = FileOutputStream(File(d, SessionLog.RESULTS_FILE)).bufferedWriter()
         recording = true
@@ -164,7 +174,7 @@ class EventRecorder(
         val name = String.format(Locale.US, "%06d.jpg", frames)
         FileOutputStream(File(d, name)).use { it.write(s.jpeg.bytes(), 0, s.jpeg.size()) }
         line.setLength(0)
-        SessionLog.appendResult(line, name, s.epochMs, s.speedKmh, w).append('\n')
+        SessionLog.appendResult(line, name, s.epochMs, s.speedKmh, w, s.fcwReason, s.fcwObj).append('\n')
         writer?.write(line.toString())
     }
 
@@ -193,7 +203,8 @@ class EventRecorder(
         }
         try {
             val names = rootDir.list()?.toList() ?: emptyList()
-            for (n in EventRetention.toDelete(names, keep)) File(rootDir, n).deleteRecursively()
+            val locked = names.filter { File(File(rootDir, it), DashcamRecorder.LOCK_MARKER).exists() }.toSet()
+            for (n in EventRetention.toDelete(names, keep, locked)) File(rootDir, n).deleteRecursively()
         } catch (e: Exception) { Log.w(TAG, "retensi gagal: $e") }
     }
 

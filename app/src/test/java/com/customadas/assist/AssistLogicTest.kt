@@ -187,6 +187,10 @@ class AssistLogicTest {
         val names = listOf("20261206_101500_fcw", "20261205_080000_rem", "20261206_090000_manual")
         assertEquals(listOf("20261205_080000_rem"), EventRetention.toDelete(names, 2))
         assertTrue(EventRetention.toDelete(names, 3).isEmpty())
+        // v1.20.5: folder terkunci tidak dihapus dan tidak dihitung dalam batas simpan
+        assertEquals(listOf("20261206_090000_manual"),
+            EventRetention.toDelete(names, 1, locked = setOf("20261205_080000_rem")))
+        assertTrue(EventRetention.toDelete(names, 0, locked = names.toSet()).isEmpty())
     }
 
     // ---------- istirahat ----------

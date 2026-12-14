@@ -66,7 +66,14 @@ class BirdEyeRenderer(
     private val worldSource: AtomicReference<WorldState>
 ) : GLSurfaceView.Renderer {
 
+    /** CRITICAL: objek & ego satu kotak (paling hemat). */
     @Volatile var lowPoly = false
+    /**
+     * v1.21: HOT & CRITICAL — efek berat FRAGMEN dimatikan (pass layar penuh cuaca/vinyet, sorot, glow, bayangan, lapisan
+     * dekoratif, LED, clearcoat) tetapi bentuk objek tetap utuh (bagian-bagian kotak lewat mesh kubus, ego mesh tetap).
+     * Dulu HOT langsung membuat semua objek satu kotak padahal biaya verteksnya kecil di Mali-G52 (fragmen yang mahal).
+     */
+    @Volatile var reducedFx = false
     /** v1.7: lampu mobil dianggap menyala (assist.Headlights) → sorot lampu di jalan + lampu depan/belakang bercahaya. */
     @Volatile var headlightsOn = false
     /**
@@ -152,6 +159,11 @@ class BirdEyeRenderer(
     private val tollUv = FloatArray(2)
     /** Diagnostik STATS `map=`: 0 tanpa pose GPS · 1 tanpa sumber · 4 mesh belum ada · 2 mesh kosong · 3 tergambar. */
     @Volatile var mapState = 0
+    /** v1.21: ringkasan ruas OSM yang dicocokkan (untuk log, tanpa koordinat): -1 = tidak cocok, selain itu lajur ego/total, layer, tol. */
+    @Volatile var logLane = -1
+    @Volatile var logLanes = 0
+    @Volatile var logLayer = 0
+    @Volatile var logToll = false
         private set
 
     /**
@@ -498,6 +510,9 @@ class BirdEyeRenderer(
             } else {
                 roadLaneMatcher.update(null, 0f, 0f, dispHeading, dt, laneWidthM)
             }
+            val m = roadLaneMatcher
+            logLane = if (m.matched) m.egoLaneIndex else -1
+            logLanes = m.totalLanes; logLayer = m.egoLayer; logToll = m.isTollRoad
             mapShiftE = roadLaneMatcher.shiftE
             mapShiftN = roadLaneMatcher.shiftN
         } else {
@@ -514,9 +529,9 @@ class BirdEyeRenderer(
         drawObjects(world, pal)
         drawLeadGlow(world, pal)
         // v1.12 (P2-7): saat cuaca aktif, vinyet digabung dalam 1 pass di screen_fragment.glsl (hemat 2,4 jt fragmen/frame)
-        val weatherOn = (rainAmt > 0f || snowAmt > 0f || fogAmt > 0f || flash > 0f) && !lowPoly
+        val weatherOn = (rainAmt > 0f || snowAmt > 0f || fogAmt > 0f || flash > 0f) && !reducedFx
         if (weatherOn) drawWeather(pal)
-        else if (!lowPoly) drawVignette(pal)
+        else if (!reducedFx) drawVignette(pal)
         // v1.12 (P1-9): hindari glGetError() di rilis (memicu stall pipeline TBDR Mali-G52 tiap frame)
         if (BuildConfig.DEBUG) ShaderUtil.checkError("onDrawFrame")
     }
@@ -631,7 +646,7 @@ class BirdEyeRenderer(
      * Verteks ditambahkan setelah data dinamis frame ini (tanpa alokasi).
      */
     private fun drawLeadGlow(w: WorldState, pal: RenderPalette) {
-        if (!leadFound || lowPoly) return
+        if (!leadFound || reducedFx) return
         val start = dynCount
         softEllipse(leadX, leadY, Z_LEAD_GLOW, leadW * 0.5f + 0.35f, leadL * 0.5f + 0.6f, 0.9f,
             leadW * 0.5f + 1.2f, leadL * 0.5f + 2.0f, 1f)
@@ -736,8 +751,9 @@ class BirdEyeRenderer(
             dashes(-half * 3f)
             dashes(half * 3f)
         }
-        if (!hasLeft && !osmProvidesLaneMarks) dashes(-half)
-        if (!hasRight && !osmProvidesLaneMarks) dashes(half)
+        // v1.21: satu garis terdeteksi (kota: hampir selalu) → sisi lain dicerminkan selebar lajur, bukan ±setengah tetap
+        if (!hasLeft && !osmProvidesLaneMarks) dashes(if (hasRight) rightX[0] - laneWidthM else -half)
+        if (!hasRight && !osmProvidesLaneMarks) dashes(if (hasLeft) leftX[0] + laneWidthM else half)
         endSeg()
 
         // 3. Karpet jalur ego — v1.3: memudar ke depan + tepi lembut (alpha per-verteks)
@@ -754,8 +770,8 @@ class BirdEyeRenderer(
         for (i in 0 until LANE_SAMPLES) {
             val y = sampleY[i]
             if (y > CARPET_LEN_M) break
-            val l = if (hasLeft) leftX[i] else -half
-            val r = if (hasRight) rightX[i] else half
+            val l = if (hasLeft) leftX[i] else if (hasRight) rightX[i] - laneWidthM else -half
+            val r = if (hasRight) rightX[i] else if (hasLeft) leftX[i] + laneWidthM else half
             val c = (l + r) / 2f
             val hw = ((r - l) / 2f).coerceIn(0.8f, 2.5f) * 0.8f
             val f = carpetFade(y)
@@ -771,7 +787,7 @@ class BirdEyeRenderer(
         // 3b. Bayangan lembut mobil ego (v1.3) + bayangan kontak kendaraan lain dekat (< 27 m, v1.12 P1-5)
         beginSeg(GLES30.GL_TRIANGLES, 0f, 0f, 0f, pal.shadowAlpha, true)
         softEllipse(0f, -0.05f, Z_SHADOW, 0.95f, 2.05f, 0.85f, 1.35f, 2.65f, 1f)
-        if (!lowPoly) {
+        if (!reducedFx) {
             val objs = w.objects
             for (i in 0 until objs.size) {
                 val o = objs[i]
@@ -788,7 +804,7 @@ class BirdEyeRenderer(
         endSeg()
 
         // 3c. v1.7 / v1.12 (P2-4) / v1.16: 1 kipas sorot lampu depan (+15% di jalan malam tanpa PJU lit=no) + pantulan merah
-        if (lightAmt > 0.01f && !lowPoly) {
+        if (lightAmt > 0.01f && !reducedFx) {
             val lum = (pal.bg[0] + pal.bg[1] + pal.bg[2]) / 3f
             val unlitBoost = if (roadLaneMatcher.matched && roadLaneMatcher.litState < 0) 1.15f else 1f
             val beamA = (lightAmt * (BEAM_ALPHA_NIGHT - (BEAM_ALPHA_NIGHT - BEAM_ALPHA_DAY) * lum) * unlitBoost).coerceAtMost(0.95f)
@@ -1041,7 +1057,7 @@ class BirdEyeRenderer(
         GLES30.glVertexAttrib3f(A_SCALE, 1f, 1f, 1f)
         GLES30.glDisable(GLES30.GL_CULL_FACE)
         // v1.18: pita sungai/kanal biru lembut di bawah jembatan (tanpa tulis depth, dilewati saat lowPoly)
-        if (!lowPoly && mapWallStart > mapWaterStart) {
+        if (!reducedFx && mapWallStart > mapWaterStart) {
             GLES30.glDepthMask(false)
             GLES30.glVertexAttrib4f(A_COLOR, pal.water[0], pal.water[1], pal.water[2], 1f)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapWaterStart, mapWallStart - mapWaterStart)
@@ -1101,7 +1117,7 @@ class BirdEyeRenderer(
             GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapRailStart, mapBusStart - mapRailStart)
         }
         // v1.15: lapisan dekoratif perkotaan (busway, jalur sepeda, trotoar) — dilewati saat thermal lowPoly
-        if (!lowPoly) {
+        if (!reducedFx) {
             if (mapCycleStart > mapBusStart) {
                 GLES30.glVertexAttrib4f(A_COLOR, pal.busLane[0], pal.busLane[1], pal.busLane[2], 1f)
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapBusStart, mapCycleStart - mapBusStart)
@@ -1136,7 +1152,7 @@ class BirdEyeRenderer(
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLES, first, cnt)
             }
             // v1.18: lampu LED putih-hangat terowongan & kap lampu PJU flyover (dilewati saat lowPoly)
-            if (colorSet && !lowPoly && mapVerts > mapLedStart) {
+            if (colorSet && !reducedFx && mapVerts > mapLedStart) {
                 GLES30.glVertexAttrib4f(A_COLOR, pal.tunnelLed[0], pal.tunnelLed[1], pal.tunnelLed[2], 1f)
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLES, mapLedStart, mapVerts - mapLedStart)
             }
@@ -1308,8 +1324,13 @@ class BirdEyeRenderer(
                 tlOver = ObjectShapes.trafficLightOverhead(smTlOver[slot], o.bbox.right - o.bbox.left, o.bbox.bottom - o.bbox.top)
                 smTlOver[slot] = tlOver
             }
-            // Tiang rambu STOP & lampu berdiri selalu di luar tepi jalan (bahu kiri/kanan aktual sesuai lajur)
-            val drawX = if (cls == 7 || (cls == 6 && !tlOver)) ObjectShapes.roadsideX(x, leftKerb, rightKerb) else x
+            // v1.13.1: kendaraan di sisi kanan garis tengah 2 arah (atau cepat mendekat lawan) → tampak depan
+            val oncoming = if (cls in 1..5) RoadLaneMatcher.isOncoming(smOncoming[slot], x, o.relativeSpeedKmh, w.egoSpeedKmh, divX) else false
+            smOncoming[slot] = oncoming
+            // Tiang rambu STOP & lampu berdiri selalu di luar tepi jalan (bahu kiri/kanan aktual sesuai lajur).
+            // v1.21: kendaraan lawan arah tidak pernah digambar masuk ke lajur ego (hanya tampilan; FCW memakai posisi asli).
+            val drawX = if (cls == 7 || (cls == 6 && !tlOver)) ObjectShapes.roadsideX(x, leftKerb, rightKerb)
+                else if (oncoming) ObjectShapes.oncomingX(x, divX, laneWidthM, wM) else x
             if (!inFrustum(drawX, y, if (tlOver) ObjectShapes.TL_ARM_Z else hM / 2f)) continue
 
             // warna: peringatan untuk objek di lajur ego
@@ -1334,10 +1355,7 @@ class BirdEyeRenderer(
             smFar[slot] = far
             // v1.7: saat lampu menyala (malam/gelap) lampu belakang kendaraan lain juga menyala
             val tlActive = if (cls == 6 && o.id == tlNearId) tlColor else 0
-            // v1.13.1: kendaraan di sisi kanan garis tengah 2 arah (atau cepat mendekat lawan) → tampak depan
-            val oncoming = if (cls in 1..5) RoadLaneMatcher.isOncoming(smOncoming[slot], x, o.relativeSpeedKmh, w.egoSpeedKmh, divX) else false
-            smOncoming[slot] = oncoming
-            if (lowPoly || far) nf = ObjectShapes.add(instFar, nf, MAX_INSTANCES, cls, drawX, y, wM, lM, hM, r, g, b, lowPoly, lit, tlOver, tlActive, kerbX, oncoming)
+            if (lowPoly || reducedFx || far) nf = ObjectShapes.add(instFar, nf, MAX_INSTANCES, cls, drawX, y, wM, lM, hM, r, g, b, lowPoly, lit, tlOver, tlActive, kerbX, oncoming)
             else n = ObjectShapes.add(instData, n, MAX_INSTANCES, cls, drawX, y, wM, lM, hM, r, g, b, false, lit, tlOver, tlActive, kerbX, oncoming)
         }
         // v1.10: gerbang tol terdekat di depan (≤ TOLL_VIEW_M) sebagai bangunan (ikut mapShift agar menempel aspal)
@@ -1639,7 +1657,7 @@ class BirdEyeRenderer(
         val r = m.ranges
         for (i in 0 until m.rangeCount) {
             val mat = r[i * 3]
-            val carMat = if (lowPoly) 0f else when (mat) {
+            val carMat = if (reducedFx) 0f else when (mat) {
                 EgoMesh.MAT_PAINT -> 1f
                 EgoMesh.MAT_GLASS -> 2f
                 EgoMesh.MAT_RIM -> 3f

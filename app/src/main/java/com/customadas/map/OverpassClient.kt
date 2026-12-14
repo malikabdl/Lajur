@@ -18,7 +18,7 @@ import kotlin.math.floor
  * Privasi: permintaan hanya berisi bbox sel (koordinat dibulatkan ke grid 0,01°) dan User-Agent generik — tanpa
  * identitas pengguna/perangkat. Dipanggil HANYA dari thread latar [MapRoads].
  */
-class OverpassClient(private val cacheDir: File) {
+class OverpassClient(private val cacheDir: File, private val offline: OfflineMaps? = null) {
 
     data class Cell(val latIdx: Int, val lonIdx: Int) {
         val south get() = latIdx * CELL_DEG
@@ -43,6 +43,12 @@ class OverpassClient(private val cacheDir: File) {
     /** Isi sel; dari cache bila segar, atau unduh bila [allowDownload]. null = tidak tersedia. */
     fun load(cell: Cell, allowDownload: Boolean, nowMs: Long = System.currentTimeMillis()): CellData? {
         val f = File(cacheDir, cell.key + ".json")
+        // v1.21.1: peta offline lebih dulu (kecuali cache Overpass lebih baru dari tanggal data offline)
+        offline?.find(cell)?.let { off ->
+            if (!(f.exists() && f.lastModified() > off.snapshotMs)) {
+                try { off.read(cell)?.let { return parseCell(it) } } catch (e: Exception) { Log.w(TAG, "sel offline rusak: $e") }
+            }
+        }
         val fresh = f.exists() && nowMs - f.lastModified() < CACHE_TTL_MS
         if (fresh || (f.exists() && !allowDownload)) {
             try { return parseCell(f.readText()) } catch (e: Exception) { Log.w(TAG, "cache rusak ${f.name}: $e"); f.delete() }
@@ -54,20 +60,57 @@ class OverpassClient(private val cacheDir: File) {
             return null
         }
         if (!allowDownload) return fallback()
-        val body = download(cell) ?: return fallback()
+        val r = download(cell)
+        val body = r.body ?: return fallback()
         val data = try { parseCell(body) } catch (e: Exception) { Log.w(TAG, "respon Overpass tidak valid: $e"); return fallback() }
-        cacheDir.mkdirs()
-        val tmp = File(cacheDir, cell.key + ".tmp")
-        tmp.writeText(body)
-        tmp.renameTo(f)
-        for (o in olds) if (o.exists()) o.delete()
+        save(cell, body)
         return data
     }
 
-    /** Sudah diunduh dalam format v1.10 (cache lama tetap memicu unduh ulang, dibatasi 1 sel/20 s oleh MapRoads). */
+    private fun save(cell: Cell, body: String) {
+        cacheDir.mkdirs()
+        val f = File(cacheDir, cell.key + ".json")
+        val tmp = File(cacheDir, cell.key + ".tmp")
+        tmp.writeText(body)
+        tmp.renameTo(f)
+        for (k in cell.oldKeys) File(cacheDir, "$k.json").let { if (it.exists()) it.delete() }
+    }
+
+    /** Sudah diunduh dalam format terbaru (cache lama tetap memicu unduh ulang). */
     fun isCached(cell: Cell): Boolean = File(cacheDir, cell.key + ".json").exists()
 
-    private fun download(cell: Cell): String? {
+    /** v1.21.1: ada cache format apa pun (jalan bisa digambar walau format lama / basi). */
+    fun hasAny(cell: Cell): Boolean = offline?.find(cell) != null || isCached(cell) || cell.oldKeys.any { File(cacheDir, "$it.json").exists() }
+
+    /** v1.21.1: cache format terbaru & belum basi. */
+    fun isFresh(cell: Cell, nowMs: Long = System.currentTimeMillis()): Boolean {
+        if (offline?.find(cell) != null) return true   // wilayah offline: tidak pernah diunduh
+        val f = File(cacheDir, cell.key + ".json")
+        return f.exists() && nowMs - f.lastModified() < CACHE_TTL_MS
+    }
+
+    /** Hasil unduh: [body] null = gagal; [code] HTTP (0 = tidak sampai server); [error] jenis galat (tanpa URL/isi). */
+    class FetchResult(
+        val body: String?, val code: Int, val error: String?, val ms: Long,
+        /** Server yang terakhir dicoba (label pendek) & berapa server gagal sebelumnya. */
+        val server: String = "", val fallbacks: Int = 0
+    )
+
+    /** v1.21.1: unduh satu sel & simpan ke cache (tanpa membangun data). Respon yang tidak bisa diurai tidak disimpan. */
+    fun fetch(cell: Cell): FetchResult {
+        val r = download(cell)
+        val body = r.body ?: return r
+        return try {
+            parseCell(body)
+            save(cell, body)
+            r
+        } catch (e: Exception) {
+            Log.w(TAG, "respon Overpass tidak valid: $e")
+            FetchResult(null, r.code, "${r.server} respon tidak valid", r.ms, r.server, r.fallbacks)
+        }
+    }
+
+    private fun download(cell: Cell): FetchResult {
         val bbox = String.format(Locale.US, "%.4f,%.4f,%.4f,%.4f", cell.south, cell.west, cell.north, cell.east)
         val q = "[out:json][timeout:25];(way[\"highway\"~\"$HIGHWAY_RE\"]($bbox);" +
             "node[\"highway\"=\"speed_camera\"]($bbox);node[\"barrier\"=\"toll_booth\"]($bbox);" +
@@ -81,9 +124,34 @@ class OverpassClient(private val cacheDir: File) {
             // rest area & sekolah: hanya titik pusat (poligon besar tidak masuk cache)
             "nwr[\"highway\"~\"^(rest_area|services)$\"]($bbox);out center;" +
             "nwr[\"amenity\"=\"school\"]($bbox);out center;"
+        // v1.21.1: server utama dulu (atau yang terakhir berhasil); gagal → server cadangan berikutnya.
+        // 400 = kueri salah → tidak diulang ke server lain.
+        val t0 = System.currentTimeMillis()
+        val start = preferred
+        var last: FetchResult? = null
+        for (k in ENDPOINTS.indices) {
+            val idx = (start + k) % ENDPOINTS.size
+            val r = post(ENDPOINTS[idx], q, cell)
+            val bad = r.body?.let { badResponse(it) }
+            if (r.body != null && bad == null) {
+                preferred = idx
+                return FetchResult(r.body, r.code, null, System.currentTimeMillis() - t0, SERVER_LABELS[idx], k)
+            }
+            last = FetchResult(null, r.code, "${SERVER_LABELS[idx]} ${bad ?: r.error}", System.currentTimeMillis() - t0, SERVER_LABELS[idx], k)
+            if (r.code == 400) break
+        }
+        // semua gagal → coba server utama dulu lagi lain kali
+        preferred = 0
+        return last!!
+    }
+
+    @Volatile private var preferred = 0
+
+    private fun post(endpoint: String, q: String, cell: Cell): FetchResult {
         var conn: HttpURLConnection? = null
+        val t0 = System.currentTimeMillis()
         return try {
-            conn = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
+            conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 10_000
                 readTimeout = 30_000
@@ -92,13 +160,14 @@ class OverpassClient(private val cacheDir: File) {
                 setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
             }
             conn.outputStream.use { it.write(("data=" + URLEncoder.encode(q, "UTF-8")).toByteArray()) }
-            if (conn.responseCode != 200) {
-                Log.w(TAG, "Overpass HTTP ${conn.responseCode} untuk ${cell.key}")
-                null
-            } else conn.inputStream.bufferedReader().use { it.readText() }
+            val code = conn.responseCode
+            if (code != 200) {
+                Log.w(TAG, "Overpass HTTP $code untuk ${cell.key} ($endpoint)")
+                FetchResult(null, code, "HTTP $code", System.currentTimeMillis() - t0)
+            } else FetchResult(conn.inputStream.bufferedReader().use { it.readText() }, code, null, System.currentTimeMillis() - t0)
         } catch (e: Exception) {
-            Log.w(TAG, "unduh ${cell.key} gagal: ${e.javaClass.simpleName}")
-            null
+            Log.w(TAG, "unduh ${cell.key} gagal: ${e.javaClass.simpleName} ($endpoint)")
+            FetchResult(null, 0, e.javaClass.simpleName, System.currentTimeMillis() - t0)
         } finally {
             conn?.disconnect()
         }
@@ -108,8 +177,36 @@ class OverpassClient(private val cacheDir: File) {
         private const val TAG = "OverpassClient"
         const val CELL_DEG = 0.01
         private const val CACHE_TTL_MS = 30L * 24 * 3600 * 1000
-        private const val ENDPOINT = "https://overpass-api.de/api/interpreter"
-        private const val USER_AGENT = "CustomAdasApp/0.9 (DIY head unit ADAS)"
+        /**
+         * v1.21.1: server utama + cadangan (disetujui pemilik 2026-12-14). Isi permintaan sama (bbox sel 0,01°,
+         * User-Agent generik); cadangan hanya dipakai bila server sebelumnya gagal.
+         */
+        val ENDPOINTS = arrayOf(
+            "https://overpass-api.de/api/interpreter",
+            "https://overpass.openstreetmap.fr/api/interpreter",
+            "https://overpass.private.coffee/api/interpreter",
+            "https://overpass.kumi.systems/api/interpreter"
+        )
+        val SERVER_LABELS = arrayOf("de", "fr", "coffee", "kumi")
+
+        /**
+         * v1.21.1: respon HTTP 200 yang sebenarnya galat → alasan, null = baik. Server bisa mengirim halaman HTML
+         * "runtime error" dengan kode 200 (cadangan, 14 Des), dan Overpass yang kehabisan waktu mengirim JSON SEBAGIAN
+         * dengan "remark": "runtime error…" — dulu ikut disimpan 30 hari sebagai sel lengkap.
+         */
+        fun badResponse(body: String): String? {
+            val head = body.trimStart()
+            if (!head.startsWith("{")) return "respon bukan JSON"
+            val i = body.indexOf("\"remark\"")
+            if (i >= 0) {
+                val tail = body.substring(i, minOf(body.length, i + 200))
+                if (tail.contains("runtime error") || tail.contains("timed out") || tail.contains("out of memory")) return "respon terpotong (remark)"
+            }
+            if (!body.contains("\"elements\"")) return "respon tanpa elements"
+            return null
+        }
+        // v1.21.1: UA lama "CustomAdasApp/0.9 …" ditolak (403) server cadangan; tetap generik, tanpa identitas pengguna
+        private const val USER_AGENT = "Lajur/1.21 (open-source ADAS app)"
         const val HIGHWAY_RE =
             "^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway|" +
                 "motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"

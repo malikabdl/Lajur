@@ -64,16 +64,53 @@ class DistanceEstimator(private val projector: GroundProjector) {
         val realW = realWidthM(classId)
         val sizeZ = if (wPx > 2f && realW > 0f) focalPx * realW / wPx * scale else -1f
 
+        // v1.21: bobot proyeksi tanah turun MULUS dengan jarak (0,7 sampai 15 m → 0 di 45 m). Dulu ≥ 60 m memakai tanah
+        // saja dan di atas horizon langsung ukuran → bawah kotak di dekat horizon membuat jarak melompat 2× antar frame
+        // (12 Des: 15 → 27 m, 68 → 13 m dengan kotak yang sama; 577 objek > 80 m). Di dekat horizon gy → ∞ sehingga
+        // bobotnya sudah 0 sebelum proyeksi gagal → tidak ada lompatan.
+        val wg = if (groundOk) GROUND_W * ((GROUND_FADE_END_M - gy) / (GROUND_FADE_END_M - GROUND_FADE_START_M)).coerceIn(0f, 1f) else 0f
         val z = when {
-            groundOk && sizeZ > 0f && gy < 60f -> 0.7f * gy + 0.3f * sizeZ
+            sizeZ > 0f && groundOk -> wg * gy + (1f - wg) * sizeZ
             groundOk -> gy
             sizeZ > 0f -> sizeZ
             else -> return -1f
         }
         // Lateral: dari arah sinar pusat bbox pada jarak z
-        lastX = if (groundOk) gx * (z / gy) else ((cxN - 0.5f) * frameW / focalPx) * z
+        val side = sideLateral(classId, left, right, bottom, z)
+        lastX = if (!side.isNaN()) side else if (groundOk) gx * (z / gy) else ((cxN - 0.5f) * frameW / focalPx) * z
         lastY = z
         return z
+    }
+
+    /**
+     * v1.21: posisi lateral kendaraan yang seluruh kotaknya di satu sisi (lawan arah / di lajur sebelah).
+     *
+     * Kotak kendaraan di samping memuat sisi bodinya yang memanjang ke belakang ke arah TENGAH gambar, sehingga pusat
+     * kotak tertarik ke tengah; makin dekat makin parah, dan saat tepi luar terpotong bingkai pusatnya makin bergeser.
+     * Uji jalan 12 Des: mobil lawan arah tampak 5,6 m → 1,7 m dari ego saat mendekat (menempel di 3D).
+     * - Tepi LUAR kotak = sudut depan-luar (muka terdekat, kedalaman z) → pusat = tepi luar ∓ setengah lebar.
+     * - Tepi luar terpotong bingkai → pakai tepi DALAM = sudut belakang-dalam (kedalaman z + panjang) ± setengah lebar.
+     * @return NaN bila tidak berlaku (bukan kendaraan, atau kotak melintasi tengah).
+     */
+    private fun sideLateral(classId: Int, left: Float, right: Float, bottom: Float, z: Float): Float {
+        if (classId !in 1..5) return Float.NaN
+        val halfW = realWidthM(classId) / 2f
+        val len = REAL_LENGTH_M[classId]
+        return when {
+            left > 0.5f ->
+                if (right < 1f - EDGE_CLIP) rayX(right, bottom, z) - halfW
+                else rayX(left, bottom, z + len) + halfW
+            right < 0.5f ->
+                if (left > EDGE_CLIP) rayX(left, bottom, z) + halfW
+                else rayX(right, bottom, z + len) - halfW
+            else -> Float.NaN
+        }
+    }
+
+    /** Lateral (m) sinar kolom [u] pada kedalaman [depth]; arah dari proyeksi tanah (ikut distorsi) bila bisa. */
+    private fun rayX(u: Float, v: Float, depth: Float): Float {
+        if (projector.normToGround(u, v, tmp) && tmp[1] > 0.5f) return tmp[0] * (depth / tmp[1])
+        return ((u - 0.5f) * frameW / focalPx) * depth
     }
 
     companion object {
@@ -92,6 +129,16 @@ class DistanceEstimator(private val projector: GroundProjector) {
             0.35f, // 6 traffic_light
             0.75f  // 7 stop_sign
         )
+
+        private const val GROUND_W = 0.7f
+        private const val GROUND_FADE_START_M = 15f
+        private const val GROUND_FADE_END_M = 45f
+
+        /** Tepi kotak sejauh ini dari tepi bingkai = terpotong. */
+        private const val EDGE_CLIP = 0.01f
+
+        /** Panjang fisik tipikal (m) per kelas — untuk sudut belakang kendaraan di samping. */
+        private val REAL_LENGTH_M = floatArrayOf(0.5f, 4.2f, 7f, 10f, 1.9f, 1.7f, 0.35f, 0.1f)
 
         fun realWidthM(classId: Int): Float =
             if (classId in REAL_WIDTH_M.indices) REAL_WIDTH_M[classId] else 0f

@@ -28,13 +28,13 @@
   <a href="#-faq">FAQ</a>
 </p>
 
-![Version](https://img.shields.io/badge/version-1.20.2-9aa8ff?style=flat-square&labelColor=141824)
+![Version](https://img.shields.io/badge/version-1.21.0-9aa8ff?style=flat-square&labelColor=141824)
 ![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white&labelColor=141824)
 ![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-ebbf86?style=flat-square&labelColor=141824)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white&labelColor=141824)
 ![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white&labelColor=141824)
 ![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white&labelColor=141824)
-![Tests](https://img.shields.io/badge/unit%20tests-332%20passing-3ddc84?style=flat-square&labelColor=141824)
+![Tests](https://img.shields.io/badge/unit%20tests-395%20passing-3ddc84?style=flat-square&labelColor=141824)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-2563eb?style=flat-square&labelColor=141824)
 
 </div>
@@ -311,6 +311,7 @@ perception and rendering. Contracts and per-version engineering notes live in [`
 | `verify_jni_contract.py` | Check JNI signatures against the native libraries |
 | `probe.py` · `setup_vendor.py` · `license_from_device.py` | Read-only device check and support tier · install vendor files from your device or APK · copy the ADAS license from the stock app without showing it |
 | `gen_device_table.py` | Rebuild the supported-devices tables from `devices/*/device.json` |
+| `offline_map/OfflineMapBuilder.java` | OSM extract (`.osm.pbf` + `.poly`, e.g. Geofabrik Java) → offline road map `.ljmap`; copy it to `/sdcard/CustomAdas/maps/` and roads inside that area are never requested online |
 
 ## 🔒 Privacy
 
@@ -318,11 +319,11 @@ Camera frames never leave the head unit. The only outbound requests:
 
 | Service | Sends | When | Off switch |
 |---|---|---|---|
-| OSM map tiles, or CARTO tiles if you enter your own key · Overpass (roads) | Map area around the car | Fetching maps | Settings → OSM map |
+| OSM map tiles, or CARTO tiles if you enter your own key · Overpass (roads; overpass-api.de, falling back to overpass.openstreetmap.fr / overpass.private.coffee / overpass.kumi.systems if it fails) | Map area around the car | Fetching maps | Settings → OSM map |
 | Nominatim / OSRM | Search text, start, destination | Searching / routing | Don't navigate |
 | Open-Meteo | Coordinates rounded to ±11 km | ≤ every 10 min | Settings → Internet weather |
 
-No accounts, generic User-Agent. Trips, incidents, and recordings are stored on the device only.
+Roads inside an offline map (`/sdcard/CustomAdas/maps/*.ljmap`) are read from the file and never requested from Overpass. No accounts, generic User-Agent. Trips, incidents, and recordings are stored on the device only.
 
 <p align="right"><a href="#top">back to top ↑</a></p>
 

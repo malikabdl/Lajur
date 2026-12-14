@@ -24,6 +24,8 @@ data class Calibration(
     val laneWidthM: Float = 3.5f,
     /** Lebar kendaraan sendiri (m). Default F-Vision: 1.6 */
     val vehicleWidthM: Float = 1.6f,
+    /** v1.21: garis kap (0..1 dari atas): deteksi di bawahnya = kap/dasbor sendiri; 1 = tidak diatur. */
+    val hoodY: Float = 1.0f,
     /** Faktor koreksi jarak hasil langkah-3 kalibrasi (jarak asli / jarak estimasi). */
     val distanceScale: Float = 1.0f,
     /**
@@ -88,6 +90,7 @@ class CalibrationManager(context: Context) {
             .putFloat(K_LAT, calibration.lateralOffsetM)
             .putFloat(K_LANE, calibration.laneWidthM)
             .putFloat(K_VW, calibration.vehicleWidthM)
+            .putFloat(K_HOOD, calibration.hoodY)
             .putFloat(K_DSCALE, calibration.distanceScale)
             .putFloat(K_K1, calibration.k1)
             .putFloat(K_K2, calibration.k2)
@@ -119,6 +122,7 @@ class CalibrationManager(context: Context) {
             lateralOffsetM = prefs.getFloat(K_LAT, d.lateralOffsetM),
             laneWidthM = prefs.getFloat(K_LANE, d.laneWidthM),
             vehicleWidthM = prefs.getFloat(K_VW, d.vehicleWidthM),
+            hoodY = prefs.getFloat(K_HOOD, d.hoodY),
             distanceScale = prefs.getFloat(K_DSCALE, d.distanceScale),
             k1 = prefs.getFloat(K_K1, d.k1),
             k2 = prefs.getFloat(K_K2, d.k2),
@@ -138,6 +142,7 @@ class CalibrationManager(context: Context) {
         private const val K_LAT = "lateral_offset_m"
         private const val K_LANE = "lane_width_m"
         private const val K_VW = "vehicle_width_m"
+        private const val K_HOOD = "hood_y"
         private const val K_DSCALE = "distance_scale"
         private const val K_DONE = "is_calibrated"
         private const val K_K1 = "dist_k1"

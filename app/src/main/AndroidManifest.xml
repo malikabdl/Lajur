@@ -81,7 +81,18 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="geo" />
             </intent-filter>
-            <!-- Dashcam F-Vision dicolok: sistem menawarkan app ini + "selalu gunakan" (izin USB permanen) -->
+        </activity>
+
+        <!-- Dashcam F-Vision dicolok: sistem menawarkan app ini + "selalu gunakan" (izin USB permanen).
+             v1.21.1: activity tanpa tampilan di task sendiri, supaya dashcam yang terdaftar ulang di USB tidak membawa
+             layar Lajur ke depan (lihat UsbAttachActivity). -->
+        <activity
+            android:name=".UsbAttachActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
             </intent-filter>

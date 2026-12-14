@@ -328,6 +328,15 @@ object ObjectShapes {
     fun roadsideX(x: Float, kerbHalf: Float): Float = roadsideX(x, kerbHalf, kerbHalf)
 
     /**
+     * v1.21: posisi gambar kendaraan lawan arah — tidak pernah masuk lajur ego. Batas = garis tengah 2 arah peta
+     * ([dividerX]) + setengah lebar kendaraan + 0,2 m; tanpa peta = setengah [laneWidthM] lajur ego + setengah lebar + 0,2 m.
+     */
+    fun oncomingX(x: Float, dividerX: Float, laneWidthM: Float, widthM: Float): Float {
+        val edge = if (dividerX.isNaN()) laneWidthM / 2f else dividerX
+        return maxOf(x, edge + widthM / 2f + 0.2f)
+    }
+
+    /**
      * Lampu lalu lintas. [active] = warna terbaca kamera (TrafficLightColor: 1 merah, 2 kuning, 3 hijau, 0 = tidak
      * diketahui): lampu itu memancar (warna > 1), dua lainnya redup; 0 = ketiganya setengah terang (perilaku lama).
      * [overhead] = tipe lengan: tiang di tepi kiri jalan ([kerbX]), lengan menjulur, rumah mendatar di [TL_ARM_Z]

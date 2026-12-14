@@ -15,6 +15,8 @@ import java.io.File
  *   CRITICAL > 75 °C : YOLO mati, ADAS vendor saja, render 10 FPS
  * Hysteresis [HYSTERESIS_C]: naik level langsung, turun hanya bila suhu < ambang − 2 °C
  * (tanpa ini level berkedip tiap 2 s saat suhu parkir ~55 °C).
+ * v1.21: level dihitung dari MEDIAN 5 sampel ([ThermalFilter], ±10 s), bukan maksimum sesaat; [rawC] = nilai sesaat.
+ * [sustainedHot] (CRITICAL, atau HOT ≥ [SUSTAINED_HOT_MS]) dipakai perekam dashcam & kejadian untuk jeda.
  */
 class ThermalMonitor(private val intervalMs: Long = 2000L) {
 
@@ -29,8 +31,19 @@ class ThermalMonitor(private val intervalMs: Long = 2000L) {
         fun onThermal(tempC: Float, level: Level)
     }
 
+    /** Suhu dihaluskan (median) — dasar [level]. */
     @Volatile var tempC: Float = Float.NaN
         private set
+    /** Maksimum sesaat semua zona (untuk log). */
+    @Volatile var rawC: Float = Float.NaN
+        private set
+    private val filter = ThermalFilter()
+    @Volatile private var hotSinceMs = -1L
+    /** CRITICAL, atau HOT yang bertahan ≥ [SUSTAINED_HOT_MS]: perekam boleh jeda. */
+    val sustainedHot: Boolean
+        get() = isSustainedHot(level, hotSinceMs, android.os.SystemClock.elapsedRealtime())
+    /** Dipanggil saat level berubah (untuk log file). */
+    @Volatile var onLevelChange: ((old: Level, new: Level, smoothC: Float, rawC: Float) -> Unit)? = null
     @Volatile var level: Level = Level.NORMAL
         private set
 
@@ -79,9 +92,16 @@ class ThermalMonitor(private val intervalMs: Long = 2000L) {
             val c = if (raw > 1000f) raw / 1000f else raw
             if (c in 0f..150f && (max.isNaN() || c > max)) max = c
         }
-        tempC = max
-        level = classify(max, level)
-        listener?.onThermal(max, level)
+        rawC = max
+        val smooth = filter.add(max)
+        tempC = smooth
+        val old = level
+        val nl = classify(smooth, old)
+        level = nl
+        val now = android.os.SystemClock.elapsedRealtime()
+        hotSinceMs = if (nl.ordinal >= Level.HOT.ordinal) (if (hotSinceMs < 0L) now else hotSinceMs) else -1L
+        if (nl != old) onLevelChange?.invoke(old, nl, smooth, max)
+        listener?.onThermal(smooth, nl)
     }
 
     companion object {
@@ -89,6 +109,10 @@ class ThermalMonitor(private val intervalMs: Long = 2000L) {
         const val ALERT_C = 55f
 
         const val HYSTERESIS_C = 2f
+        const val SUSTAINED_HOT_MS = 30_000L
+
+        fun isSustainedHot(level: Level, hotSinceMs: Long, nowMs: Long): Boolean =
+            level == Level.CRITICAL || (level == Level.HOT && hotSinceMs >= 0L && nowMs - hotSinceMs >= SUSTAINED_HOT_MS)
 
         fun classify(c: Float): Level = when {
             c.isNaN() -> Level.NORMAL

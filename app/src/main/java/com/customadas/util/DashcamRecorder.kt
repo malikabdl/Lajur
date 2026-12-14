@@ -20,10 +20,66 @@ import java.util.Locale
 object DashcamRetention {
     data class ClipEntry(val name: String, val bytes: Long)
 
+    /** v1.21: segmen dengan frame kurang dari ini (< 1 s pada 15 fps) dibuang saat ditutup. */
+    const val MIN_SEGMENT_FRAMES = 15
+
+    fun keepSegment(frames: Int): Boolean = frames >= MIN_SEGMENT_FRAMES
+
+    /** Jumlah digit nomor urut di depan nama klip (`00000042-20261212_093810.mp4`). */
+    const val SEQ_DIGITS = 8
+
+    /**
+     * v1.20.5: nomor urut klip dari namanya, atau −1 untuk nama lama `yyyyMMdd_HHmmss.mp4` (tanpa nomor → dianggap
+     * paling tua). Urutan kuota memakai nomor ini, BUKAN tanggal: head unit sering menyala dengan jam belum sinkron,
+     * sehingga klip baru bisa bernama tanggal lebih tua lalu terhapus duluan.
+     */
+    fun seqOf(name: String): Long {
+        if (name.length <= SEQ_DIGITS || name[SEQ_DIGITS] != '-') return -1L
+        for (i in 0 until SEQ_DIGITS) if (name[i] !in '0'..'9') return -1L
+        return name.substring(0, SEQ_DIGITS).toLong()
+    }
+
+    /** Nomor urut berikutnya = terbesar yang ada + 1 (0 bila belum ada klip bernomor). */
+    fun nextSeq(names: Iterable<String>): Long = (names.maxOfOrNull { seqOf(it) } ?: -1L).coerceAtLeast(-1L) + 1L
+
+    fun clipName(seq: Long, stamp: String): String =
+        String.format(Locale.US, "%0${SEQ_DIGITS}d-%s.mp4", seq, stamp)
+
+    /** Bagian tanggal nama klip (tanpa nomor urut & `.mp4`) untuk judul galeri. */
+    fun dateStamp(name: String): String {
+        val base = name.removeSuffix(".mp4")
+        return if (seqOf(name) >= 0) base.substring(SEQ_DIGITS + 1) else base
+    }
+
+    /** Dua rentang waktu [aStart, aEnd) dan [bStart, bEnd) beririsan. */
+    fun overlaps(aStart: Long, aEnd: Long, bStart: Long, bEnd: Long): Boolean = aStart < bEnd && bStart < aEnd
+
+    private val ORDER = compareBy<ClipEntry>({ seqOf(it.name) }, { it.name })
+
+    /** Nama file nomor urut di dalam folder kejadian (nama folder tetap `yyyyMMdd_HHmmss_alasan`). */
+    const val SEQ_FILE = "seq.txt"
+
+    /**
+     * v1.20.6: urutan galeri tahan jam salah — item bernomor (loop & kejadian berbagi satu penghitung) terbaru di atas,
+     * lalu item lama tanpa nomor menurut waktu file. Kejadian mendapat nomor saat mulai direkam, jadi tampil tepat di
+     * atas klip loop yang memuatnya.
+     */
+    val GALLERY_ORDER: Comparator<DashcamClip> = Comparator { a, b ->
+        when {
+            a.seq >= 0 && b.seq >= 0 -> b.seq.compareTo(a.seq)
+            a.seq >= 0 -> -1
+            b.seq >= 0 -> 1
+            else -> b.modifiedMs.compareTo(a.modifiedMs)
+        }
+    }
+
+    /** Nomor urut dari isi `seq.txt`, −1 bila tidak ada / rusak. */
+    fun parseSeq(text: String?): Long = text?.trim()?.toLongOrNull()?.takeIf { it >= 0 } ?: -1L
+
     fun toDelete(entries: List<ClipEntry>, maxBytes: Long, reserveBytes: Long = 32L * 1024 * 1024): List<String> {
         if (entries.size <= 1) return emptyList()
         val limit = (maxBytes - reserveBytes).coerceAtLeast(0L)
-        val sorted = entries.sortedBy { it.name }
+        val sorted = entries.sortedWith(ORDER)
         var total = sorted.sumOf { it.bytes }
         val out = ArrayList<String>()
         // Sisakan minimal 1 klip terbaru
@@ -53,8 +109,40 @@ data class DashcamClip(
     val dirFile: File,
     val sizeBytes: Long,
     val modifiedMs: Long,
-    val tag: String = ""
+    val tag: String = "",
+    /** v1.20.5: terkunci = tidak dihapus kuota loop / retensi kejadian. */
+    val locked: Boolean = false,
+    /** v1.20.6: nomor urut rekaman (−1 = klip lama tanpa nomor). */
+    val seq: Long = -1L
 )
+
+/**
+ * v1.20.6: penghitung nomor urut bersama loop dashcam & kejadian (tahan jam salah). Dimulai dari nomor terbesar yang
+ * ada di `dashcam/`, `dashcam/locked/` dan `seq.txt` folder kejadian, lalu naik di memori.
+ */
+object ClipSeq {
+    private var next = -1L
+
+    @Synchronized
+    fun take(loopRoot: File = DashcamRecorder.defaultRoot(), eventRoot: File = EventRecorder.defaultRoot()): Long {
+        if (next < 0) next = scan(loopRoot, eventRoot)
+        return next++
+    }
+
+    fun scan(loopRoot: File, eventRoot: File): Long {
+        val names = ArrayList<String>()
+        loopRoot.list()?.let { names.addAll(it) }
+        DashcamRecorder.lockedRoot(loopRoot).list()?.let { names.addAll(it) }
+        var best = DashcamRetention.nextSeq(names)
+        eventRoot.listFiles { f -> f.isDirectory }?.forEach { d -> best = maxOf(best, readEventSeq(d) + 1) }
+        return best
+    }
+
+    fun readEventSeq(dir: File): Long = try {
+        val f = File(dir, DashcamRetention.SEQ_FILE)
+        if (f.isFile) DashcamRetention.parseSeq(f.readText()) else -1L
+    } catch (_: Exception) { -1L }
+}
 
 /**
  * v1.20: Perekam Dashcam Loop MP4 (klip 1 menit berputar otomatis, kuota bawaan maks 5 GB).
@@ -78,10 +166,29 @@ class DashcamRecorder(
         private set
     @Volatile var lastError = ""
         private set
+    /** v1.20.5: klip loop yang dikunci otomatis karena memuat kejadian (sejak proses mulai). */
+    @Volatile var clipsLocked = 0
+        private set
 
     private val frame = ByteArray(FrameRingBuffer.I420_1280x720)
     @Volatile private var running = false
     private var thread: Thread? = null
+
+    // v1.20.5: rentang waktu kejadian (elapsedRealtime) yang segmennya harus dikunci; ditulis main thread, dibaca thread perekam.
+    @Volatile private var protectFromMs = -1L
+    @Volatile private var protectToMs = -1L
+
+    /**
+     * Kejadian terjadi sekarang (FCW kritis, rem mendadak, tombol Simpan kejadian): segmen loop yang memuat
+     * −[EventRecorder.PRE_S] … +[EventRecorder.POST_MAX_S] detik di sekitar saat ini dipindah ke `locked/`,
+     * sehingga kuota tidak menghapusnya. Aman dipanggil dari thread mana pun.
+     */
+    fun protectEvent(nowMs: Long = SystemClock.elapsedRealtime()) {
+        val from = nowMs - EventRecorder.PRE_S * 1000L
+        val to = nowMs + EventRecorder.POST_MAX_S * 1000L
+        // Kejadian berdekatan → perpanjang rentang yang masih berlaku.
+        if (protectToMs > from) protectToMs = maxOf(protectToMs, to) else { protectFromMs = from; protectToMs = to }
+    }
 
     fun start() {
         if (running) return
@@ -102,32 +209,78 @@ class DashcamRecorder(
         cleanTempFiles()
         var session: Mp4ClipEncoder.Session? = null
         var segStartMs = 0L
+        var segFile: File? = null
         var lastSeq = -1L
+        var pauseStartMs = -1L
+        var closeWhy = ""
+        // Segmen terakhir yang sudah ditutup (kejadian bisa jatuh di awal segmen baru; pra-kejadian ada di segmen lama).
+        var prevFile: File? = null
+        var prevStartMs = 0L
+        var prevEndMs = 0L
+
+        fun protectedSpan(start: Long, end: Long): Boolean {
+            val to = protectToMs
+            return to > 0L && DashcamRetention.overlaps(start, end, protectFromMs, to)
+        }
 
         fun closeSegment() {
             val s = session ?: return
             session = null
             recording = false
-            if (s.finish()) {
+            val f = segFile
+            segFile = null
+            val frames = s.frames
+            val why = closeWhy.ifEmpty { "60s" }
+            closeWhy = ""
+            val finished = s.finish()
+            // v1.21: potongan < 1 s (mis. 1 frame) bukan klip berguna → buang
+            if (finished && !DashcamRetention.keepSegment(frames)) {
+                f?.delete()
+                Log.i(TAG, "segmen terlalu pendek dibuang ($frames frame)")
+                FileLog.i("DASHCAM", "segmen dibuang ($frames frame) $why")
+                return
+            }
+            if (finished) {
+                FileLog.i("DASHCAM", "tutup ${f?.name} frames=$frames $why")
                 clipsSaved++
+                val end = SystemClock.elapsedRealtime()
+                if (f != null && protectedSpan(segStartMs, end) && autoLock(f)) {
+                    prevFile = null
+                } else {
+                    prevFile = f; prevStartMs = segStartMs; prevEndMs = end
+                }
                 enforceQuota()
             }
         }
 
         try {
             while (running) {
+              try {
                 val t0 = SystemClock.elapsedRealtime()
+                val pf = prevFile
+                if (pf != null && protectedSpan(prevStartMs, prevEndMs)) {
+                    autoLock(pf)
+                    prevFile = null
+                }
                 if (!enabled || paused()) {
-                    closeSegment()
+                    // v1.21: jeda singkat (< SHORT_PAUSE_MS) tidak memotong klip — encoder tetap terbuka
+                    if (pauseStartMs < 0L) pauseStartMs = t0
+                    if (!enabled || t0 - pauseStartMs >= SHORT_PAUSE_MS || (session != null && t0 - segStartMs >= SEGMENT_MS)) {
+                        if (session != null) closeWhy = if (!enabled) "mati" else "jeda"
+                        closeSegment()
+                    }
                     Thread.sleep(500L)
                     continue
                 }
-                val seq = ring.copyLatest(frame)
-                if (seq < 0 || seq == lastSeq) {
+                pauseStartMs = -1L
+                // v1.21: tunggu frame baru (dulu tidur PERIOD_MS penuh → beat dengan kamera 15 fps → ±9,7 fps)
+                if (ring.latestSequence() <= lastSeq) {
                     if (session != null && t0 - segStartMs >= SEGMENT_MS) closeSegment()
-                    Thread.sleep(PERIOD_MS)
+                    ring.awaitNewer(lastSeq, PERIOD_MS * 2)
                     continue
                 }
+                val seq = ring.copyLatest(frame)
+                if (seq < 0 || seq == lastSeq) { Thread.sleep(PERIOD_MS); continue }
                 lastSeq = seq
 
                 if (session == null) {
@@ -137,8 +290,8 @@ class DashcamRecorder(
                         Thread.sleep(2000L)
                         continue
                     }
-                    val name = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".mp4"
-                    val out = File(rootDir, name)
+                    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                    val out = File(rootDir, DashcamRetention.clipName(ClipSeq.take(rootDir), stamp))
                     session = Mp4ClipEncoder.Session.open(out, W, H, FPS, Mp4ClipEncoder.DEFAULT_BITRATE)
                     if (session == null) {
                         lastError = tr("Hardware H.264 encoder unavailable", "Encoder H.264 perangkat tidak tersedia")
@@ -147,6 +300,7 @@ class DashcamRecorder(
                     }
                     lastError = ""
                     segStartMs = t0
+                    segFile = out
                     recording = true
                 }
 
@@ -158,8 +312,20 @@ class DashcamRecorder(
                     closeSegment()
                 }
 
-                val wait = PERIOD_MS - (SystemClock.elapsedRealtime() - t0)
+                val wait = MIN_INTERVAL_MS - (SystemClock.elapsedRealtime() - t0)
                 if (wait > 0L) Thread.sleep(wait)
+              } catch (e: InterruptedException) {
+                throw e
+              } catch (e: Exception) {
+                // Galat encoder/muxer/IO di tengah jalan (mis. MediaCodec.CodecException): tutup segmen ini
+                // (finish() menyimpan yang sudah tertulis atau membuang .tmp), lalu coba lagi — jangan matikan thread.
+                lastError = e.message ?: e.javaClass.simpleName
+                Log.w(TAG, "segmen dashcam gagal, mulai ulang: $e")
+                FileLog.i("DASHCAM", "galat encoder: $e")
+                closeWhy = "galat"
+                try { closeSegment() } catch (_: Exception) { session = null; recording = false }
+                Thread.sleep(RETRY_MS)
+              }
             }
         } catch (_: InterruptedException) {
         } catch (t: Throwable) {
@@ -168,6 +334,21 @@ class DashcamRecorder(
         } finally {
             closeSegment()
         }
+    }
+
+    /** Pindahkan klip yang memuat kejadian ke `locked/` (dibatasi [AUTO_LOCK_MAX_BYTES] agar memori tidak penuh). */
+    private fun autoLock(f: File): Boolean {
+        if (!f.isFile) return false
+        val dir = lockedRoot(rootDir)
+        val used = dir.listFiles { x -> x.isFile && x.name.endsWith(".mp4") }?.sumOf { it.length() } ?: 0L
+        if (used + f.length() > AUTO_LOCK_MAX_BYTES) {
+            Log.w(TAG, "kunci otomatis dilewati: folder terkunci sudah ${DashcamRetention.formatSize(used)}")
+            return false
+        }
+        dir.mkdirs()
+        val ok = f.renameTo(File(dir, f.name))
+        if (ok) { clipsLocked++; Log.i(TAG, "klip kejadian dikunci: ${f.name}") }
+        return ok
     }
 
     private fun cleanTempFiles() {
@@ -207,10 +388,42 @@ class DashcamRecorder(
         const val MIN_GB = 1
         const val MAX_GB = 10
         private const val PERIOD_MS = 1000L / FPS
+        /** Jarak minimum antarframe yang dimasukkan: sedikit di bawah periode kamera agar tidak ada frame terlewat. */
+        private const val MIN_INTERVAL_MS = PERIOD_MS - 8L
+        /** Jeda lebih singkat dari ini tidak menutup segmen. */
+        private const val SHORT_PAUSE_MS = 5_000L
         private const val MIN_FREE_BYTES = 500L * 1024 * 1024
+        private const val RETRY_MS = 2000L
+        /** Batas folder terkunci untuk kunci OTOMATIS (kunci manual di galeri tidak dibatasi). */
+        const val AUTO_LOCK_MAX_BYTES = 2L * 1024 * 1024 * 1024
+        /** Penanda di dalam folder kejadian: retensi "simpan N terbaru" melewatinya. */
+        const val LOCK_MARKER = ".locked"
 
         @Suppress("DEPRECATION")
         fun defaultRoot(): File = File(Environment.getExternalStorageDirectory(), "CustomAdas/dashcam")
+
+        /** Klip loop terkunci: di luar folder yang dipindai kuota. */
+        fun lockedRoot(root: File = defaultRoot()): File = File(root, "locked")
+
+        /**
+         * Kunci / buka kunci klip dari galeri (thread IO). Loop: pindah antara `dashcam/` ↔ `dashcam/locked/`
+         * (klip yang dibuka kuncinya kembali ikut kuota). Kejadian: tulis / hapus penanda [LOCK_MARKER].
+         */
+        fun setLocked(clip: DashcamClip, lock: Boolean, loopRoot: File = defaultRoot()): Boolean = try {
+            if (clip.isEvent) {
+                val marker = File(clip.dirFile, LOCK_MARKER)
+                if (lock) marker.isFile || marker.createNewFile() else !marker.exists() || marker.delete()
+            } else {
+                val src = clip.mp4File
+                val dstDir = if (lock) lockedRoot(loopRoot) else loopRoot
+                if (src == null || !src.isFile) false
+                else if (src.parentFile == dstDir) true
+                else { dstDir.mkdirs(); src.renameTo(File(dstDir, src.name)) }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "kunci klip gagal: $e")
+            false
+        }
 
         @Suppress("DEPRECATION")
         fun publicMoviesDir(): File = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Lajur")
@@ -222,19 +435,22 @@ class DashcamRecorder(
         /** Daftar seluruh klip Dashcam Loop + Kejadian (terbaru di atas). */
         fun listAllClips(loopRoot: File = defaultRoot(), eventRoot: File = EventRecorder.defaultRoot()): List<DashcamClip> {
             val out = ArrayList<DashcamClip>()
-            loopRoot.listFiles { f -> f.isFile && f.name.endsWith(".mp4") }?.forEach { f ->
-                val base = f.nameWithoutExtension
-                out.add(DashcamClip(
-                    id = "loop:${f.name}",
-                    title = formatClipDate(base),
-                    subtitle = "Loop 1 mnt · ${DashcamRetention.formatSize(f.length())}",
-                    isEvent = false,
-                    mp4File = f,
-                    dirFile = loopRoot,
-                    sizeBytes = f.length(),
-                    modifiedMs = f.lastModified(),
-                    tag = "MP4"
-                ))
+            for ((dir, isLocked) in listOf(loopRoot to false, lockedRoot(loopRoot) to true)) {
+                dir.listFiles { f -> f.isFile && f.name.endsWith(".mp4") }?.forEach { f ->
+                    out.add(DashcamClip(
+                        id = "loop:${f.name}",   // tetap sama saat dikunci/dibuka → pilihan galeri tidak hilang
+                        title = formatClipDate(DashcamRetention.dateStamp(f.name)),
+                        subtitle = tr("Loop 1 min", "Loop 1 mnt") + " · " + DashcamRetention.formatSize(f.length()),
+                        isEvent = false,
+                        mp4File = f,
+                        dirFile = dir,
+                        sizeBytes = f.length(),
+                        modifiedMs = f.lastModified(),
+                        tag = "MP4",
+                        locked = isLocked,
+                        seq = DashcamRetention.seqOf(f.name)
+                    ))
+                }
             }
             eventRoot.listFiles { f -> f.isDirectory }?.forEach { d ->
                 val mp4 = File(d, Mp4ClipEncoder.EVENT_CLIP_NAME).takeIf { it.isFile && it.length() > 1024L }
@@ -251,10 +467,12 @@ class DashcamRecorder(
                     dirFile = d,
                     sizeBytes = sz,
                     modifiedMs = mp4?.lastModified() ?: d.lastModified(),
-                    tag = if (mp4 != null) reason else "$reason · JPG"
+                    tag = if (mp4 != null) reason else "$reason · JPG",
+                    locked = File(d, LOCK_MARKER).exists(),
+                    seq = ClipSeq.readEventSeq(d)
                 ))
             }
-            out.sortByDescending { it.modifiedMs }
+            out.sortWith(DashcamRetention.GALLERY_ORDER)
             return out
         }
 

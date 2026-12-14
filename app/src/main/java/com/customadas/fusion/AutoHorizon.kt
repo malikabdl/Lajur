@@ -34,9 +34,65 @@ class AutoHorizon(private val width: Int = 1280, private val height: Int = 720) 
     private var head = 0
     private var count = 0
     private val fit = FloatArray(3)    // a, b, rms
+    // v1.21: jalur satu garis — cincin terpisah per sisi (kiri/kanan) agar yaw kamera saling menghapus
+    private val sideV = arrayOf(FloatArray(WINDOW_SIDE), FloatArray(WINDOW_SIDE))
+    private val sideHead = IntArray(2)
+    private val sideCount = IntArray(2)
+    @Volatile var acceptedSingle = 0
+        private set
 
     fun reset() {
         head = 0; count = 0; accepted = 0; estimate = null
+        sideHead[0] = 0; sideHead[1] = 0; sideCount[0] = 0; sideCount[1] = 0; acceptedSingle = 0
+    }
+
+    /**
+     * v1.21: sampel dari SATU garis lajur. Uji jalan 12 Des (kota, ≤ 55 km/h): ADAS vendor hanya memberi garis di 12 %
+     * frame, hampir selalu satu sisi (2 titik), dua sisi hanya 9 frame dan tidak pernah ≥ 40 km/h → jalur dua garis
+     * tidak pernah berjalan, padahal garis lajur di 3D melebar (horizon meleset).
+     *
+     * Garis lajur lurus melewati titik hilang; dengan asumsi titik hilang di kolom [uRef] (horizonX saat ini) maka
+     * horizon = baris garis pada kolom itu. Yaw kamera/mobil menggeser kolom titik hilang → galat baris BERLAWANAN
+     * tanda untuk garis kiri (kemiringan negatif) dan kanan → estimasi = rata-rata median KIRI dan median KANAN, hanya
+     * bila kedua sisi punya ≥ [MIN_SIDE_SAMPLES]. Jalur dua garis ([add]) tetap diutamakan bila cukup sampel.
+     */
+    fun addSingle(p: FloatArray, n: Int, isLeft: Boolean, speedKmh: Float, uRef: Float): Boolean {
+        if (speedKmh < MIN_SPEED_SINGLE_KMH || n < MIN_POINTS) return false
+        if (!fitLine(p, n)) return false
+        val a = fit[0]; val b = fit[1]
+        if (isLeft && a >= -MIN_SLOPE) return false
+        if (!isLeft && a <= MIN_SLOPE) return false
+        val y = (uRef * width - b) / a
+        if (y < height * 0.2f || y > height * 0.8f) return false
+        val s = if (isLeft) 0 else 1
+        sideV[s][sideHead[s]] = y / height
+        sideHead[s] = (sideHead[s] + 1) % WINDOW_SIDE
+        if (sideCount[s] < WINDOW_SIDE) sideCount[s]++
+        acceptedSingle++
+        if (acceptedSingle % PUBLISH_EVERY == 0 && count < MIN_SAMPLES &&
+            sideCount[0] >= MIN_SIDE_SAMPLES && sideCount[1] >= MIN_SIDE_SAMPLES) publishSingle(uRef)
+        return true
+    }
+
+    private fun publishSingle(uRef: Float) {
+        val mL = sideMedian(0); val madL = sideMad(0, mL)
+        val mR = sideMedian(1); val madR = sideMad(1, mR)
+        val mad = maxOf(madL, madR)
+        if (mad <= MAX_MAD_V_SINGLE) estimate = Estimate(uRef, (mL + mR) / 2f, sideCount[0] + sideCount[1], mad)
+    }
+
+    private fun sideMedian(s: Int): Float {
+        val c = sideCount[s]
+        System.arraycopy(sideV[s], 0, scratch, 0, c)
+        java.util.Arrays.sort(scratch, 0, c)
+        return scratch[c / 2]
+    }
+
+    private fun sideMad(s: Int, m: Float): Float {
+        val c = sideCount[s]
+        for (i in 0 until c) scratch[i] = abs(sideV[s][i] - m)
+        java.util.Arrays.sort(scratch, 0, c)
+        return scratch[c / 2]
     }
 
     /**
@@ -106,7 +162,12 @@ class AutoHorizon(private val width: Int = 1280, private val height: Int = 720) 
 
     companion object {
         const val MIN_SPEED_KMH = 40f
-        const val MIN_POINTS = 3
+        /** v1.21: 2 (dulu 3) — ADAS vendor memberi garis lajur sebagai 2 titik ujung. */
+        const val MIN_POINTS = 2
+        const val MIN_SPEED_SINGLE_KMH = 25f
+        const val WINDOW_SIDE = 151
+        const val MIN_SIDE_SAMPLES = 20
+        const val MAX_MAD_V_SINGLE = 0.02f
         const val MAX_FIT_RMS_PX = 3f
         const val MIN_SLOPE = 0.15f
         const val MIN_SPAN_Y_PX = 15.0

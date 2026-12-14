@@ -25,11 +25,15 @@ import java.util.concurrent.atomic.AtomicReference
 class AssistCenter(private val app: CustomAdasApplication) {
 
     val state = AtomicReference(AssistState())
-    val trips = TripStore(File(app.filesDir, "trips.jsonl"))
+    val trips = TripStore(
+        File(app.filesDir, "trips.jsonl"),
+        File(android.os.Environment.getExternalStorageDirectory(), "CustomAdas/trips.jsonl")
+    )
     val events = EventRecorder(
         app.pipeline.ring, { app.pipeline.egoSpeedKmh }, app.pipeline.latestWorld,
-        paused = { app.thermal.level.lowPoly || app.pipeline.replay.isRunning || app.pipeline.demoMode },
-        isDark = { com.customadas.util.NightBoostLut.shouldBoost(app.pipeline.frameLuma, !com.customadas.util.SunCalc.isDay(System.currentTimeMillis(), app.speed.lat, app.speed.lon)) }
+        paused = { app.thermal.sustainedHot || app.pipeline.replay.isRunning || app.pipeline.demoMode },
+        isDark = { com.customadas.util.NightBoostLut.shouldBoost(app.pipeline.frameLuma, !com.customadas.util.SunCalc.isDay(System.currentTimeMillis(), app.speed.lat, app.speed.lon)) },
+        fcwCause = { app.pipeline.fcwRule }
     )
 
     private val handler = Handler(Looper.getMainLooper())
@@ -37,6 +41,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
     private var voice: Voice? = null
     private var running = false
     private var n = 0
+    private var prevFcwLog = 0
 
     private val policy = AlertPolicy()
     private val limitTracker = SpeedLimitTracker()
@@ -54,6 +59,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
     // v1.11: peringatan titik OSM (indeks = FeatureKind)
     private val featAlerters = Array(FeatureKind.COUNT) { FeatureAlerts.alerter(it) }
     private val featDist = FloatArray(1)
+    private val sigDist = FloatArray(1)
     // v1.16: peringatan konteks ruas jalan OSM (turunan/tanjakan curam, jalan rusak, bundaran)
     private val roadMatcher = RoadLaneMatcher()
     private val roadCtxAlerter = RoadContextAlerter()
@@ -128,11 +134,12 @@ class AssistCenter(private val app: CustomAdasApplication) {
             if (n % 5 == 0) updateLimit(ego, now)
             if (n % 20 == 0 && sp.hasLocation) {
                 // jalan peta juga dibutuhkan saat app tidak tampil; unduh hanya bila peta diizinkan
-                app.mapRoads.update(sp.lat, sp.lon, allowDownload = prefs.mapEnabled && !app.thermal.level.lowPoly)
+                app.mapRoads.update(sp.lat, sp.lon, allowDownload = prefs.mapEnabled && !app.thermal.level.lowPoly, bearingDeg = sp.bearingDeg, speedKmh = sp.speedKmh)
             }
         } else limitTracker.reset()
         val limit = if (prefs.speedLimit) limitTracker.current else 0
         if (overspeed.update(ego, limit, prefs.speedTolerance, now) && prefs.alertSound && fcw == 0) {
+            logAlert("lewat-batas $limit km/h ego ${ego.toInt()}")
             sounder.chime()
             if (prefs.alertVoice) voice?.speak(AlertPhrases.speedLimit(limit))
         }
@@ -143,28 +150,39 @@ class AssistCenter(private val app: CustomAdasApplication) {
             val lo = if (li >= 0) w.objects[li] else null
             if (lead.update(ego, lo?.id ?: -1, lo?.distanceM ?: -1f, fcw, now)) {
                 if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(AlertPhrases.LEAD_DEPARTED) }
-                banner(AlertPhrases.LEAD_DEPARTED, AssistState.BANNER_LEAD, now, 4000L)
+                logAlert("mobil-depan-jalan"); banner(AlertPhrases.LEAD_DEPARTED, AssistState.BANNER_LEAD, now, 4000L)
                 leadFiredMs = now
             }
+        }
+
+        // ---- 3a'. v1.21: lampu lalu lintas OSM terdekat (2 Hz) — saksi kedua untuk deteksi kamera ----
+        if (n % 5 == 2) {
+            val fpSig = if (sp.hasLocation) app.mapRoads.features.get() else null
+            p.osmSignalM = if (fpSig == null) Float.NaN else OsmSignal.nearest(
+                fpSig[FeatureKind.SIGNAL],
+                RoadGeometry.eastM(sp.lon, fpSig.originLon, fpSig.originLat).toFloat(),
+                RoadGeometry.northM(sp.lat, fpSig.originLat).toFloat(),
+                sp.bearingDeg, sp.hasBearing && ego >= 5f, sigDist)
         }
 
         // ---- 3b. lampu lalu lintas (v1.9) ----
         if (prefs.greenLight || prefs.redLightWarning || prefs.longRedReminder) {
             val fresh = System.nanoTime() - p.lightNs < LIGHT_STALE_NS && !p.replay.isRunning
-            val color = if (fresh) p.lightColor else TrafficLightColor.NONE
+            // v1.21: bila peta ada tetapi OSM tidak mencatat lampu ≤ 100 m, warna kamera diabaikan (rambu/papan bukan lampu)
+            val color = if (fresh && OsmSignal.confirms(p.osmSignalM)) p.lightColor else TrafficLightColor.NONE
             when (lights.update(color, if (fresh) p.lightHeight else 0f, ego, prefs.redLightWarning, now, prefs.longRedReminder)) {
                 // v1.9.3: merah sudah ±60 s → nada pelan saja (tanpa suara), banner singkat
                 TrafficLightMonitor.Alert.LONG_RED -> if (fcw == 0) {
                     if (prefs.alertSound) sounder.soft()
-                    banner(AlertPhrases.LONG_RED, AssistState.BANNER_LIGHT, now, 4000L)
+                    logAlert("lampu-merah-lama"); banner(AlertPhrases.LONG_RED, AssistState.BANNER_LIGHT, now, 4000L)
                 }
                 TrafficLightMonitor.Alert.GREEN_GO -> if (prefs.greenLight && now - leadFiredMs > 5000L) {
                     if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(AlertPhrases.GREEN_LIGHT) }
-                    banner(AlertPhrases.GREEN_LIGHT, AssistState.BANNER_LIGHT, now, 4000L)
+                    logAlert("lampu-hijau"); banner(AlertPhrases.GREEN_LIGHT, AssistState.BANNER_LIGHT, now, 4000L)
                 }
                 TrafficLightMonitor.Alert.RED_AHEAD -> if (fcw == 0) {
                     if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(AlertPhrases.RED_LIGHT) }
-                    banner(AlertPhrases.RED_LIGHT, AssistState.BANNER_ENGINE, now, 3000L)
+                    logAlert("lampu-merah-depan"); banner(AlertPhrases.RED_LIGHT, AssistState.BANNER_ENGINE, now, 3000L)
                 }
                 TrafficLightMonitor.Alert.NONE -> Unit
             }
@@ -173,7 +191,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
         // ---- 3c. kamera kecepatan OSM (v1.9, 2 Hz) ----
         if (prefs.speedCameras && n % 5 == 2 && sp.hasLocation && sp.hasBearing && ego >= SpeedCameraAlerter.MIN_KMH) {
             if (!prefs.speedLimit && n % 20 == 2) {
-                app.mapRoads.update(sp.lat, sp.lon, allowDownload = prefs.mapEnabled && !app.thermal.level.lowPoly)
+                app.mapRoads.update(sp.lat, sp.lon, allowDownload = prefs.mapEnabled && !app.thermal.level.lowPoly, bearingDeg = sp.bearingDeg, speedKmh = sp.speedKmh)
             }
             val cams = app.mapRoads.cameras.get()
             if (cams != null && cams.count > 0) {
@@ -182,6 +200,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
                     RoadGeometry.northM(sp.lat, cams.originLat).toFloat(), sp.bearingDeg, camDist)
                 if (i >= 0 && cameraAlerter.update(cams.lat[i], cams.lon[i], camDist[0], ego, now) && fcw == 0) {
                     val text = AlertPhrases.speedCamera(camDist[0].toInt(), cams.maxKmh[i])
+                    logAlert("kamera-kecepatan ${camDist[0].toInt()} m")
                     if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(text) }
                     banner(text, AssistState.BANNER_CAMERA, now, 6000L)
                 }
@@ -191,7 +210,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
         // ---- 3c'. gerbang tol OSM (v1.10, 2 Hz) ----
         if (prefs.tollGates && n % 5 == 3 && sp.hasLocation && sp.hasBearing && ego >= TollGateAlerter.MIN_KMH) {
             if (!prefs.speedLimit && !prefs.speedCameras && n % 20 == 3) {
-                app.mapRoads.update(sp.lat, sp.lon, allowDownload = prefs.mapEnabled && !app.thermal.level.lowPoly)
+                app.mapRoads.update(sp.lat, sp.lon, allowDownload = prefs.mapEnabled && !app.thermal.level.lowPoly, bearingDeg = sp.bearingDeg, speedKmh = sp.speedKmh)
             }
             val t = app.mapRoads.tolls.get()
             if (t != null && t.count > 0) {
@@ -200,6 +219,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
                     RoadGeometry.northM(sp.lat, t.originLat).toFloat(), sp.bearingDeg, tollDist)
                 if (i >= 0 && tollAlerter.update(t.lat[i], t.lon[i], tollDist[0], ego, now) && fcw == 0) {
                     val text = AlertPhrases.tollGate(tollDist[0].toInt(), t.name[i])
+                    logAlert("gerbang-tol ${tollDist[0].toInt()} m")
                     if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(text) }
                     banner(text, AssistState.BANNER_CAMERA, now, 6000L)
                 }
@@ -211,7 +231,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
             val wanted = prefs.railAlerts || prefs.signalAhead || prefs.restAreaAlerts || prefs.bumpAlerts || prefs.exitAlerts ||
                 prefs.schoolZoneAlerts || prefs.hazardAlerts
             if (wanted && !prefs.speedLimit && !prefs.speedCameras && !prefs.tollGates && n % 20 == 4) {
-                app.mapRoads.update(sp.lat, sp.lon, allowDownload = prefs.mapEnabled && !app.thermal.level.lowPoly)
+                app.mapRoads.update(sp.lat, sp.lon, allowDownload = prefs.mapEnabled && !app.thermal.level.lowPoly, bearingDeg = sp.bearingDeg, speedKmh = sp.speedKmh)
             }
             val fp = if (wanted) app.mapRoads.features.get() else null
             if (fp != null) {
@@ -232,6 +252,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
                     val i = FeatureAlerts.ahead(kind, kp, x, y, sp.bearingDeg, featDist)
                     if (i < 0 || !featAlerters[kind].update(kp.lat[i], kp.lon[i], featDist[0], ego, now) || fcw != 0) continue
                     val d = featDist[0].toInt()
+                    logAlert("${FEATURE_TAG[kind]} $d m")
                     val text = when (kind) {
                         FeatureKind.RAIL -> AlertPhrases.railCrossing(d)
                         FeatureKind.SIGNAL -> AlertPhrases.signalAhead(d)
@@ -304,6 +325,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
                         else -> null
                     }
                     if (text != null) {
+                        logAlert("ruas-$kind")
                         if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(text) }
                         banner(text, AssistState.BANNER_CAMERA, now, 5000L)
                     }
@@ -326,7 +348,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
             }
             if (text != null && fcw == 0) {
                 if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(text) }
-                banner(text, AssistState.BANNER_ENGINE, now, 8000L)
+                logAlert("mesin"); banner(text, AssistState.BANNER_ENGINE, now, 8000L)
             }
         }
 
@@ -337,6 +359,15 @@ class AssistCenter(private val app: CustomAdasApplication) {
         val fresh = p.demoMode || sp.source == "OBD" || sp.source == "GPS"
         val reason = if (manualPending) { manualPending = false; EventTrigger.Reason.MANUAL }
             else trigger.update(ego, fresh, fcw, now)
+        // v1.20.5: klip dashcam loop yang memuat kejadian dikunci (tidak ikut terhapus kuota), juga bila rekam kejadian mati.
+        if (fcw >= 2 && prevFcwLog < 2) {
+            val r = app.pipeline.fcwRule
+            com.customadas.util.FileLog.i("FCW", String.format(java.util.Locale.US, "kritis alasan=%s kelas=%d d=%.1f rv=%.1f x=%.2f ego=%.1f",
+                com.customadas.fusion.FcwRule.reasonTag(r.reason), r.objClass, r.objDist, r.objRelKmh, r.objX, ego))
+        }
+        prevFcwLog = fcw
+        if (reason != null) com.customadas.util.FileLog.i("EVENT", reason.tag)
+        if (reason != null) app.dashcam.protectEvent()
         if (reason != null && prefs.eventRec) {
             val wasRecording = events.recording
             events.trigger(reason.tag)
@@ -349,7 +380,7 @@ class AssistCenter(private val app: CustomAdasApplication) {
         if (rest != FatigueMonitor.Alert.NONE && prefs.restReminder) {
             val text = if (rest == FatigueMonitor.Alert.TIME) AlertPhrases.restTime(fatigue.drivingMs) else AlertPhrases.REST_LDW
             if (prefs.alertSound) { sounder.chime(); if (prefs.alertVoice) voice?.speak(text) }
-            banner(text, AssistState.BANNER_REST, now, 8000L)
+            logAlert("istirahat"); banner(text, AssistState.BANNER_REST, now, 8000L)
             trip.onRest()
         }
 
@@ -402,11 +433,19 @@ class AssistCenter(private val app: CustomAdasApplication) {
         }
     }
 
+    /**
+     * v1.21.1: catat pengumuman asisten ke log diagnostik (jenis + jarak saja; tanpa nama tempat / koordinat) supaya
+     * uji jalan bisa diperiksa — data 13 Des tidak menunjukkan apakah gerbang/exit tol diumumkan.
+     */
+    private fun logAlert(what: String) = com.customadas.util.FileLog.i("ASSIST", what)
+
     private fun banner(text: String, kind: Int, now: Long, durMs: Long) {
         bannerText = text; bannerKind = kind; bannerUntil = now + durMs
     }
 
     private companion object {
+        /** Nama jenis titik OSM untuk log (indeks = FeatureKind). */
+        val FEATURE_TAG = arrayOf("lampu-lalin", "zebra", "perlintasan-kereta", "polisi-tidur", "exit-tol", "rest-area", "zona-sekolah", "rawan")
         /** Urutan prioritas pengumuman titik OSM (keselamatan dulu). */
         val FEATURE_ORDER = intArrayOf(
             FeatureKind.RAIL, FeatureKind.HAZARD, FeatureKind.SCHOOL, FeatureKind.BUMP,

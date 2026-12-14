@@ -54,3 +54,7 @@ __pycache__/
 backup/
 shots/
 work/
+
+# peta offline (data OSM, besar) — dibuat lokal, tidak di-commit
+*.ljmap
+*.osm.pbf

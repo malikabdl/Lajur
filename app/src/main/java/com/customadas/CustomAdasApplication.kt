@@ -45,7 +45,7 @@ class CustomAdasApplication : Application() {
     val dashcam by lazy {
         DashcamRecorder(
             pipeline.ring,
-            paused = { pipeline.demoMode || pipeline.replay.isRunning || thermal.level.lowPoly },
+            paused = { pipeline.demoMode || pipeline.replay.isRunning || thermal.sustainedHot },
             isDark = { com.customadas.util.NightBoostLut.shouldBoost(pipeline.frameLuma, !com.customadas.util.SunCalc.isDay(System.currentTimeMillis(), speed.lat, speed.lon)) }
         )
     }
@@ -60,6 +60,8 @@ class CustomAdasApplication : Application() {
         dashcam.enabled = p.dashcamLoopRec
         dashcam.maxGb = p.dashcamMaxGb
         dashcam.nightBoost = p.nightBoost
+        com.customadas.util.FileLog.enabled = p.diagLog
+        com.customadas.util.FileLog.logLocation = p.diagLog && p.diagLogLocation
         pipeline.setYoloModel(p.yoloModel)
         pipeline.cameraSource = p.cameraSource
         speed.configureObd(p.obdEnabled, p.obdAddress)
@@ -91,9 +93,19 @@ class CustomAdasApplication : Application() {
         calibration = CalibrationManager(this)
         speed = SpeedProvider(this)
         thermal = ThermalMonitor()
+        com.customadas.util.FileLog.start()
+        thermal.onLevelChange = { old, new, smooth, raw ->
+            com.customadas.util.FileLog.i("THERMAL", String.format(java.util.Locale.US, "%s -> %s smooth=%.1f raw=%.1f", old, new, smooth, raw))
+        }
         pipeline = AdasPipeline(this, calibration, speed)
         applyPrefs(settings.current)
         Log.i(TAG, "CustomAdas ${BuildConfig.VERSION_NAME} siap (abi=${android.os.Build.SUPPORTED_ABIS.joinToString()})")
+        com.customadas.util.FileLog.i("APP", "start ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        calibration.current().let { c ->
+            com.customadas.util.FileLog.i("CALIB", String.format(java.util.Locale.US,
+                "terkalibrasi=%b horizon=%.3f,%.3f hfov=%.1f tinggi=%.2f k1=%.3f k2=%.3f skala=%.2f kap=%.2f",
+                c.isCalibrated, c.horizonX, c.horizonY, c.hfovDeg, c.cameraHeightM, c.k1, c.k2, c.distanceScale, c.hoodY))
+        }
     }
 
     companion object {

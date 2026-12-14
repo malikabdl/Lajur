@@ -4,7 +4,9 @@ import com.customadas.nav.Maneuver
 import com.customadas.nav.NavSource
 import com.customadas.nav.NavState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetModelTest {
@@ -58,5 +60,18 @@ class WidgetModelTest {
         assertEquals("Depan 5 m", WidgetModel.leadText(1.2f))
         assertEquals("Depan 80 m", WidgetModel.leadText(78f))
         assertEquals(0, WidgetModel.of(false, Float.NaN, 0f, 0, 0, null).speedKmh)
+    }
+
+    /** v1.21: widget kecil (min 250×110 dp) memakai tata letak ringkas; 4×2 (±340×150) penuh; ukuran tak diketahui = penuh. */
+    @Test
+    fun compactLayout_bySize() {
+        assertTrue(WidgetModel.compactLayout(250, 110))
+        assertTrue(WidgetModel.compactLayout(340, 120))   // lebar cukup, tinggi kurang
+        assertTrue(WidgetModel.compactLayout(280, 150))   // tinggi cukup, lebar kurang
+        assertFalse(WidgetModel.compactLayout(340, 150))
+        assertFalse(WidgetModel.compactLayout(WidgetModel.FULL_MIN_W_DP, WidgetModel.FULL_MIN_H_DP))
+        assertFalse(WidgetModel.compactLayout(0, 0))
+        // ringkas minimum = minResize di widget_adas_info.xml
+        assertTrue(WidgetModel.SMALL_MIN_W_DP <= 180 && WidgetModel.SMALL_MIN_H_DP <= 90)
     }
 }

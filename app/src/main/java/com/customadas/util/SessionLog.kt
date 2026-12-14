@@ -16,6 +16,7 @@ import java.util.Locale
  * f=nama file JPEG, t=epoch ms, v=kecepatan ego km/h, b=bbox ternormalisasi (l,t,r,b),
  * d=jarak m, rv=kecepatan relatif km/h, x/y=posisi bird's-eye m, s=sumber (0 YOLO,1 FCW,2 fusi),
  * ll/rl=titik lajur kiri/kanan bird's-eye (m).
+ * v1.21 (di akhir baris): fv=FCW vendor 0..2, fr=alasan FCW ("", "dist", "ttc", "vendor"), fo=id objek penyebab (−1).
  */
 object SessionLog {
 
@@ -23,7 +24,10 @@ object SessionLog {
 
     data class Entry(val file: String, val epochMs: Long, val speedKmh: Float)
 
-    fun appendResult(sb: StringBuilder, file: String, epochMs: Long, speedKmh: Float, w: WorldState): StringBuilder {
+    fun appendResult(
+        sb: StringBuilder, file: String, epochMs: Long, speedKmh: Float, w: WorldState,
+        fcwReason: Int = 0, fcwObj: Int = -1
+    ): StringBuilder {
         sb.append("{\"f\":\"").append(escape(file)).append("\",\"t\":").append(epochMs)
         sb.append(",\"v\":").append(fmt(speedKmh))
         sb.append(",\"ldw\":").append(w.ldwAlertState).append(",\"fcw\":").append(w.fcwAlertState)
@@ -47,6 +51,9 @@ object SessionLog {
         appendArray(sb, w.leftLanePoints)
         sb.append(",\"rl\":")
         appendArray(sb, w.rightLanePoints)
+        sb.append(",\"fv\":").append(w.fcwState)
+        sb.append(",\"fr\":\"").append(com.customadas.fusion.FcwRule.reasonTag(fcwReason)).append('"')
+        sb.append(",\"fo\":").append(fcwObj)
         return sb.append('}')
     }
 

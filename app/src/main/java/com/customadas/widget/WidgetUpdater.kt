@@ -73,7 +73,7 @@ class WidgetUpdater(private val app: CustomAdasApplication) {
         val mgr = AppWidgetManager.getInstance(app)
         val ids = mgr.getAppWidgetIds(component)
         if (ids.isEmpty()) return
-        mgr.updateAppWidget(ids, WidgetRenderer.build(app, m))
+        WidgetRenderer.push(app, mgr, ids, m)
         last = m
     }
 

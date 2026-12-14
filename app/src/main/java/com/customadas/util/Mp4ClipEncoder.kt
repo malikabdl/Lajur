@@ -68,6 +68,63 @@ object Mp4ClipEncoder {
         }
     }
 
+    // ---- v1.20.4: pemilihan encoder (murni, diuji JVM) ----
+
+    /** Format warna input yang bisa kita isi. FLEXIBLE = `COLOR_FormatYUV420Flexible` lewat `getInputImage()`. */
+    @Suppress("DEPRECATION")
+    const val CF_SEMI_PLANAR = MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar   // 21 (NV12)
+    @Suppress("DEPRECATION")
+    const val CF_PLANAR = MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar            // 19 (I420)
+    const val CF_FLEXIBLE = MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible        // 0x7F420888
+
+    /** Satu encoder H.264 seperti dilaporkan [MediaCodecList]. */
+    data class EncoderInfo(val name: String, val hardware: Boolean, val colorFormats: IntArray)
+
+    /** Encoder terpilih + format warna input yang akan dipakai. */
+    data class EncoderChoice(val name: String, val colorFormat: Int, val hardware: Boolean) {
+        val formatLabel: String get() = when (colorFormat) {
+            CF_SEMI_PLANAR -> "NV12"
+            CF_PLANAR -> "I420"
+            CF_FLEXIBLE -> "Flexible"
+            else -> "0x" + Integer.toHexString(colorFormat)
+        }
+    }
+
+    /** Nama encoder software bawaan Android (Codec2 / OMX lama). */
+    fun isSoftwareName(name: String): Boolean =
+        name.startsWith("OMX.google.", true) || name.startsWith("c2.android.", true)
+
+    /**
+     * Pilih encoder: hardware lebih dulu (NV12 → I420 → Flexible), baru software. Dulu encoder hardware yang hanya
+     * menawarkan Flexible (umum di Codec2 Android 12) dilewati → jatuh ke encoder software yang berat di CPU 32-bit.
+     */
+    fun chooseEncoder(list: List<EncoderInfo>): EncoderChoice? {
+        for (hw in booleanArrayOf(true, false)) {
+            for (cf in intArrayOf(CF_SEMI_PLANAR, CF_PLANAR, CF_FLEXIBLE)) {
+                val e = list.firstOrNull { it.hardware == hw && it.colorFormats.contains(cf) } ?: continue
+                return EncoderChoice(e.name, cf, hw)
+            }
+        }
+        return null
+    }
+
+    /** Semua encoder H.264 di perangkat (untuk pemilihan & layar Diagnostik). */
+    fun listEncoders(): List<EncoderInfo> {
+        val out = ArrayList<EncoderInfo>()
+        for (info in MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos) {
+            if (!info.isEncoder) continue
+            if (info.supportedTypes.none { it.equals(MIME_AVC, ignoreCase = true) }) continue
+            val caps = try { info.getCapabilitiesForType(MIME_AVC) } catch (_: Exception) { continue }
+            val hw = if (android.os.Build.VERSION.SDK_INT >= 29) info.isHardwareAccelerated else !isSoftwareName(info.name)
+            out.add(EncoderInfo(info.name, hw && !isSoftwareName(info.name), caps.colorFormats.copyOf()))
+        }
+        return out
+    }
+
+    /** Encoder yang dipakai sesi terakhir yang berhasil dibuka (null = belum pernah). Untuk Diagnostik. */
+    @Volatile var lastChoice: EncoderChoice? = null
+        private set
+
     /** Sesi encoding streaming H.264 → MP4. Dipanggil hanya dari 1 thread background. */
     class Session private constructor(
         private val codec: MediaCodec,
@@ -75,33 +132,42 @@ object Mp4ClipEncoder {
         private val tmpFile: File,
         private val width: Int,
         private val height: Int,
-        private val semiPlanar: Boolean
+        private val colorFormat: Int
     ) {
         private val bufInfo = MediaCodec.BufferInfo()
-        private val nv12Buf = if (semiPlanar) ByteArray(width * height * 3 / 2) else null
+        private val nv12Buf = if (colorFormat == CF_SEMI_PLANAR) ByteArray(width * height * 3 / 2) else null
         private var muxer: MediaMuxer? = null
         private var trackIdx = -1
         private var muxerStarted = false
         private var framesWritten = 0
+        /** Jumlah frame yang sudah dimasukkan ke encoder. */
+        val frames: Int get() = framesWritten
         private var closed = false
 
         fun feedI420(i420: ByteArray, ptsUs: Long): Boolean {
             if (closed) return false
-            val payload = if (semiPlanar) {
-                val dst = nv12Buf!!
-                i420ToNv12(i420, dst, width, height)
-                dst
-            } else i420
-
             val inIdx = codec.dequeueInputBuffer(10_000L)
             if (inIdx < 0) {
                 drain(false)
                 return false
             }
-            val inBuf = codec.getInputBuffer(inIdx) ?: return false
-            inBuf.clear()
-            val len = minOf(payload.size, inBuf.capacity())
-            inBuf.put(payload, 0, len)
+            val len: Int
+            if (colorFormat == CF_FLEXIBLE) {
+                // Tata letak ditentukan encoder (stride/pixelStride per bidang) → tulis lewat Image, tanpa alokasi
+                val img = codec.getInputImage(inIdx) ?: return false
+                writeI420ToImage(i420, img, width, height)
+                len = width * height * 3 / 2
+            } else {
+                val payload = if (colorFormat == CF_SEMI_PLANAR) {
+                    val dst = nv12Buf!!
+                    i420ToNv12(i420, dst, width, height)
+                    dst
+                } else i420
+                val inBuf = codec.getInputBuffer(inIdx) ?: return false
+                inBuf.clear()
+                len = minOf(payload.size, inBuf.capacity())
+                inBuf.put(payload, 0, len)
+            }
             codec.queueInputBuffer(inIdx, 0, len, ptsUs, 0)
             framesWritten++
             drain(false)
@@ -183,48 +249,101 @@ object Mp4ClipEncoder {
                 outFile.parentFile?.mkdirs()
                 val tmp = File(outFile.parentFile, outFile.name + ".tmp")
                 if (tmp.exists()) tmp.delete()
-                val picked = pickEncoder() ?: return null
+                val picked = chosen ?: (try { chooseEncoder(listEncoders()) } catch (_: Exception) { null })
+                    .also { chosen = it } ?: return null
                 return try {
-                    val codec = MediaCodec.createByCodecName(picked.first)
+                    val codec = MediaCodec.createByCodecName(picked.name)
                     val fmt = MediaFormat.createVideoFormat(MIME_AVC, width, height).apply {
-                        setInteger(MediaFormat.KEY_COLOR_FORMAT, picked.second)
+                        setInteger(MediaFormat.KEY_COLOR_FORMAT, picked.colorFormat)
                         setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
                         setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                         setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
                     }
                     codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                     codec.start()
-                    val semi = picked.second == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar
-                    Session(codec, outFile, tmp, width, height, semi)
+                    lastChoice = picked
+                    Session(codec, outFile, tmp, width, height, picked.colorFormat)
                 } catch (e: Exception) {
-                    Log.w(TAG, "open encoder gagal (${picked.first}): $e")
+                    Log.w(TAG, "open encoder gagal (${picked.name} ${picked.formatLabel}): $e")
                     tmp.delete()
                     null
                 }
             }
 
-            @Suppress("DEPRECATION")
-            private fun pickEncoder(): Pair<String, Int>? {
-                val list = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-                var fallback: Pair<String, Int>? = null
-                for (info in list) {
-                    if (!info.isEncoder) continue
-                    if (info.supportedTypes.none { it.equals(MIME_AVC, ignoreCase = true) }) continue
-                    val caps = try { info.getCapabilitiesForType(MIME_AVC) } catch (_: Exception) { continue }
-                    val fmts = caps.colorFormats
-                    val cf = when {
-                        fmts.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar) ->
-                            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar
-                        fmts.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar) ->
-                            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
-                        else -> continue
-                    }
-                    val isSw = info.name.startsWith("OMX.google.", true) || info.name.startsWith("c2.android.", true)
-                    if (!isSw) return info.name to cf
-                    if (fallback == null) fallback = info.name to cf
+            /** Hasil [chooseEncoder] di-cache per proses (daftar codec tidak berubah saat app hidup). */
+            @Volatile private var chosen: EncoderChoice? = null
+        }
+    }
+
+    /**
+     * Salin I420 rapat ke [img] (input encoder Flexible) mengikuti `rowStride`/`pixelStride` tiap bidang.
+     * Bidang 0 = Y, 1 = U (Cb), 2 = V (Cr) sesuai kontrak YUV_420_888. Tanpa alokasi.
+     */
+    fun writeI420ToImage(i420: ByteArray, img: android.media.Image, w: Int, h: Int) {
+        val planes = img.planes
+        val cw = w / 2
+        val ch = h / 2
+        copyPlane(i420, 0, w, h, planes[0].buffer, planes[0].rowStride, planes[0].pixelStride)
+        copyPlane(i420, w * h, cw, ch, planes[1].buffer, planes[1].rowStride, planes[1].pixelStride)
+        copyPlane(i420, w * h + cw * ch, cw, ch, planes[2].buffer, planes[2].rowStride, planes[2].pixelStride)
+    }
+
+    /** Salin satu bidang rapat (lebar [pw], tinggi [ph]) dari [src] mulai [srcOff] ke [dst] berstride. Murni (diuji JVM). */
+    fun copyPlane(src: ByteArray, srcOff: Int, pw: Int, ph: Int, dst: java.nio.ByteBuffer, rowStride: Int, pixelStride: Int) {
+        val base = dst.position()
+        if (pixelStride == 1 && rowStride == pw) {
+            dst.put(src, srcOff, pw * ph)
+            dst.position(base)
+            return
+        }
+        for (y in 0 until ph) {
+            val s = srcOff + y * pw
+            val rowBase = base + y * rowStride
+            if (pixelStride == 1) {
+                dst.position(rowBase)
+                dst.put(src, s, pw)
+            } else {
+                // NV12/NV21 berselang: tulis byte demi byte (bidang U & V berbagi memori, bergeser 1 byte)
+                val limit = dst.limit()
+                var d = rowBase
+                for (x in 0 until pw) {
+                    if (d < limit) dst.put(d, src[s + x])
+                    d += pixelStride
                 }
-                return fallback
             }
+        }
+        dst.position(base)
+    }
+
+    /** Hasil uji encoder singkat untuk Diagnostik. */
+    data class BenchResult(val ok: Boolean, val msPerFrame: Float, val choice: EncoderChoice?, val error: String = "")
+
+    /**
+     * Encode [frames] frame abu-abu 1280×720 ke file sementara di [dir] lalu hapus. Mengukur waktu per frame (feed + drain).
+     * Panggil dari thread latar. Bisa gagal bila encoder sedang dipakai perekam dashcam (instance terbatas).
+     */
+    fun benchmark(dir: File, frames: Int = 30): BenchResult {
+        val out = File(dir, "lajur_enc_test.mp4")
+        val s = Session.open(out, DEFAULT_W, DEFAULT_H, DEFAULT_FPS, DEFAULT_BITRATE)
+            ?: return BenchResult(false, Float.NaN, lastChoice, "open")
+        val buf = ByteArray(DEFAULT_W * DEFAULT_H * 3 / 2)
+        java.util.Arrays.fill(buf, 0, DEFAULT_W * DEFAULT_H, 96.toByte())
+        java.util.Arrays.fill(buf, DEFAULT_W * DEFAULT_H, buf.size, 128.toByte())
+        var fed = 0
+        val t0 = System.nanoTime()
+        return try {
+            for (i in 0 until frames) {
+                buf[(i * 7919) % (DEFAULT_W * DEFAULT_H)] = (i * 13).toByte()   // sedikit berubah antar frame
+                if (s.feedI420(buf, i * 1_000_000L / DEFAULT_FPS)) fed++
+            }
+            val ms = (System.nanoTime() - t0) / 1e6f / frames.coerceAtLeast(1)
+            val ok = s.finish() && fed > 0
+            BenchResult(ok, ms, lastChoice, if (ok) "" else "finish")
+        } catch (e: Exception) {
+            s.finish()
+            BenchResult(false, Float.NaN, lastChoice, e.javaClass.simpleName)
+        } finally {
+            out.delete()
         }
     }
 

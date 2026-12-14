@@ -1215,14 +1215,20 @@ private fun MenuSheet(state: HudState, pal: HudPalette, actions: HudActions, onC
     ) {
         Box(Modifier.align(Alignment.CenterHorizontally).size(width = 44.dp, height = 5.dp)
             .background(pal.dim.copy(alpha = 0.4f), RoundedCornerShape(3.dp)))
+        // v1.20.5: maks 3 ubin per baris (lembar maks 680 dp; 4 × 200 dp dulu mendorong "Pengaturan" keluar layar).
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SheetTile(tr("Save event", "Simpan kejadian"), tr("±10 s before & after", "±10 s sebelum & sesudah"), state.assist.recording, pal) { actions.onSaveEvent(); onClose() }
-            if (!driving || state.demoMode) {
+            if (!driving) SheetTile(tr("Settings", "Pengaturan"), tr("calibration & options", "kalibrasi & opsi"), false, pal) { onClose(); actions.onSettings() }
+            if (!driving) SheetTile(tr("Videos", "Galeri MP4"), tr("dashcam & events", "dashcam & kejadian"), false, pal) { onClose(); actions.onOpenGallery() }
+            if (driving && state.demoMode) {
+                SheetTile(tr("DEMO on", "DEMO aktif"), tr("tap to turn off", "ketuk untuk mematikan"), true, pal, actions.onToggleDemo)
+            }
+        }
+        if (!driving) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SheetTile(if (state.demoMode) tr("DEMO on", "DEMO aktif") else "DEMO", if (state.demoMode) tr("tap to turn off", "ketuk untuk mematikan") else tr("30-second scenario", "skenario 30 detik"),
                     state.demoMode, pal, actions.onToggleDemo)
             }
-            if (!driving) SheetTile(tr("Videos", "Galeri MP4"), tr("dashcam & events", "dashcam & kejadian"), false, pal) { onClose(); actions.onOpenGallery() }
-            if (!driving) SheetTile(tr("Settings", "Pengaturan"), tr("calibration & options", "kalibrasi & opsi"), false, pal) { onClose(); actions.onSettings() }
         }
         if (driving) {
             Text(tr("Full menu is available when the car is stopped", "Menu lengkap tersedia saat mobil berhenti"), color = pal.dim, fontSize = HudType.Body)

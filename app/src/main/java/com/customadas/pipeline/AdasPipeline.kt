@@ -76,6 +76,8 @@ class AdasPipeline(
     val adas = AdasEngine(appContext, calibration)
     val yolo = YoloEngine(appContext)
     private val fusion = PerceptionFusion()
+    /** v1.21: alasan FCW terakhir (dibaca perekam & log). */
+    val fcwRule: com.customadas.fusion.FcwRule get() = fusion.fcwRule
     /** Estimasi horizon otomatis (dibaca wizard kalibrasi). */
     val autoHorizon get() = fusion.autoHorizon
     private val demo = DemoScenario()
@@ -128,6 +130,8 @@ class AdasPipeline(
     /** v1.9: warna lampu lalu lintas terbaru ([com.customadas.assist.TrafficLightColor]), tinggi kotaknya & waktunya (YoloWorker). */
     @Volatile var lightColor = 0
         private set
+    /** v1.21: jarak lampu lalu lintas OSM terdekat (m); NaN = tanpa data peta, +∞ = tidak ada di dekat. Diisi AssistCenter. */
+    @Volatile var osmSignalM = Float.NaN
     @Volatile var lightHeight = 0f
         private set
     @Volatile var lightNs = 0L
@@ -227,6 +231,8 @@ class AdasPipeline(
 
         var lastSeq = 0L
         var lastCameraTryMs = 0L
+        val camRetry = com.customadas.camera.CameraRetry()   // v1.21.1: jeda naik bila dashcam gagal dibuka terus
+        val camWatchdog = com.customadas.camera.CameraWatchdog()   // v1.20.6: STREAMING tanpa frame → mulai ulang
         var lastAdasResult: AdasResult? = null
         var lastAdasNs = 0L
         val yoloWaitDeadline = System.currentTimeMillis() + YOLO_INIT_WAIT_MS
@@ -276,16 +282,22 @@ class AdasPipeline(
             // Kamera: (re)connect bila belum streaming
             val replaying = replay.isRunning
             if (!replaying && camera.status != FVisionCamera.Status.STREAMING) {
+                camWatchdog.reset()
                 frameLuma = Float.NaN
                 val now = System.currentTimeMillis()
                 if (!yoloInitDone && now < yoloWaitDeadline) {   // lihat [yoloInitDone]
                     sleepQuietly(50)
                     continue
                 }
-                if (now - lastCameraTryMs > CAMERA_RETRY_MS && camera.status != FVisionCamera.Status.LIB_LOAD_FAILED) {
-                    lastCameraTryMs = now
-                    if (camera.start(prefs.getString(K_USB_PATH, null))) {
+                if (now - lastCameraTryMs > camRetry.delayMs() && camera.status != FVisionCamera.Status.LIB_LOAD_FAILED) {
+                    val ok = camera.start(prefs.getString(K_USB_PATH, null))
+                    lastCameraTryMs = System.currentTimeMillis()   // dihitung dari selesai (start bisa blok ±18 s)
+                    if (ok) {
                         prefs.edit().putString(K_USB_PATH, camera.devicePath).apply()
+                    }
+                    camRetry.onAttempt(ok, camera.status == FVisionCamera.Status.OPEN_FAILED)
+                    if (!ok && camRetry.failures > 0) {
+                        com.customadas.util.FileLog.i("CAMERA", "buka gagal #${camRetry.failures}: ${camera.message} — coba lagi ${camRetry.delayMs() / 1000} s")
                     }
                 }
                 sleepQuietly(50)
@@ -294,9 +306,26 @@ class AdasPipeline(
 
             val slot = ring.acquireLatest(lastSeq)
             if (slot < 0) {
+                if (replaying) {
+                    camWatchdog.reset()
+                } else {
+                    val nowW = System.currentTimeMillis()
+                    camWatchdog.onStreaming(nowW)
+                    val stallLimitMs = camWatchdog.limitMs()
+                    if (camWatchdog.shouldRestart(nowW)) {
+                        // Dashcam "STREAMING" tetapi frame kosong terus (mis. tersambung sebelum dashcam selesai boot):
+                        // hentikan; cabang reconnect di atas membukanya lagi setelah jeda CameraRetry.
+                        Log.w(TAG, "Kamera tanpa frame ${stallLimitMs / 1000} s — mulai ulang (#${camWatchdog.restarts})")
+                        com.customadas.util.FileLog.i("CAMERA", "watchdog: tanpa frame ${stallLimitMs / 1000} s, mulai ulang #${camWatchdog.restarts}")
+                        camera.stop()
+                        lastCameraTryMs = nowW
+                        continue
+                    }
+                }
                 ring.awaitNewer(lastSeq, FRAME_WAIT_MS)   // tidur sampai kamera menulis frame (bukan polling)
                 continue
             }
+            if (!replaying) camWatchdog.onFrame(System.currentTimeMillis())
             lastSeq = ring.sequence(slot)
             val frame = ring.buffer(slot)
             val egoKmh = if (replaying) replay.speedKmh else speed.currentKmh
@@ -322,6 +351,7 @@ class AdasPipeline(
             val adasFresh = if (System.nanoTime() - lastAdasNs < ADAS_STALE_NS) lastAdasResult else null
             val dets = if (yoloEnabled && System.nanoTime() - latestDetsNs < YOLO_STALE_NS) latestDets.get()
             else emptyList()
+            fusion.lightMinAgeNs = com.customadas.assist.OsmSignal.lightMinAgeNs(osmSignalM)
             latestWorld.set(fusion.fuse(adasFresh, dets, egoKmh))
             pipelineFps.tick()
         }
@@ -420,7 +450,6 @@ class AdasPipeline(
         private const val TAG = "AdasPipeline"
         private const val K_DEMO = "demo_mode"
         private const val K_USB_PATH = "usb_path"
-        private const val CAMERA_RETRY_MS = 3000L
         private const val DEMO_PERIOD_MS = 66L
         private const val ADAS_STALE_NS = 500_000_000L
         /** Deteksi YOLO lebih tua dari ini tidak dipakai fusi (YOLO macet / kamera putus). */

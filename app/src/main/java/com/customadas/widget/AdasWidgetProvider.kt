@@ -14,7 +14,12 @@ class AdasWidgetProvider : AppWidgetProvider() {
         if (AdasService.running) {
             WidgetUpdater.invalidate()        // service mengirim isi lengkap pada tick berikutnya
         } else {
-            manager.updateAppWidget(appWidgetIds, WidgetRenderer.build(context, WidgetModel.OFF))
+            WidgetRenderer.push(context, manager, appWidgetIds, WidgetModel.OFF)
         }
+    }
+
+    /** v1.21: ukuran widget diubah → kirim ulang (API < 31 memilih penuh/ringkas dari ukuran baru). */
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) {
+        onUpdate(context, manager, intArrayOf(appWidgetId))
     }
 }

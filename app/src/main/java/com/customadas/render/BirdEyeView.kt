@@ -36,9 +36,11 @@ class BirdEyeView(
 
     fun setTargetFps(fps: Int) = limiter.setFps(fps)
 
-    fun setLowPoly(enabled: Boolean) {
-        renderer.lowPoly = enabled
-        val cap = if (enabled) MAX_RENDER_W_LOW else MAX_RENDER_W
+    /** v1.21: [reducedFx] = HOT/CRITICAL (efek fragmen mati, resolusi 960), [lowPoly] = CRITICAL saja (objek satu kotak). */
+    fun setThermal(reducedFx: Boolean, lowPoly: Boolean) {
+        renderer.reducedFx = reducedFx || lowPoly
+        renderer.lowPoly = lowPoly
+        val cap = if (reducedFx || lowPoly) MAX_RENDER_W_LOW else MAX_RENDER_W
         if (cap != renderCapW) {
             renderCapW = cap
             applyRenderSize(width, height)

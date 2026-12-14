@@ -42,9 +42,22 @@ class NightBoostLutTest {
 
     @Test
     fun `shouldBoost activates only when dark`() {
-        assertTrue(NightBoostLut.shouldBoost(0.20f, isNightClock = false))
-        assertFalse(NightBoostLut.shouldBoost(0.65f, isNightClock = true))
+        // Skala 0..255 = Headlights.meanLuma / AdasPipeline.frameLuma
+        assertTrue(NightBoostLut.shouldBoost(40f, isNightClock = false))
+        assertTrue(NightBoostLut.shouldBoost(91f, isNightClock = false))
+        assertFalse(NightBoostLut.shouldBoost(120f, isNightClock = true))
+        assertFalse(NightBoostLut.shouldBoost(165f, isNightClock = true))
         assertTrue(NightBoostLut.shouldBoost(Float.NaN, isNightClock = true))
         assertFalse(NightBoostLut.shouldBoost(Float.NaN, isNightClock = false))
+    }
+
+    @Test
+    fun `threshold uses the same 0 to 255 scale as meanLuma`() {
+        val dark = ByteArray(1280 * 720) { 30 }
+        val day = ByteArray(1280 * 720) { 150.toByte() }
+        val darkLuma = com.customadas.assist.Headlights.meanLuma(dark, 1280, 720)
+        val dayLuma = com.customadas.assist.Headlights.meanLuma(day, 1280, 720)
+        assertTrue(NightBoostLut.shouldBoost(darkLuma, isNightClock = false))
+        assertFalse(NightBoostLut.shouldBoost(dayLuma, isNightClock = true))
     }
 }

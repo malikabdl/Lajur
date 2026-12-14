@@ -20,7 +20,9 @@ import java.util.concurrent.atomic.AtomicReference
  */
 class MapRoads(cacheRoot: File) {
 
-    private val client = OverpassClient(File(cacheRoot, "maps"))
+    /** v1.21.1: peta offline `.ljmap` (dibuat di PC) di /sdcard/CustomAdas/maps dipakai lebih dulu. */
+    private val client = OverpassClient(File(cacheRoot, "maps"),
+        OfflineMaps(File(android.os.Environment.getExternalStorageDirectory(), "CustomAdas/maps")))
     private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "MapRoads").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
     private val busy = AtomicBoolean(false)
     private var version = 0
@@ -46,21 +48,91 @@ class MapRoads(cacheRoot: File) {
      * Panggil berkala (~2 s) dari main thread. Murah bila mesh masih valid.
      * @param allowDownload false saat termal HOT/CRITICAL atau peta dimatikan (pakai cache saja).
      */
-    fun update(lat: Double, lon: Double, allowDownload: Boolean) {
+    fun update(lat: Double, lon: Double, allowDownload: Boolean, bearingDeg: Float = Float.NaN, speedKmh: Float = 0f) {
         if (lat.isNaN() || lon.isNaN()) return
+        lastLat = lat; lastLon = lon
+        if (!bearingDeg.isNaN()) lastBearing = bearingDeg
+        lastSpeed = speedKmh
         val cur = latest.get()
-        if (cur != null) {
+        var rebuild = cur == null || forceRebuild || meshDirty
+        if (cur != null && !rebuild) {
             val dE = RoadGeometry.eastM(lon, cur.originLon, cur.originLat)
             val dN = RoadGeometry.northM(lat, cur.originLat)
-            val moved = dE * dE + dN * dN >= REBUILD_M * REBUILD_M
-            val retry = pendingDownload && allowDownload && System.currentTimeMillis() - lastAttemptMs > RETRY_MS
-            if (!moved && !retry && !forceRebuild) return
+            rebuild = dE * dE + dN * dN >= REBUILD_M * REBUILD_M
         }
-        if (!busy.compareAndSet(false, true)) return
-        forceRebuild = false
-        exec.execute {
-            try { rebuild(lat, lon, allowDownload) } catch (e: Exception) { Log.w(TAG, "rebuild gagal: $e") } finally { busy.set(false) }
+        if (rebuild && busy.compareAndSet(false, true)) {
+            forceRebuild = false
+            meshDirty = false
+            exec.execute {
+                try { rebuild(lat, lon) } catch (e: Exception) { Log.w(TAG, "rebuild gagal: $e") } finally { busy.set(false) }
+            }
         }
+        // v1.21.1: unduhan di thread sendiri (bisa blok ±40 s) supaya mesh tetap dibangun ulang selama menunggu server
+        if (!allowDownload) return
+        val now = System.currentTimeMillis()
+        val target = nextFetch
+        val doFetch = target != null && pacer.canAttempt(now, target.urgent)
+        val doPlan = !doFetch && now - lastPlanMs > REPLAN_MS   // rute baru / mesh tak berubah lama
+        if ((doFetch || doPlan) && fetchBusy.compareAndSet(false, true)) {
+            if (doFetch) pacer.onAttempt(now) else lastPlanMs = now
+            fetchExec.execute {
+                try { if (doFetch) fetch(target!!) else plan() } catch (e: Exception) { Log.w(TAG, "unduh gagal: $e") } finally { fetchBusy.set(false) }
+            }
+        }
+    }
+
+    private val fetchExec = Executors.newSingleThreadExecutor { r -> Thread(r, "MapFetch").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+    private val fetchBusy = AtomicBoolean(false)
+    @Volatile private var lastPlanMs = 0L
+
+    /** v1.21.1: rute navigasi aktif (sel di sepanjangnya diunduh di muka). Dibaca di thread MapRoads. */
+    @Volatile var routeSource: AtomicReference<com.customadas.nav.Route?>? = null
+
+    @Volatile private var lastLat = Double.NaN
+    @Volatile private var lastLon = Double.NaN
+    @Volatile private var lastBearing = Float.NaN
+    @Volatile private var lastSpeed = 0f
+    @Volatile private var meshDirty = false
+    @Volatile private var nextFetch: CellFetchPlan.Pick? = null
+    private val pacer = FetchPacer()
+    private var routeRef: com.customadas.nav.Route? = null
+    private var routeCells: List<OverpassClient.Cell> = emptyList()
+    @Volatile private var meshCenter: OverpassClient.Cell? = null
+    private var lastLoggedMissing = -1
+    private var lastLoggedWays = -1
+
+    /** Rencana unduhan berikutnya (thread MapRoads / MapFetch). */
+    @Synchronized
+    private fun plan() {
+        lastPlanMs = System.currentTimeMillis()
+        val lat = lastLat; val lon = lastLon
+        if (lat.isNaN()) { nextFetch = null; return }
+        val r = routeSource?.get()
+        if (r !== routeRef) {
+            routeRef = r
+            routeCells = if (r == null) emptyList() else CellFetchPlan.routeCells(r.lat, r.lon, lat, lon)
+        }
+        val c = CellFetchPlan.candidates(OverpassClient.cellOf(lat, lon), lastBearing, lastSpeed, routeCells)
+        val now = System.currentTimeMillis()
+        nextFetch = CellFetchPlan.pick(c, { client.hasAny(it) }, { client.isFresh(it, now) })
+    }
+
+    /** Unduh satu sel (thread MapRoads); sel 3×3 mesh baru tersedia → mesh dibangun ulang di update berikutnya. */
+    private fun fetch(p: CellFetchPlan.Pick) {
+        val r = client.fetch(p.cell)
+        val ok = r.body != null
+        pacer.onResult(ok)
+        val center = meshCenter
+        if (ok && center != null && kotlin.math.abs(p.cell.latIdx - center.latIdx) <= 1 && kotlin.math.abs(p.cell.lonIdx - center.lonIdx) <= 1) {
+            meshDirty = true
+        }
+        // tanpa koordinat / kunci sel: hanya jenis sel, hasil, ukuran, waktu
+        val msg = if (ok) "unduh ${p.reason} ok ${r.server}${if (r.fallbacks > 0) " (cadangan)" else ""} ${r.body!!.length / 1024} KB ${r.ms} ms"
+            else "unduh ${p.reason} gagal ${r.error} ${r.ms} ms (#${pacer.failures}, coba lagi ${pacer.intervalMs(p.urgent) / 1000} s)"
+        Log.i(TAG, msg)
+        com.customadas.util.FileLog.i("MAP", msg)
+        if (!ok) status = tr("download failed: ${r.error}", "unduh gagal: ${r.error}")
+        plan()
     }
 
     /**
@@ -71,32 +143,24 @@ class MapRoads(cacheRoot: File) {
         set(v) { if (field != v) { field = v; forceRebuild = true } }
     @Volatile private var forceRebuild = false
 
-    @Volatile private var pendingDownload = false
-    @Volatile private var lastAttemptMs = 0L
-
-    private fun rebuild(lat: Double, lon: Double, allowDownload: Boolean) {
+    private fun rebuild(lat: Double, lon: Double) {
         val center = OverpassClient.cellOf(lat, lon)
+        meshCenter = center
         val ways = ArrayList<RoadWay>()
         val cams = ArrayList<SpeedCam>()
         val tollList = ArrayList<TollGate>()
         val feats = ArrayList<RoadFeature>()
         val waterList = ArrayList<DoubleArray>()
         var missing = 0
-        // unduhan dibatasi: maks 1 percobaan per 20 s (aturan pakai Overpass publik)
-        val now = System.currentTimeMillis()
-        var mayDownload = allowDownload && now - lastAttemptMs > RETRY_MS
-        // v1.2.1: sel tengah dulu (unduhan 1 sel/20 s — dulu sel barat daya duluan, jalan di sekitar ego kosong lama)
+        // v1.21.1: hanya dari cache; unduhan terpisah (fetch) menurut CellFetchPlan + FetchPacer
         for ((dLat, dLon) in CELL_ORDER) {
             val cell = OverpassClient.Cell(center.latIdx + dLat, center.lonIdx + dLon)
-            val dl = mayDownload && !client.isCached(cell)
-            if (dl) { lastAttemptMs = now; mayDownload = false }   // satu sel per siklus
-            val w = client.load(cell, allowDownload = dl)
+            val w = client.load(cell, allowDownload = false)
             if (w == null) missing++ else {
                 ways.addAll(w.ways); cams.addAll(w.cameras); tollList.addAll(w.tolls)
                 feats.addAll(w.features); waterList.addAll(w.waterways)
             }
         }
-        pendingDownload = missing > 0 && allowDownload
         val marks = if (markingsEnabled) feats.filter {
             it.kind == FeatureKind.CROSSING || it.kind == FeatureKind.RAIL || it.kind == FeatureKind.BUMP || it.kind == FeatureKind.SCHOOL
         } else emptyList()
@@ -113,6 +177,13 @@ class MapRoads(cacheRoot: File) {
         status = "${ways.size} ruas · ${mesh.vertCount / 3} segitiga · terdekat ${mesh.nearestM.toInt()} m" +
             if (missing > 0) tr(" · $missing cells missing", " · $missing sel belum ada") else ""
         Log.i(TAG, "mesh v$version: $status")
+        // log file hanya bila berubah (tanpa koordinat)
+        val waysBucket = if (ways.isEmpty()) 0 else 1
+        if (missing != lastLoggedMissing || waysBucket != lastLoggedWays) {
+            lastLoggedMissing = missing; lastLoggedWays = waysBucket
+            com.customadas.util.FileLog.i("MAP", "mesh ${ways.size} ruas, sel hilang $missing/9, terdekat ${mesh.nearestM.toInt()} m")
+        }
+        plan()
     }
 
     private fun buildCameras(cams: List<SpeedCam>, lat: Double, lon: Double): CameraPoints {
@@ -147,16 +218,16 @@ class MapRoads(cacheRoot: File) {
         return TollPoints(lat, lon, x, y, deg, la, lo, names, n)
     }
 
-    fun shutdown() = exec.shutdownNow()
+    fun shutdown() { exec.shutdownNow(); fetchExec.shutdownNow() }
 
     companion object {
         private const val TAG = "MapRoads"
         const val REBUILD_M = 150.0
+        private const val REPLAN_MS = 30_000L
         const val RADIUS_M = 600.0
         const val LIMIT_RADIUS_M = 400.0
         private val CELL_ORDER = listOf(0 to 0, 1 to 0, -1 to 0, 0 to 1, 0 to -1, 1 to 1, 1 to -1, -1 to 1, -1 to -1)
         /** Kapasitas VBO jalan peta (verteks). 180k × 16 B = 2,88 MB. */
         const val MAX_VERTS = 180_000
-        private const val RETRY_MS = 20_000L
     }
 }

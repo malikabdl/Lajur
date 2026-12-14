@@ -68,4 +68,32 @@ class AutoHorizonTest {
         }
         assertNull(ah.estimate)
     }
+
+    /** v1.21: hanya satu garis per frame (kota), kamera menoleh (yaw) → rata-rata median kiri & kanan tetap tepat. */
+    @Test
+    fun singleLanes_bothSides_cancelYaw() {
+        val ah = AutoHorizon()
+        val vpY = 300f
+        val vpX = 640f + 30f            // titik hilang nyata bergeser 30 px karena yaw
+        val rnd = Random(5)
+        repeat(60) { i ->
+            val left = i % 3 == 0       // garis kiri lebih jarang (seperti data 12 Des)
+            val a = if (left) -1.6f else 1.6f
+            fun x(y: Float) = vpX + a * (y - vpY)
+            val y1 = 450f + rnd.nextFloat() * 20f; val y2 = 650f + rnd.nextFloat() * 20f
+            val p = floatArrayOf(x(y1), y1, x(y2), y2)
+            ah.addSingle(p, 2, left, 30f, 0.5f)
+        }
+        val e = ah.estimate
+        assertNotNull(e)
+        assertEquals(vpY / 720f, e!!.v, 0.004f)
+    }
+
+    @Test
+    fun singleLanes_needBothSides_andSpeed() {
+        val ah = AutoHorizon()
+        repeat(80) { ah.addSingle(floatArrayOf(700f, 450f, 1020f, 650f), 2, false, 30f, 0.5f) }
+        assertNull(ah.estimate)                                 // hanya kanan → tidak terbit
+        assertFalse(ah.addSingle(floatArrayOf(580f, 450f, 260f, 650f), 2, true, 15f, 0.5f))   // terlalu pelan
+    }
 }

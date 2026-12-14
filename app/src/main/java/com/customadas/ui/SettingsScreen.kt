@@ -8,6 +8,7 @@ import com.customadas.util.GroundProjector
 import com.customadas.util.GroundFit
 import androidx.compose.foundation.border
 import com.customadas.util.I18n
+import com.customadas.util.DeviceCheck
 import com.customadas.util.fmt
 import com.customadas.util.tr
 
@@ -124,7 +125,9 @@ fun SettingsScreen(
     /** v1.4: teks status lisensi di kaki sidebar. */
     licenseText: String = "",
     /** v1.20: buka galeri & pemutar video MP4 langsung di Lajur. */
-    onOpenGallery: () -> Unit = {}
+    onOpenGallery: () -> Unit = {},
+    /** v1.20.4: jalankan pemeriksaan perangkat (progres 0..100) → laporan; null = tidak tersedia. */
+    onDeviceCheck: (suspend ((Int) -> Unit) -> DeviceCheck.Report)? = null
 ) {
     val c = if (day) SetColors.DAY else SetColors.NIGHT
     var group by remember { mutableIntStateOf(SettingsCatalog.ALERTS) }
@@ -137,6 +140,31 @@ fun SettingsScreen(
     var dirty by remember { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
     LaunchedEffect(confirmClose) { if (confirmClose) { kotlinx.coroutines.delay(3000); confirmClose = false } }
+
+    // v1.20.4: pemeriksaan perangkat — state di sini supaya hasil tetap ada saat pindah grup
+    var checkRunning by remember { mutableStateOf(false) }
+    var checkProgress by remember { mutableIntStateOf(0) }
+    var checkReport by remember { mutableStateOf<DeviceCheck.Report?>(null) }
+    val checkScope = rememberCoroutineScope()
+    val startCheck: (() -> Unit)? = onDeviceCheck?.let { run ->
+        {
+            if (!checkRunning) {
+                checkRunning = true
+                checkProgress = 0
+                checkScope.launch {
+                    try {
+                        checkReport = run { p -> checkProgress = p }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        info = tr("Device check failed: ", "Pemeriksaan gagal: ") + e.javaClass.simpleName
+                    } finally {
+                        checkRunning = false
+                    }
+                }
+            }
+        }
+    }
 
     val matches = SettingsCatalog.filter(query)
     val shown = SettingsCatalog.effective(group, matches)
@@ -223,7 +251,13 @@ fun SettingsScreen(
                                 info = tr("Calibration reset to default.", "Kalibrasi dikembalikan ke default.")
                             })
                         }
-                        else -> SystemGroup(prefs, setPrefs)
+                        else -> {
+                            SystemGroup(prefs, setPrefs)
+                            if (startCheck != null) {
+                                Divider()
+                                DeviceCheckSection(checkRunning, checkProgress, checkReport, startCheck)
+                            }
+                        }
                     }
                     Spacer(Modifier.height(24.dp))
                 }
@@ -584,6 +618,19 @@ private fun RecordGroup(prefs: AppPrefs, session: SessionUi, eventsInfo: String,
 
 @Composable
 private fun SystemGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
+    ToggleRow(
+        tr("Diagnostic log", "Log diagnostik"),
+        tr("Writes app status, temperature, dashcam segments and collision-warning causes to /sdcard/CustomAdas/logs (7 days; location only if turned on below)",
+            "Catat status app, suhu, segmen dashcam & penyebab peringatan tabrakan ke /sdcard/CustomAdas/logs (7 hari; lokasi hanya bila dinyalakan di bawah)"),
+        prefs.diagLog
+    ) { onChange(prefs.copy(diagLog = it)) }
+    if (prefs.diagLog) ToggleRow(
+        tr("Save location in the log", "Simpan lokasi di log"),
+        tr("Adds GPS position every 5 s so a drive can be matched to the map (flyovers, bridges, lights). Stays on this device only",
+            "Tambah posisi GPS tiap 5 s agar perjalanan bisa dicocokkan dengan peta (flyover, jembatan, lampu). Hanya tersimpan di perangkat ini"),
+        prefs.diagLogLocation
+    ) { onChange(prefs.copy(diagLogLocation = it)) }
+    Divider()
     val srcs = listOf(AppPrefs.CAM_AUTO, AppPrefs.CAM_FVISION, AppPrefs.CAM_ANDROID)
     Segmented(tr("Camera source", "Sumber kamera"), listOf(tr("Auto", "Otomatis"), "F-Vision", tr("Android camera", "Kamera Android")),
         srcs.indexOf(prefs.cameraSource).coerceAtLeast(0),
@@ -602,6 +649,59 @@ private fun SystemGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
         Segmented(null, row.map { it.first }, row.indexOfFirst { it.second == prefs.yoloModel }, null) {
             onChange(prefs.copy(yoloModel = row[it].second))
         }
+    }
+}
+
+/**
+ * v1.20.4: "Pemeriksaan perangkat" — satu tombol, ±15 s, hasil per butir (titik warna + teks, bukan warna saja)
+ * dan lokasi file laporan. Hanya tampil di Pengaturan (yang sudah dijeda saat berkendara).
+ */
+@Composable
+private fun DeviceCheckSection(running: Boolean, progress: Int, report: DeviceCheck.Report?, onStart: () -> Unit) {
+    val c = LocalSet.current
+    SectionTitle(tr("Device check", "Pemeriksaan perangkat"))
+    Hint(tr("Run while parked with the engine on and the dashcam connected (about 15 s). Checks the H.264 encoder, cameras, ",
+        "Jalankan saat parkir dengan mesin hidup & dashcam tersambung (±15 detik). Memeriksa encoder H.264, kamera, ") +
+        tr("fps, temperature, GPS, OBD and storage, and saves a text report without serial numbers, addresses or location.",
+            "fps, suhu, GPS, OBD dan ruang simpan, lalu menyimpan laporan teks tanpa nomor seri, alamat, maupun lokasi."))
+    Spacer(Modifier.height(8.dp))
+    if (running) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.height(52.dp).widthIn(min = 104.dp).background(c.seg, RoundedCornerShape(26.dp)).padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center) {
+                Text(fmt(tr("Checking… %d%%", "Memeriksa… %d%%"), progress), color = c.text, fontSize = HudType.Body, fontWeight = FontWeight.Bold)
+            }
+        }
+    } else {
+        PillButton2(if (report == null) tr("Run device check", "Jalankan pemeriksaan") else tr("Run again", "Periksa lagi"),
+            primary = report == null, onClick = onStart)
+    }
+    if (report != null) {
+        Spacer(Modifier.height(10.dp))
+        Column(Modifier.fillMaxWidth().background(c.card, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            for (it in report.items) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                    val col = when (it.level) {
+                        DeviceCheck.Level.OK -> StatOk
+                        DeviceCheck.Level.WARN -> StatWarn
+                        DeviceCheck.Level.FAIL -> StatFail
+                        DeviceCheck.Level.INFO -> c.dim
+                    }
+                    Box(Modifier.padding(top = 7.dp).size(10.dp).background(col, CircleShape))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row {
+                            Text(it.title, color = c.text, fontSize = HudType.Body, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text(DeviceCheck.levelLabel(it.level), color = col, fontSize = HudType.Caption, fontWeight = FontWeight.Bold)
+                        }
+                        Text(it.detail, color = c.dim, fontSize = HudType.Caption)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Hint(report.path?.let { tr("Report saved: ", "Laporan disimpan: ") + it }
+            ?: tr("The report could not be saved (storage permission?).", "Laporan tidak bisa disimpan (izin penyimpanan?)."))
     }
 }
 
@@ -714,6 +814,8 @@ private fun CalibrationStep(
                 tr("the green 5–30 m lines should then sit at the real distances.", "garis hijau 5–30 m lalu harus jatuh di jarak sebenarnya."))
             LabeledSlider(tr("Camera height", "Tinggi kamera"), draft.cameraHeightM, 0.8f..2.2f, "%.2f m") { setDraft(draft.copy(cameraHeightM = it)) }
             LabeledSlider(tr("Horizon (Y, 0 = top)", "Horizon (Y, 0 = atas)"), draft.horizonY, HorizonAutoApplier.MIN_Y..HorizonAutoApplier.MAX_Y, "%.3f") { setDraft(draft.copy(horizonY = it)) }
+            Hint(tr("Hood line: move the orange line onto the top edge of your bonnet/dashboard (1.00 = off). Detections below it are ignored.", "Garis kap: geser garis oranye ke tepi atas kap/dasbor mobil (1,00 = mati). Deteksi di bawahnya diabaikan."))
+            LabeledSlider(tr("Hood line (Y)", "Garis kap (Y)"), draft.hoodY, 0.6f..1.0f, "%.2f") { setDraft(draft.copy(hoodY = it)) }
             Value(
                 tr("Automatic horizon (from lanes)", "Horizon otomatis (dari lajur)"),
                 if (autoHorizon != null) String.format(
@@ -1076,6 +1178,7 @@ data class ObdStat(val label: String, val value: String, val warn: Boolean = fal
 
 private val StatOk = Color(0xFF34D27B)
 private val StatWarn = Color(0xFFFFB020)
+private val StatFail = Color(0xFFFF4D4F)
 
 /** v1.9 (audit): status sambungan OBD sebagai chip bertitik warna + teks (bukan kalimat kapital). */
 @Composable

@@ -102,6 +102,7 @@ fun CalibPreview(
         Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; setShadowLayer(4f, 0f, 1f, android.graphics.Color.BLACK) }
     }
     val noCam = tr("Dashcam is not sending images (camera off / DEMO)", "Dashcam belum mengirim gambar (kamera mati / DEMO)")
+    val hoodLabel = tr("hood", "kap")
     val horizonLabel = if (onHorizonDrag != null) tr("horizon — drag", "horizon — tarik") else "horizon"
 
     Box(
@@ -120,7 +121,7 @@ fun CalibPreview(
             if (img != null) drawImage(img, srcOffset = IntOffset.Zero, srcSize = IntSize(img.width, img.height),
                 dstSize = IntSize(size.width.toInt(), size.height.toInt()))
             else text(noCam, size.width / 2f, size.height / 2f, 0xFFBBBBBB.toInt(), 15.dp.toPx(), paint, center = true)
-            drawOverlay(lines, target, targetDist, paint, horizonLabel)
+            drawOverlay(lines, target, targetDist, paint, horizonLabel, draft.hoodY, hoodLabel)
         }
     }
 }
@@ -128,8 +129,9 @@ fun CalibPreview(
 private val YELLOW = Color(0xFFFFD43B)
 private val GREEN = Color(0xFF4CD964)
 private val CYAN = Color(0xFF3BD5FF)
+private val ORANGE = Color(0xFFFF9F43)
 
-private fun DrawScope.drawOverlay(l: CalibOverlay.Lines, target: GroundFit.Target?, dist: Float, paint: Paint, horizonLabel: String) {
+private fun DrawScope.drawOverlay(l: CalibOverlay.Lines, target: GroundFit.Target?, dist: Float, paint: Paint, horizonLabel: String, hoodY: Float, hoodLabel: String) {
     val w = size.width
     val h = size.height
     val sw = 2.dp.toPx()
@@ -158,6 +160,12 @@ private fun DrawScope.drawOverlay(l: CalibOverlay.Lines, target: GroundFit.Targe
         val y = l.horizonY * h
         drawLine(YELLOW, Offset(0f, y), Offset(w, y), sw, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
         text(horizonLabel, 8.dp.toPx(), y - 6.dp.toPx(), 0xFFFFD43B.toInt(), fs, paint)
+    }
+    // v1.21: garis kap — deteksi di bawahnya dianggap kap/dasbor sendiri
+    if (hoodY < 1f) {
+        val y = hoodY * h
+        drawLine(ORANGE, Offset(0f, y), Offset(w, y), sw, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
+        text(hoodLabel, 8.dp.toPx(), y - 6.dp.toPx(), 0xFFFF9F43.toInt(), fs, paint)
     }
     // objek acuan + jarak menurut draft
     if (target != null) {

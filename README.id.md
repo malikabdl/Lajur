@@ -28,13 +28,13 @@
   <a href="#-tanya-jawab">Tanya jawab</a>
 </p>
 
-![Versi](https://img.shields.io/badge/versi-1.20.2-9aa8ff?style=flat-square&labelColor=141824)
+![Versi](https://img.shields.io/badge/versi-1.21.0-9aa8ff?style=flat-square&labelColor=141824)
 ![Android](https://img.shields.io/badge/Android-12-3ddc84?style=flat-square&logo=android&logoColor=white&labelColor=141824)
 ![ABI](https://img.shields.io/badge/ABI-armeabi--v7a-ebbf86?style=flat-square&labelColor=141824)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white&labelColor=141824)
 ![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white&labelColor=141824)
 ![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white&labelColor=141824)
-![Test](https://img.shields.io/badge/unit%20test-332%20lulus-3ddc84?style=flat-square&labelColor=141824)
+![Test](https://img.shields.io/badge/unit%20test-395%20lulus-3ddc84?style=flat-square&labelColor=141824)
 ![License](https://img.shields.io/badge/lisensi-AGPL--3.0-2563eb?style=flat-square&labelColor=141824)
 
 </div>
@@ -312,6 +312,7 @@ dan render. Kontrak dan catatan teknis per versi ada di [`AGENTS.md`](AGENTS.md)
 | `verify_jni_contract.py` | Cek tanda tangan JNI terhadap pustaka native |
 | `probe.py` · `setup_vendor.py` · `license_from_device.py` | Pemeriksaan perangkat baca-saja dan tingkat dukungan · pasang file vendor dari perangkat atau APK Anda · salin lisensi ADAS dari app bawaan tanpa menampilkannya |
 | `gen_device_table.py` | Bangun ulang tabel perangkat dari `devices/*/device.json` |
+| `offline_map/OfflineMapBuilder.java` | Extract OSM (`.osm.pbf` + `.poly`, mis. Jawa dari Geofabrik) → peta jalan offline `.ljmap`; salin ke `/sdcard/CustomAdas/maps/`, jalan di wilayah itu tidak pernah diminta ke internet |
 
 ## 🔒 Privasi
 
@@ -319,11 +320,11 @@ Gambar kamera tidak pernah keluar dari head unit. Permintaan keluar hanya:
 
 | Layanan | Yang dikirim | Kapan | Cara mematikan |
 |---|---|---|---|
-| Tile peta OSM, atau CARTO bila Anda mengisi key sendiri · Overpass (jalan) | Area peta di sekitar mobil | Saat mengambil peta | Pengaturan → Peta OSM |
+| Tile peta OSM, atau CARTO bila Anda mengisi key sendiri · Overpass (jalan; overpass-api.de, bila gagal cadangan overpass.openstreetmap.fr / overpass.private.coffee / overpass.kumi.systems) | Area peta di sekitar mobil | Saat mengambil peta | Pengaturan → Peta OSM |
 | Nominatim / OSRM | Teks pencarian, posisi awal, tujuan | Saat mencari / membuat rute | Tidak memakai navigasi |
 | Open-Meteo | Koordinat dibulatkan ±11 km | Paling sering tiap 10 menit | Pengaturan → Cuaca internet |
 
-Tanpa akun, User-Agent generik. Perjalanan, kejadian, dan rekaman hanya disimpan di perangkat.
+Jalan di dalam peta offline (`/sdcard/CustomAdas/maps/*.ljmap`) dibaca dari file dan tidak pernah diminta ke Overpass. Tanpa akun, User-Agent generik. Perjalanan, kejadian, dan rekaman hanya disimpan di perangkat.
 
 <p align="right"><a href="#top">kembali ke atas ↑</a></p>
 

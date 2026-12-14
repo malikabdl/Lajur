@@ -26,7 +26,8 @@ import kotlin.math.min
  *    Kalman kecepatan-konstan per track (sumbu maju & lateral terpisah, [KalmanCvBank]).
  *    Noise ukur tumbuh dengan jarak & bergantung sumber (FCW/fused lebih akurat dari YOLO).
  *    Kecepatan relatif (km/h, negatif = mendekat) baru dilaporkan setelah [MIN_HITS_VEL] update.
- * 4. FCW = max(state vendor, state dari TTC objek di lajur ego).
+ * 4. FCW = max(state vendor, [FcwRule]: TTC/jarak objek di koridor ego, ditahan ≥ 0,25 s).
+ *    v1.21: kap/dasbor & pengendara ganda disaring dulu ([DetectionFilter]).
  *
  * Dipanggil dari SATU thread (worker pipeline). Tabel track pre-allocated.
  * Alokasi yang tersisa hanyalah pembuatan WorldState immutable itu sendiri
@@ -43,6 +44,14 @@ class PerceptionFusion {
     // --- tabel track (pre-allocated) ---
     private val trId = IntArray(MAX_TRACKS)
     private val trClass = IntArray(MAX_TRACKS)
+    /** v1.21: kelas tampil per track (suara berbobot, bukan deteksi terakhir). */
+    private val classVote = ClassVote(MAX_TRACKS)
+    /** v1.21: kotak terakhir per track (l,t,r,b) — asosiasi cadangan bila jarak melompat tapi kotaknya sama. */
+    private val trBox = FloatArray(MAX_TRACKS * 4)
+    /** v1.21: waktu track lahir — lampu lalu lintas & rambu baru ditampilkan setelah [MIN_STATIC_AGE_NS]. */
+    private val trBornNs = LongArray(MAX_TRACKS)
+    /** Umur minimum lampu lalu lintas sebelum ditampilkan — lebih lama bila OSM tidak mencatat lampu di dekat (AdasPipeline). */
+    @Volatile var lightMinAgeNs = MIN_STATIC_AGE_NS
     private val kx = KalmanCvBank(MAX_TRACKS, LAT_ACCEL_SIGMA)   // lateral (m, m/s)
     private val ky = KalmanCvBank(MAX_TRACKS, LON_ACCEL_SIGMA)   // maju (m, m/s; + = menjauh)
     private val trHits = IntArray(MAX_TRACKS)
@@ -62,6 +71,9 @@ class PerceptionFusion {
 
     /** Estimasi horizon otomatis dari lajur (Fase 5) — dibaca UI lewat [AutoHorizon.estimate]. */
     val autoHorizon = AutoHorizon()
+
+    /** v1.21: aturan FCW (TTC/jarak) — alasan pemicu terakhir dibaca perekam & log lewat field-nya. */
+    val fcwRule = FcwRule()
     private val hzLeft = FloatArray(MAX_LANE_FLOATS)
     private val hzRight = FloatArray(MAX_LANE_FLOATS)
 
@@ -91,7 +103,12 @@ class PerceptionFusion {
         val objects = track(nObs, nowNs)
 
         val fcwVendor = adas?.fcw?.state ?: 0
-        val fcwTtc = ttcAlert(objects, egoSpeedKmh)
+        fcwRule.begin(egoSpeedKmh, cal.vehicleWidthM)
+        for (i in objects.indices) {
+            val o = objects[i]
+            fcwRule.consider(o.id, o.classId, o.confidence, o.position.x, o.distanceM, o.relativeSpeedKmh, o.isValid)
+        }
+        val fcwLevel = fcwRule.finish(fcwVendor, nowNs)
         val ldwState = ldw?.state ?: 0
 
         return WorldState(
@@ -100,7 +117,7 @@ class PerceptionFusion {
             leftLanePoints = left,
             rightLanePoints = right,
             ldwAlertState = ldwState.coerceIn(0, 3),
-            fcwAlertState = max(fcwVendor, fcwTtc).coerceIn(0, 2),
+            fcwAlertState = fcwLevel,
             objects = objects,
             ldwState = ldwState,
             fcwState = fcwVendor,
@@ -129,11 +146,15 @@ class PerceptionFusion {
     }
 
     private fun feedHorizon(l: LaneInfo?, r: LaneInfo?, egoKmh: Float) {
-        if (egoKmh < AutoHorizon.MIN_SPEED_KMH || l == null || r == null) return
-        if (l.isCredible == 0 || r.isCredible == 0) return
-        val nl = undistortLane(l.points, hzLeft)
-        val nr = undistortLane(r.points, hzRight)
-        autoHorizon.add(hzLeft, nl, hzRight, nr, egoKmh)
+        if (egoKmh < AutoHorizon.MIN_SPEED_SINGLE_KMH) return
+        val okL = l != null && l.isCredible != 0
+        val okR = r != null && r.isCredible != 0
+        val nl = if (okL) undistortLane(l!!.points, hzLeft) else 0
+        val nr = if (okR) undistortLane(r!!.points, hzRight) else 0
+        // v1.21: tiap garis juga dipakai sendiri (kota: hampir selalu satu sisi saja)
+        if (okL) autoHorizon.addSingle(hzLeft, nl, true, egoKmh, cal.horizonX)
+        if (okR) autoHorizon.addSingle(hzRight, nr, false, egoKmh, cal.horizonX)
+        if (okL && okR && egoKmh >= AutoHorizon.MIN_SPEED_KMH) autoHorizon.add(hzLeft, nl, hzRight, nr, egoKmh)
     }
 
     /** @return jumlah titik (pasangan) yang ditulis ke [dst]. */
@@ -160,10 +181,17 @@ class PerceptionFusion {
         val fw = cal.frameWidth.toFloat()
         val fh = cal.frameHeight.toFloat()
 
-        for (d in detections) {
+        val hoodY = cal.hoodY
+        for (di in detections.indices) {
             if (n >= MAX_OBS) break
+            val d = detections[di]
             val b = d.bbox
-            val z = estimator.estimate(d.classId, b.left, b.top, b.right, b.bottom)
+            // v1.21: kap/dasbor sendiri & pengendara ganda (person di atas motor) dibuang sebelum tracking
+            if (DetectionFilter.isHood(b.left, b.top, b.right, b.bottom, hoodY)) continue
+            if (d.classId == CLASS_PERSON && isRiderOfAny(b.left, b.top, b.right, b.bottom, detections)) continue
+            if (DetectionFilter.isFourWheeler(d.classId) && isDuplicateVehicle(di, detections)) continue
+            val bottom = DetectionFilter.visibleBottom(b.bottom, hoodY)
+            val z = estimator.estimate(d.classId, b.left, b.top, b.right, bottom)
             if (z <= 0f) continue
             var x = estimator.lastX
             var y = estimator.lastY
@@ -246,8 +274,23 @@ class PerceptionFusion {
                     bestD = d; best = t
                 }
             }
+            // v1.21: kotak hampir sama dengan track yang baru terlihat = objek sama walau jarak estimasi melompat
+            // (12 Des: 920 dari 1424 pergantian ID karena jarak lompat > gerbang dengan kotak IoU > 0,5).
+            if (best < 0) {
+                var bestIou = TRACK_IOU_MIN
+                val ob = i * 4
+                for (t in 0 until MAX_TRACKS) {
+                    if (!trActive[t] || trUsed[t] || family(trClass[t]) != family(obClass[i])) continue
+                    if (nowNs - trSeenNs[t] > TRACK_IOU_MAX_AGE_NS) continue
+                    val tb = t * 4
+                    val v = iou(obBox[ob], obBox[ob + 1], obBox[ob + 2], obBox[ob + 3], trBox[tb], trBox[tb + 1], trBox[tb + 2], trBox[tb + 3])
+                    if (v > bestIou) { bestIou = v; best = t }
+                }
+            }
             val t = if (best >= 0) best else allocTrack(obClass[i], obX[i], obY[i], obSource[i], nowNs)
             if (t < 0) continue
+            if (best < 0) classVote.reset(t, obClass[i], obConf[i], voteWeight(obSource[i]))
+            System.arraycopy(obBox, i * 4, trBox, t * 4, 4)
             trUsed[t] = true
             if (best >= 0) {
                 val dt = ((nowNs - trSeenNs[t]) / 1e9f).coerceIn(0f, 1f)
@@ -257,10 +300,14 @@ class PerceptionFusion {
                 ky.update(t, obY[i], rangeSigma(obSource[i], obY[i]))
                 trHits[t]++
                 trSeenNs[t] = nowNs
-                trClass[t] = obClass[i]
+                trClass[t] = classVote.add(t, obClass[i], obConf[i], voteWeight(obSource[i]))
             }
             val o = i * 4
             val cls = trClass[t]
+            // v1.21: 12 Des — ±85 % deteksi "lampu lalu lintas" palsu (tiang, kabel, pohon, rambu, papan, langit) dan
+            // 49 dari 55 hanya muncul satu kali; lampu asli bertahan. Track tetap diperbarui, hanya belum ditampilkan.
+            if (cls == CLASS_TRAFFIC_LIGHT && nowNs - trBornNs[t] < lightMinAgeNs) continue
+            if (cls == CLASS_STOP_SIGN && nowNs - trBornNs[t] < MIN_STATIC_AGE_NS) continue
             val y = ky.pos[t]
             out.add(
                 FusedObject(
@@ -295,6 +342,7 @@ class PerceptionFusion {
         trActive[slot] = true
         trId[slot] = nextId++
         trClass[slot] = cls
+        trBornNs[slot] = nowNs
         kx.init(slot, x, lateralSigma(y))
         ky.init(slot, y, rangeSigma(src, y))
         trHits[slot] = 1
@@ -302,26 +350,28 @@ class PerceptionFusion {
         return slot
     }
 
-    // ------------------------------------------------------------------
-    // FCW berbasis TTC
-    // ------------------------------------------------------------------
-    private fun ttcAlert(objects: List<FusedObject>, egoSpeedKmh: Float): Int {
-        if (egoSpeedKmh < FCW_MIN_SPEED_KMH) return 0
-        val halfLane = cal.laneWidthM / 2f
-        var level = 0
-        for (o in objects) {
-            if (!o.isValid || abs(o.position.x) > halfLane) continue
-            if (!isVehicle(o.classId) && o.classId != CLASS_PERSON) continue
-            val closingMs = -o.relativeSpeedKmh / 3.6f
-            if (o.distanceM < CRITICAL_DIST_M) {
-                level = 2
-            } else if (closingMs > 0.5f) {
-                val ttc = o.distanceM / closingMs
-                if (ttc < TTC_CRITICAL_S) level = 2 else if (ttc < TTC_WARN_S) level = max(level, 1)
-            }
-            if (level == 2) break
+    private fun isDuplicateVehicle(i: Int, detections: List<Detection>): Boolean {
+        val a = detections[i]
+        val ab = a.bbox
+        for (k in detections.indices) {
+            if (k == i) continue
+            val o = detections[k]
+            if (!DetectionFilter.isFourWheeler(o.classId)) continue
+            val ob = o.bbox
+            val v = iou(ab.left, ab.top, ab.right, ab.bottom, ob.left, ob.top, ob.right, ob.bottom)
+            if (DetectionFilter.isDuplicateVehicle(a.confidence, o.confidence, i < k, v)) return true
         }
-        return level
+        return false
+    }
+
+    private fun isRiderOfAny(l: Float, t: Float, r: Float, b: Float, detections: List<Detection>): Boolean {
+        for (k in detections.indices) {
+            val v = detections[k]
+            if (!DetectionFilter.isTwoWheeler(v.classId)) continue
+            val vb = v.bbox
+            if (DetectionFilter.isRider(l, t, r, b, vb.left, vb.top, vb.right, vb.bottom)) return true
+        }
+        return false
     }
 
     private fun iou(
@@ -355,12 +405,13 @@ class PerceptionFusion {
         /** Jumlah update minimal sebelum kecepatan relatif dipercaya (TTC/HUD). */
         const val MIN_HITS_VEL = 3
         private const val TRACK_TIMEOUT_NS = 800_000_000L
+        private const val TRACK_IOU_MIN = 0.45f
+        private const val CLASS_TRAFFIC_LIGHT = 6
+        private const val CLASS_STOP_SIGN = 7
+        const val MIN_STATIC_AGE_NS = 400_000_000L
+        private const val TRACK_IOU_MAX_AGE_NS = 500_000_000L
         private const val FCW_IOU_MIN = 0.3f
         private const val MAX_LANE_RANGE_M = 80f
-        private const val FCW_MIN_SPEED_KMH = 15f
-        private const val TTC_WARN_S = 2.7f
-        private const val TTC_CRITICAL_S = 1.5f
-        private const val CRITICAL_DIST_M = 4f
 
         private val EMPTY = FloatArray(0)
         private val NO_CARS = emptyArray<CarInfo>()
@@ -379,6 +430,9 @@ class PerceptionFusion {
         fun lateralSigma(y: Float): Float = 0.15f + 0.02f * y
 
         fun isVehicle(cls: Int) = cls == 1 || cls == 2 || cls == 3 || cls == 4
+
+        /** FCW vendor selalu melapor "mobil" (tak membedakan truk/bus) → suaranya lemah. */
+        private fun voteWeight(src: Int) = if (src == SOURCE_FCW) 0.3f else 1f
 
         /** Famili kelas untuk tracking: kendaraan roda-4 saling boleh ditukar. */
         private fun family(cls: Int) = when (cls) {

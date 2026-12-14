@@ -35,6 +35,54 @@ class DistanceEstimatorTest {
         }
     }
 
+    /** v1.21: mobil di lajur sebelah — tepi luar kotak (muka depan) dipakai, bukan pusat yang tertarik ke tengah. */
+    @Test
+    fun sideCar_lateralFromOuterEdge() {
+        val cal = Calibration()
+        val est = DistanceEstimator(GroundProjector()).apply { configure(cal) }
+        for (d in floatArrayOf(4f, 8f, 15f)) {
+            val r = bbox(cal, 3.2f, d, 1.75f, 1.5f)
+            val p = GroundProjector().apply { configure(cal) }
+            val inner = FloatArray(2)
+            // sisi bodi terlihat memanjang ke belakang ke arah tengah gambar
+            assertTrue(p.groundToPixel(3.2f - 0.875f, d + 4.2f, inner))
+            val left = minOf(r[0], inner[0] / cal.frameWidth)
+            est.estimate(1, left, r[1], r[2], r[3])
+            assertEquals("d=$d", 3.2f * est.lastY / d, est.lastX, 0.2f)
+        }
+    }
+
+    /** Tepi luar terpotong bingkai saat dekat → pakai sudut belakang-dalam, mobil tetap di lajurnya. */
+    @Test
+    fun sideCar_clippedAtFrameEdge_staysInItsLane() {
+        val cal = Calibration()
+        val est = DistanceEstimator(GroundProjector()).apply { configure(cal) }
+        val p = GroundProjector().apply { configure(cal) }
+        val front = FloatArray(2); val inner = FloatArray(2)
+        assertTrue(p.groundToPixel(3.2f, 3f, front))
+        assertTrue(p.groundToPixel(3.2f - 0.875f, 3f + 4.2f, inner))
+        val bottom = front[1] / cal.frameHeight
+        est.estimate(1, inner[0] / cal.frameWidth, bottom - 0.3f, 1f, bottom)
+        assertTrue("x=${est.lastX}", est.lastX > 2.4f && est.lastX < 4.5f)
+    }
+
+    /** v1.21: bawah kotak bergeser 1 piksel di sekitar horizon tidak boleh membuat jarak melompat (dulu 2× di sekitar 60 m / horizon). */
+    @Test
+    fun nearHorizon_distanceIsContinuous() {
+        val cal = Calibration(horizonY = 0.45f)
+        val est = DistanceEstimator(GroundProjector()).apply { configure(cal) }
+        val wN = 60f / cal.frameWidth             // mobil ±60 px lebar
+        var prev = -1f
+        var v = 0.60f
+        while (v > 0.40f) {
+            val z = est.estimate(1, 0.5f - wN / 2f, v - 0.05f, 0.5f + wN / 2f, v)
+            assertTrue("v=$v z=$z", z > 0f)
+            if (prev > 0f) assertTrue("v=$v lompat $prev → $z", abs(z - prev) / prev < 0.2f)
+            prev = z
+            v -= 1f / cal.frameHeight
+        }
+    }
+
     @Test
     fun unknownClass_fallsBackToGround() {
         val cal = Calibration()

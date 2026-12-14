@@ -8,5 +8,10 @@
             android:name="com.customadas.YoloBenchActivity"
             android:exported="true"
             android:screenOrientation="sensorLandscape" />
+        <!-- HANYA build debug: isi kalibrasi tepat dari adb (lihat CalibSetReceiver.kt). Izin DUMP = hanya shell. -->
+        <receiver
+            android:name="com.customadas.CalibSetReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

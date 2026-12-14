@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -244,6 +245,18 @@ fun VideoGalleryScreen(
                                 else tr("Export failed", "Gagal menyimpan ke Galeri")
                             }
                         },
+                        onToggleLock = {
+                            scope.launch {
+                                val lock = !cur.locked
+                                val ok = withContext(Dispatchers.IO) { DashcamRecorder.setLocked(cur, lock) }
+                                statusMsg = when {
+                                    !ok -> tr("Could not change the lock", "Gagal mengubah kunci")
+                                    lock -> tr("Locked — quota will not delete it", "Terkunci — tidak dihapus kuota")
+                                    else -> tr("Unlocked — quota may delete it", "Kunci dibuka — bisa dihapus kuota")
+                                }
+                                refreshTick++
+                            }
+                        },
                         onDelete = {
                             scope.launch {
                                 withContext(Dispatchers.IO) {
@@ -324,6 +337,11 @@ private fun ClipListCard(
                     color = tagFg, fontSize = HudType.Small, fontWeight = FontWeight.Bold,
                     modifier = Modifier.background(tagBg, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
                 )
+                if (clip.locked) Text(
+                    tr("Locked", "Terkunci"),
+                    color = Color.White, fontSize = HudType.Small, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.background(pal.accent, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
+                )
             }
             Text(clip.subtitle, color = pal.dim, fontSize = HudType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -340,6 +358,7 @@ private fun ClipPlayerPane(
     statusMsg: String,
     onConvertMp4: () -> Unit,
     onExportGallery: (File) -> Unit,
+    onToggleLock: () -> Unit,
     onDelete: () -> Unit
 ) {
     val mp4 = clip.mp4File
@@ -373,11 +392,9 @@ private fun ClipPlayerPane(
         }
     }
 
-    DisposableEffect(clip.id) {
-        onDispose {
-            try { videoView?.stopPlayback() } catch (_: Exception) {}
-        }
-    }
+    // v1.21.1: dulu onDispose(clip.id) menghentikan VideoView yang SAMA setelah klip baru dimuat → pilih klip lain
+    // = layar hitam. Kini tiap klip punya VideoView sendiri (key) yang dilepas lewat onRelease.
+    var playError by remember(clip.id) { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Video Viewport (16:9)
@@ -390,30 +407,37 @@ private fun ClipPlayerPane(
             contentAlignment = Alignment.Center
         ) {
             if (mp4 != null && mp4.isFile) {
-                AndroidView(
-                    factory = { c ->
-                        VideoView(c).apply {
-                            setOnPreparedListener { mp ->
-                                mp.isLooping = true
-                                durMs = mp.duration.coerceAtLeast(1)
-                                start()
-                                playing = true
+                key(mp4.path) {
+                    AndroidView(
+                        factory = { c ->
+                            VideoView(c).apply {
+                                setOnPreparedListener { mp ->
+                                    mp.isLooping = true
+                                    durMs = mp.duration.coerceAtLeast(1)
+                                    playError = null
+                                    start()
+                                    playing = true
+                                }
+                                setOnErrorListener { _, what, extra ->
+                                    playError = tr("Cannot play this video ($what/$extra)", "Video tidak bisa diputar ($what/$extra)")
+                                    playing = false
+                                    true   // tanpa dialog bawaan
+                                }
+                                setVideoURI(Uri.fromFile(mp4))
+                                videoView = this
                             }
-                            setVideoURI(Uri.fromFile(mp4))
-                            videoView = this
-                        }
-                    },
-                    update = { vv ->
-                        videoView = vv
-                        if (vv.tag != mp4.path) {
-                            vv.tag = mp4.path
-                            vv.setVideoURI(Uri.fromFile(mp4))
-                            vv.start()
-                            playing = true
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                )
+                        },
+                        onRelease = { vv ->
+                            try { vv.stopPlayback() } catch (_: Exception) {}
+                            if (videoView === vv) videoView = null
+                        },
+                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                    )
+                }
+                playError?.let {
+                    Text(it, color = Color(0xFFFCA5A5), fontSize = HudType.Body,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp))
+                }
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -550,6 +574,23 @@ private fun ClipPlayerPane(
                     Text(tr("Save to Gallery", "Simpan Galeri"),
                         color = pal.text, fontSize = HudType.Body, fontWeight = FontWeight.SemiBold)
                 }
+            }
+            // v1.20.5: kunci klip (loop → folder locked/, kejadian → penanda .locked)
+            Box(
+                Modifier
+                    .height(52.dp)
+                    .pressable(
+                        label = tr("Lock clip", "Kunci klip"),
+                        state = if (clip.locked) tr("Locked", "Terkunci") else tr("Not locked", "Tidak terkunci"),
+                        onClick = onToggleLock
+                    )
+                    .background(if (clip.locked) pal.accent else pal.segment, RoundedCornerShape(26.dp))
+                    .border(1.dp, if (clip.locked) pal.accent else border, RoundedCornerShape(26.dp))
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (clip.locked) tr("Unlock", "Buka kunci") else tr("Lock clip", "Kunci klip"),
+                    color = if (clip.locked) Color.White else pal.text, fontSize = HudType.Body, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.weight(1f))
             val delBg = if (confirmDel) EndNav.RED else if (day) EndNav.RED_SOFT else EndNav.RED_SOFT_NIGHT

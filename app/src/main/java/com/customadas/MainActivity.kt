@@ -175,7 +175,7 @@ class MainActivity : ComponentActivity() {
                     if (level != appliedLevel) {
                         appliedLevel = level
                         birdEye.setTargetFps(level.renderFps)
-                        birdEye.setLowPoly(level.lowPoly)
+                        birdEye.setThermal(level.lowPoly, level == ThermalMonitor.Level.CRITICAL)
                     }
                     // v0.9: pose ego untuk jalan peta 3D + panel peta (10 Hz)
                     val sp = app.speed
@@ -220,7 +220,8 @@ class MainActivity : ComponentActivity() {
                         val hot = level == ThermalMonitor.Level.HOT || level == ThermalMonitor.Level.CRITICAL
                         if (prefs.mapEnabled) {
                             birdEye.renderer.mapSource = app.mapRoads.latest
-                            app.mapRoads.update(sp.lat, sp.lon, allowDownload = !hot)
+                            app.mapRoads.routeSource = app.nav.route   // v1.21.1: sel sepanjang rute diunduh di muka
+                            app.mapRoads.update(sp.lat, sp.lon, allowDownload = !hot, bearingDeg = sp.bearingDeg, speedKmh = sp.speedKmh)
                         } else birdEye.renderer.mapSource = null
                         // v1.10: gerbang tol 3D memakai data peta yang sama (diunduh hanya bila peta / asisten aktif)
                         birdEye.renderer.tollSource = if (prefs.tollGates) app.mapRoads.tolls else null
@@ -438,7 +439,10 @@ class MainActivity : ComponentActivity() {
                         day = dayTheme,
                         onDemo = { showSettings = false; pipeline.demoMode = true },
                         licenseText = if (hud.verifyResult == 1) tr("ADAS license valid", "ADAS lisensi valid") else "",
-                        onOpenGallery = { showSettings = false; showGallery = true }
+                        onOpenGallery = { showSettings = false; showGallery = true },
+                        onDeviceCheck = { progress ->
+                            com.customadas.util.DeviceCheckRunner.run(this@MainActivity, app, { hud }, progress)
+                        }
                     )
                     }
                     if (settingsPaused) {
@@ -684,16 +688,25 @@ class MainActivity : ComponentActivity() {
     private fun q(v: Float): Float = if (v.isNaN()) v else kotlin.math.round(v)
 
     private fun logStats(h: HudState) {
-        Log.i(
-            TAG,
-            String.format(
+        val line = String.format(
                 java.util.Locale.US,
                 "STATS render=%.1f pipe=%.1f adas=%.1f yolo=%.1f cam=%.1f yoloMs=%.1f preMs=%.1f adasMs=%.1f temp=%.1f level=%s obj=%d backend=%s demo=%b stopgo=%d lead=%.1f limit=%d map=%d",
                 h.renderFps, h.pipelineFps, h.adasFps, h.yoloFps, h.cameraFps, h.yoloMs, h.preMs, h.adasMs,
                 h.tempC, h.thermalLevel, h.objectCount, h.yoloBackend, h.demoMode,
                 app.pipeline.adas.stopGo, h.leadDistanceM, h.assist.limitKmh, birdEye.renderer.mapState
             )
-        )
+        Log.i(TAG, line)
+        val r = birdEye.renderer
+        com.customadas.util.FileLog.i("STATS", line.removePrefix("STATS ") + String.format(java.util.Locale.US,
+            " raw=%.1f hot30=%b ruas=%s layer=%d tol=%b lampu=%d",
+            app.thermal.rawC, app.thermal.sustainedHot,
+            if (r.logLane < 0) "-" else "${r.logLane + 1}/${r.logLanes}", r.logLayer, r.logToll, app.pipeline.lightColor))
+        // v1.21: posisi untuk mencocokkan perjalanan dengan peta (flyover, jembatan, lampu) — hanya bila diizinkan pengguna
+        val sp = app.speed
+        if (com.customadas.util.FileLog.logLocation && sp.hasLocation) {
+            com.customadas.util.FileLog.i("POS", String.format(java.util.Locale.US, "%.6f,%.6f brg=%.0f v=%.1f src=%s osmLampu=%.0f",
+                sp.lat, sp.lon, sp.bearingDeg, sp.speedKmh, sp.source, app.pipeline.osmSignalM))
+        }
     }
 
     /** Lebar lajur (m) dari titik lajur kiri/kanan terdekat (bird's-eye), -1 bila tidak ada. */

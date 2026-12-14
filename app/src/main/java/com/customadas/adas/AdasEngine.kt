@@ -130,7 +130,14 @@ class AdasEngine(
             nc.vehicleHeight = cal.cameraHeightM
             nc.vehicleWidth = cal.vehicleWidthM
         }
+        val credible = nc.isCalibCredible
         AdasJniInterface.setConfig(nc)
+        // v1.21: catat kalibrasi yang benar-benar dipakai vendor (dibaca ulang) — tanpa data pribadi
+        val back = AdasJniInterface.getAdasConfig()
+        com.customadas.util.FileLog.i("ADASCFG", String.format(java.util.Locale.US,
+            "credibleSebelum=%d credible=%d vp=%.1f,%.1f tinggi=%.2f lebar=%.2f (dari kalibrasi app: %s)",
+            credible, back?.isCalibCredible ?: -1, back?.x ?: Float.NaN, back?.y ?: Float.NaN,
+            back?.vehicleHeight ?: Float.NaN, back?.vehicleWidth ?: Float.NaN, if (credible == 0) "ya" else "tidak"))
     }
 
     /**
