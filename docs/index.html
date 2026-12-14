@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lajur | 3D ADAS for Android Head Units</title>
-  <meta name="description" content="Lajur v1.21.0 brings YOLOv8n, 3D Indonesian OpenStreetMap roads, CARTO, TomTom Live Traffic, and a 5 GB MP4 dashcam to 32-bit Android head units.">
+  <meta name="description" content="Lajur v1.21.0 brings YOLOv8n, 3D Indonesian OpenStreetMap roads with an offline Java map, CARTO, TomTom Live Traffic, and a 5 GB MP4 dashcam to 32-bit Android head units.">
   <link rel="icon" type="image/svg+xml" href="./assets/lajur-favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -73,7 +73,7 @@
             </div>
             <div class="strip-cell">
               <span class="strip-label" data-i18n="strip_tests">JVM tests</span>
-              <span class="strip-val num" data-i18n="strip_tests_val">395 passing</span>
+              <span class="strip-val num" data-i18n="strip_tests_val">417 passing</span>
             </div>
           </figcaption>
         </figure>
@@ -163,7 +163,7 @@
             <span class="fig-label" data-i18n="fig_3">Extra clearcoat shader cost per frame</span>
           </div>
           <div class="fig-cell">
-            <span class="fig-num">395</span>
+            <span class="fig-num">417</span>
             <span class="fig-label" data-i18n="fig_4">JVM unit tests passing before every release</span>
           </div>
         </div>
@@ -204,6 +204,10 @@
             <tr>
               <th scope="row" data-i18n="sp_5_k">Maps and routing</th>
               <td data-i18n="sp_5_v">3D OpenStreetMap Indonesia roads, CARTO Voyager or Dark Matter tiles, TomTom Live and OSRM</td>
+            </tr>
+            <tr>
+              <th scope="row" data-i18n="sp_6_k">Offline road map</th>
+              <td data-i18n="sp_6_v">All of Java in one 521 MB file built from an OSM extract on your PC; roads inside it are never requested online</td>
             </tr>
           </tbody>
         </table>
@@ -328,7 +332,7 @@
           hero_title: '3D ADAS for 32-bit Android head units.',
           hero_lede: 'YOLOv8n, Indonesian 3D maps, live traffic, and a 5 GB MP4 dashcam.',
           hero_cta_install: 'Install guide', hero_cta_repo: 'View repository',
-          strip_target: 'Target hardware', strip_release: 'Latest release', strip_tests: 'JVM tests', strip_tests_val: '395 passing',
+          strip_target: 'Target hardware', strip_release: 'Latest release', strip_tests: 'JVM tests', strip_tests_val: '417 passing',
           views_title: 'Four real road conditions',
           views_note: 'Captured directly from the OpenGL ES 3.0 renderer and live map modules.',
           tab_traffic: 'CARTO and TomTom', tab_tunnel: 'LED Tunnels', tab_zoss: 'School zones and ETLE', tab_arterial: 'Arterial and busway',
@@ -354,6 +358,7 @@
           sp_3_k: 'Detection and OCR', sp_3_v: 'YOLOv8n INT8 across 8 road classes plus offline Indonesian license plate reader via ML Kit',
           sp_4_k: 'MP4 dashcam', sp_4_v: '1-minute H.264 2.5 Mbps loop clips, Auto Night Boost in low light, and in-app video gallery',
           sp_5_k: 'Maps and routing', sp_5_v: '3D OpenStreetMap Indonesia roads, CARTO Voyager or Dark Matter tiles, TomTom Live and OSRM',
+          sp_6_k: 'Offline road map', sp_6_v: 'All of Java in one 521 MB file built from an OSM extract on your PC; roads inside it are never requested online',
           inst_title: 'Install on your head unit',
           inst_lede: 'Check your unit while parked, then install the APK over ADB. No root needed.',
           step_1: 'Check 32-bit ABI, USB permissions, and the F-Vision camera over ADB.',
@@ -368,7 +373,7 @@
           hero_title: 'ADAS 3D untuk head unit Android 32-bit.',
           hero_lede: 'YOLOv8n, peta 3D Indonesia, lalu lintas langsung, dan dashcam MP4 5 GB.',
           hero_cta_install: 'Panduan instalasi', hero_cta_repo: 'Lihat repositori',
-          strip_target: 'Target perangkat', strip_release: 'Versi rilis', strip_tests: 'Pengujian JVM', strip_tests_val: '395 lulus',
+          strip_target: 'Target perangkat', strip_release: 'Versi rilis', strip_tests: 'Pengujian JVM', strip_tests_val: '417 lulus',
           views_title: 'Empat kondisi jalan Indonesia',
           views_note: 'Tangkapan langsung dari mesin OpenGL ES 3.0 dan modul peta Lajur.',
           tab_traffic: 'CARTO dan TomTom', tab_tunnel: 'Terowongan LED', tab_zoss: 'Zona sekolah dan ETLE', tab_arterial: 'Arteri dan busway',
@@ -394,6 +399,7 @@
           sp_3_k: 'Deteksi dan OCR', sp_3_v: 'YOLOv8n INT8 delapan kelas jalan raya serta pembaca plat nomor Indonesia offline via ML Kit',
           sp_4_k: 'Rekam dashcam MP4', sp_4_v: 'Loop 1 menit H.264 2,5 Mbps, Auto Night Boost saat gelap, dan galeri pemutar video di dalam aplikasi',
           sp_5_k: 'Peta dan navigasi', sp_5_v: 'Jalan 3D OpenStreetMap Indonesia, panel CARTO Voyager atau Dark Matter, serta rute TomTom Live dan OSRM',
+          sp_6_k: 'Peta jalan offline', sp_6_v: 'Seluruh Pulau Jawa dalam satu file 521 MB yang dibuat dari extract OSM di PC; jalan di dalamnya tidak pernah diminta ke internet',
           inst_title: 'Pasang di head unit Anda',
           inst_lede: 'Cek perangkat saat mobil parkir, lalu pasang APK lewat ADB tanpa root.',
           step_1: 'Periksa ABI 32-bit, izin USB, dan kamera F-Vision lewat ADB.',

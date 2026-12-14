@@ -34,7 +34,7 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white&labelColor=141824)
 ![OpenGL ES](https://img.shields.io/badge/OpenGL%20ES-3.0-5586a4?style=flat-square&logo=opengl&logoColor=white&labelColor=141824)
 ![TFLite](https://img.shields.io/badge/YOLOv8n-INT8%20GPU-ff6f00?style=flat-square&logo=tensorflow&logoColor=white&labelColor=141824)
-![Tests](https://img.shields.io/badge/unit%20tests-395%20passing-3ddc84?style=flat-square&labelColor=141824)
+![Tests](https://img.shields.io/badge/unit%20tests-417%20passing-3ddc84?style=flat-square&labelColor=141824)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-2563eb?style=flat-square&labelColor=141824)
 
 </div>
