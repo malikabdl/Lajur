@@ -11,7 +11,8 @@ Sebelum mulai:
 - **Parkir mobil.** Mesin atau ACC menyala supaya head unit tidak tidur, rem tangan aktif. Colokkan dashcam bila ada.
 - Di head unit: Pengaturan → Tentang → ketuk **Nomor build** 7 kali, lalu di **Opsi pengembang** nyalakan USB
   debugging dan, bila ada, debugging nirkabel / jaringan. Catat alamat IP head unit (Pengaturan → Wi-Fi →
-  jaringan Anda). Sebagian head unit menyimpan opsi pengembang di menu pabrik: bila begitu, buka sendiri dan
+  jaringan Anda). Head unit dan komputer harus di **Wi-Fi atau hotspot yang sama** (head unit di hotspot HP dan
+  laptop di Wi-Fi rumah tidak bisa saling melihat). Sebagian head unit menyimpan opsi pengembang di menu pabrik: bila begitu, buka sendiri dan
   jangan ubah apa pun selain itu.
 - Di komputer: [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) (`adb`),
   Python 3.9+, Git, dan ruang kosong sekitar 10 GB untuk alat build Android.
@@ -30,28 +31,50 @@ unit. Patuhi aturan dasar di bawah selama sesi ini, dan mulai dari langkah 0. Ja
 
 Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari awal.
 
+- **Melanjutkan sesi sebelumnya?** Bila `backup/*/changes.md` sudah ada, baca yang terbaru dulu, tunjukkan daftar
+  periksanya dan langkah terakhir yang selesai, lalu tanya apakah lanjut dari situ. Jangan membuat cadangan baru atau
+  mengulang wawancara ini kecuali saya mau. Tetap catat di `changes.md` yang sama, di bawah judul tanggal hari ini.
+- **Belum di mobil?** Langkah 4 (alat build, model YOLO), ditambah pembuatan peta offline dari langkah 6, tidak pernah menyentuh head unit: tawarkan
+  mengerjakannya dulu di rumah, supaya saya tidak duduk berjam-jam di mobil dengan ACC menyala. Bila saya sudah di
+  mobil dan ada unduhan panjang, ingatkan bahwa ACC yang lama menyala menguras aki.
+
 - Ajukan **satu pertanyaan sekali**, sertakan rekomendasi Anda, lalu tunggu jawaban saya. Jangan lanjut selama
   jawabannya belum jelas; tanyakan lagi, jangan menebak.
 - Sedang buru-buru? Sebelum pertanyaan pertama, tawarkan jalan pintas: tampilkan semua jawaban yang Anda sarankan
-  sekaligus sebagai daftar periksa di bawah, dan biarkan saya mengubah butir mana pun sebelum mengonfirmasi.
+  sekaligus sebagai daftar periksa di bawah, dan biarkan saya mengubah butir mana pun sebelum mengonfirmasi. Isi
+  hanya rekomendasi yang sungguhan; butir yang bergantung pada fakta tentang saya (tempat saya berkendara, merek,
+  komputer saya) diberi "?" dan ditanyakan, jangan ditebak.
 - Minimal mencakup:
   1. Head unit, dashcam, dan app dashcam seperti yang saya isi di atas: sudah benar? Mobil parkir, mesin atau ACC
-     menyala?
+     menyala? Lajur sudah terpasang, dan dari mana (APK GitHub Release, atau saya build sendiri di komputer mana)?
+     Itu menentukan apakah build baru bisa memperbaruinya (lihat langkah 6).
   2. Sambungan: debugging nirkabel sudah aktif, dan alamat IP (serta port atau kode pairing) sudah siap?
   3. Unduhan di komputer ini, ya atau tidak untuk masing-masing: alat build Android (sekitar 10 GB) dan model YOLO
-     (Ultralytics plus bobot YOLOv8n; tanpa itu tidak ada deteksi objek).
+     (Ultralytics ikut memasang PyTorch, beberapa GB, plus bobot YOLOv8n; tanpa itu tidak ada deteksi objek).
+     Bila probe nanti menunjukkan tingkat 0, ada jalan pintas: pasang APK dari
+     [GitHub Releases](https://github.com/malikabdl/Lajur/releases) proyek ini tanpa build (tingkat 0 tidak butuh
+     file vendor). Sebutkan versinya dibanding clone ini (`versionName` di `app/build.gradle.kts`): rilisnya bisa
+     lebih lama. APK rilis **tanpa model YOLO**, jadi tanpa deteksi objek: DEMO, replay, tampilan 3D, navigasi.
+     Bila saya menulis "tidak ada" untuk dashcam, tingkat 0 sudah pasti: tawarkan jalan pintas ini sekarang,
+     sebelum unduhan besar apa pun.
   4. Bila probe di langkah 2 nanti menunjukkan tingkat 2 (belum bisa diketahui sekarang, jadi tanyakan sebagai
      "bila"): bolehkah APK app dashcam disalin ke komputer ini untuk membaca file vendor, dan lisensi dibaca dari
      log perangkat? Bila app dashcam bawaan nanti sedang jalan: dihentikan sementara, atau dinonaktifkan?
-  5. Data jalan untuk tampilan 3D dan peringatan jalan, pilih satu:
+  5. Data jalan untuk tampilan 3D dan peringatan jalan:
      (a) **offline, Pulau Jawa** — wilayah yang sudah diuji (unduhan ± 900 MB, file ± 520 MB di head unit);
      (b) **offline, wilayah lain** — wilayah mana? Langkahnya sama, tetapi belum diuji. Geofabrik membagi Indonesia
      per kelompok pulau (Sumatra, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua, Jawa; daftar di
-     `download.geofabrik.de/asia/indonesia.html`); negara lain punya halamannya sendiri. Sebutkan dulu ukuran
-     unduhannya;
+     `download.geofabrik.de/asia/indonesia.html`); negara lain punya halamannya sendiri. Buka halaman wilayah
+     itu di Geofabrik (ada peta batasnya) dan pastikan tempat saya berkendara ada di dalamnya; jangan menebak suatu
+     tempat masuk kelompok pulau mana. Dekat perbatasan, atau sering melintasi dua wilayah, pakai kedua file.
+     Sebutkan dulu ukuran unduhannya;
      (c) **online semua** — diambil dari Overpass sambil berkendara (memakai data seluler, mengirim area sekitar mobil).
-     Untuk (a) atau (b): butuh sekitar 11 GB RAM kosong untuk membuatnya, dan disalin dengan `adb push` atau saya
-     salin sendiri lewat flashdisk ke `CustomAdas/maps/`? (Panel peta 2D dan pencarian rute tetap butuh internet.)
+     (a) dan (b) bisa digabung: satu file `.ljmap` per wilayah di folder yang sama; di luar wilayah itu data jalan
+     tetap diambil online. Membuatnya butuh sekitar 11 GB RAM kosong untuk Jawa (wilayah lebih kecil butuh lebih
+     sedikit, belum diukur): periksa sendiri RAM komputer ini. Tidak cukup → tawarkan membuatnya di komputer lain
+     lalu menyalin `.ljmap`-nya, atau pilih (c). Komputer itu hanya butuh JDK 17, satu file
+     `scripts/offline_map/OfflineMapBuilder.java`, dan RAM-nya — tanpa Android SDK dan tanpa clone penuh. Disalin dengan `adb push`, atau saya salin sendiri lewat flashdisk
+     ke `CustomAdas/maps/`? (Panel peta 2D dan pencarian rute tetap butuh internet.)
      Juga opsional: akses notifikasi untuk kartu belokan Google Maps / Waze.
   6. Di akhir: debugging nirkabel dibiarkan untuk pembaruan atau dimatikan? Siapkan laporan perangkat?
 - Lalu tulis ulang semua jawaban saya sebagai satu daftar periksa dan minta saya mengonfirmasinya ("ya, mulai").
@@ -89,7 +112,8 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
 
 ## 1. Sambungkan
 
-- Tanyakan alamat IP head unit. Coba `adb connect <ip>:5555`. Bila ditolak, tanyakan port di pengaturan pengembang
+- Tanyakan alamat IP head unit. Coba `adb connect <ip>:5555`. Bila timeout, pastikan dulu head unit dan komputer
+  ini di Wi-Fi atau hotspot yang sama (tanya saya; `ping <ip>` harus menjawab). Bila ditolak, tanyakan port di pengaturan pengembang
   atau debugging nirkabel head unit (sebagian unit memakai port tetap lain). Pada Android 11+ dengan **Debugging
   nirkabel**, minta kode dan port pemasangan, lalu `adb pair` dan `adb connect`.
 - `adb devices` harus menunjukkan `device`. Bila `unauthorized`, minta saya menerima dialog "Izinkan USB debugging?"
@@ -133,7 +157,8 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
   Beri tahu saya apa yang akan diunduh sebelum mengunduhnya.
 - Model YOLO: `python scripts/export_yolo.py --sizes 416` di virtual environment Python (memasang Ultralytics dan
   mengunduh bobot YOLOv8n). Bila saya menolak, app tetap bisa di-build dan jalan tanpa deteksi objek.
-- `gradlew testDebugUnitTest assembleDebug` (`gradlew.bat` di Windows) harus lulus sebelum memasang apa pun.
+- `gradlew testDebugUnitTest assembleDebug` (`gradlew.bat` di Windows) harus lulus sebelum memasang build sendiri.
+  Tidak diperlukan untuk jalan pintas rilis tingkat 0.
 
 ## 5. Khusus tingkat 2: file vendor dan lisensi
 
@@ -155,6 +180,16 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
 
 - `adb -s <serial> install -r -g app/build/outputs/apk/debug/app-debug.apk`
   (atau `scripts/install.ps1 -Device <serial>` / `scripts/install.sh <serial>`).
+  Tingkat 0 dengan jalan pintas rilis: unduh `Lajur-v<versi>.apk` dari halaman GitHub Releases ke folder sementara
+  di luar repo. Sebelum memasang, cocokkan SHA-256-nya dengan yang tertulis di catatan rilis
+  (`certutil -hashfile <apk> SHA256` di Windows, `sha256sum <apk>` di sistem lain); berhenti bila beda. Lalu pasang
+  file itu dengan cara yang sama.
+- **Tanda tangan bentrok** (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`): Lajur yang terpasang ditandatangani pihak lain
+  (APK rilis, atau build dari komputer lain). Android hanya mengizinkan penanda tangan yang sama memperbarui app.
+  Jelaskan pilihannya dan tanya saya: (a) pasang APK jenis yang sama seperti sebelumnya (rilis di atas rilis), atau
+  (b) uninstall Lajur dulu — `adb -s <serial> uninstall com.customadas.teslakw`, dicatat di `changes.md`. Uninstall
+  menghapus pengaturan, kalibrasi, tempat tersimpan, dan daftar perjalanan Lajur; rekaman dan peta offline di
+  `/sdcard/CustomAdas/` tetap ada. Lajur bukan paket sistem, jadi ini boleh, tetapi hanya dengan persetujuan saya.
 - **Tingkat 2:** bila probe menunjukkan app dashcam bawaan sedang jalan, tanyakan pilihan saya:
   (a) hentikan untuk sekarang — `am force-stop <paket>`; app itu bisa menyala sendiri saat dashcam tersambung ulang —
   atau (b) nonaktifkan — `pm disable-user --user 0 <paket>`, dicatat di `changes.md` dengan `pm enable <paket>`
@@ -178,10 +213,13 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
   dan pembuatnya butuh sekitar 11 GB RAM kosong.
   - Unduh `<wilayah>-latest.osm.pbf` dan `<wilayah>.poly` dari [Geofabrik](https://download.geofabrik.de/)
     (Jawa: `asia/indonesia/java-latest.osm.pbf` dan `asia/indonesia/java.poly`) ke folder di luar repo. Geofabrik
-    lambat per sambungan; bersabarlah.
+    lambat per sambungan; bersabarlah. Tanggal extract untuk perintah build tertera di halaman Geofabrik, di
+    samping file `-latest.osm.pbf`.
   - Buat dengan JDK 17 dari langkah 4:
     `java -Xmx10g scripts/offline_map/OfflineMapBuilder.java <wilayah>-latest.osm.pbf <wilayah>.poly <nama>.ljmap <tanggal extract YYYY-MM-DD>`
     (Jawa: ± 2 menit, file ± 520 MB). `.ljmap` dan `.osm.pbf` di-gitignore; jangan pernah di-commit.
+  - Periksa ruang dulu: `adb -s <serial> shell df -h /sdcard` harus menunjukkan sisa minimal ukuran file + 1 GB;
+    bila kurang, berhenti dan beri tahu saya.
   - `adb -s <serial> shell mkdir -p /sdcard/CustomAdas/maps`, lalu
     `adb -s <serial> push <nama>.ljmap /sdcard/CustomAdas/maps/` (catat; batalkan dengan
     `adb -s <serial> shell rm /sdcard/CustomAdas/maps/<nama>.ljmap`). Lajur memakainya dalam satu menit, tanpa
@@ -200,5 +238,9 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
   `devices/<merek>-<model>/` sesuai [`devices/README.md`](devices/README.md).
 - Tutup ADB: tanyakan apakah debugging nirkabel mau dibiarkan untuk pembaruan. Bila tidak, minta saya mematikan
   debugging nirkabel / jaringan di Opsi pengembang, lalu pastikan `adb connect <ip>:<port>` ditolak.
+- Jelaskan cara memperbarui nanti: `git pull`, build ulang (langkah 4: `gradlew testDebugUnitTest assembleDebug`),
+  lalu `adb -s <serial> install -r -g app/build/outputs/apk/debug/app-debug.apk` saat parkir. Pengaturan, rekaman,
+  dan peta offline tetap tersimpan di head unit. Build di komputer yang sama: komputer lain menandatangani dengan
+  kunci debug berbeda, dan Android menolak pembaruannya. Dipasang dari rilis? Perbarui dengan APK rilis berikutnya.
 - Ingatkan: Lajur mengunci menunya saat mobil bergerak, dan peringatannya adalah alat bantu, bukan pengganti
   memperhatikan jalan.

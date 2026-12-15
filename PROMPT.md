@@ -11,7 +11,8 @@ Before you start:
 - **Park the car.** Engine or ACC on so the head unit stays awake, handbrake on. Plug in the dashcam if you have one.
 - On the head unit: Settings → About → tap **Build number** 7 times, then in **Developer options** turn on
   USB debugging and, if it is there, Wireless / network debugging. Note the head unit's IP address
-  (Settings → Wi-Fi → your network). Some head units keep developer options behind a factory menu: if yours
+  (Settings → Wi-Fi → your network). The head unit and the computer must be on the **same Wi-Fi or hotspot**
+  (a head unit on your phone's hotspot and a laptop on home Wi-Fi cannot see each other). Some head units keep developer options behind a factory menu: if yours
   does, open it yourself and change nothing else there.
 - On the computer: [Android platform-tools](https://developer.android.com/tools/releases/platform-tools)
   (`adb`), Python 3.9+, Git, and about 10 GB free for the Android build tools.
@@ -30,27 +31,50 @@ Follow the ground rules below for the whole session, and start with step 0.
 
 Before you touch anything, interview me so every choice is settled up front.
 
+- **Continuing an earlier session?** If `backup/*/changes.md` exists, read the newest one first, show me its
+  checklist and the last step done, and ask whether to continue from there. Do not make a new backup or repeat
+  this interview unless I want to. Keep logging in that same `changes.md`, under a heading with today's date.
+- **Not in the car yet?** Step 4 (build tools, YOLO model), plus building the offline map from step 6, never touches the head unit: offer to do
+  it first, at home, so I am not sitting in the car with ACC on for hours. If I am already in the car and a long
+  download is ahead, remind me that ACC on for a long time drains the battery.
+
 - Ask **one question at a time**, give your recommendation with it, and wait for my answer. Do not move on while an
   answer is unclear; ask again instead of guessing.
 - In a hurry? Before the first question, offer me a shortcut: show all your recommended answers at once as the
-  checklist below, and let me change any of them before I confirm.
+  checklist below, and let me change any of them before I confirm. Fill in only real recommendations; anything
+  that depends on facts about me (where I drive, brands, my computer) gets a "?" and a question, never a guess.
 - Cover at least:
   1. Head unit, dashcam and dashcam app as I filled them in above: correct? Car parked, engine or ACC on?
+     Is Lajur already installed, and from where (a GitHub Release APK, or built by me on which computer)? That
+     decides whether a new build can update it (see step 6).
   2. Connection: is wireless debugging on, and do I have the IP address (and port or pairing code) ready?
   3. Downloads on this computer, yes or no for each: the Android build tools (about 10 GB) and the YOLO model
-     (Ultralytics plus the YOLOv8n weights; without it there is no object detection).
+     (Ultralytics installs PyTorch too, a few GB, plus the YOLOv8n weights; without it there is no object
+     detection). If the probe later shows tier 0, there is a shortcut: install the APK from the project's
+     [GitHub Releases](https://github.com/malikabdl/Lajur/releases) instead of building (no vendor files are needed
+     at tier 0). Tell me its version against this clone's (`versionName` in `app/build.gradle.kts`): the release can
+     be older. The release APK has **no YOLO model**, so no object detection: DEMO, replay, 3D view, navigation.
+     If I wrote "none" for the dashcam, tier 0 is already certain: offer this shortcut now, before any large
+     download.
   4. If the probe in step 2 shows tier 2 (you cannot know yet, so ask it as "if"): may you copy the dashcam app's
      APK to this computer to read the vendor files, and read the license from the device log? If the stock dashcam
      app is running later: stop it for now, or disable it?
-  5. Road data for the 3D view and road alerts, pick one:
+  5. Road data for the 3D view and road alerts:
      (a) **offline, Java** — the tested region (≈ 900 MB download, ≈ 520 MB file on the head unit);
      (b) **offline, another region** — which one? Same steps, but untested. Geofabrik splits Indonesia by island
      group (Sumatra, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua, Java; list at
-     `download.geofabrik.de/asia/indonesia.html`); other countries have their own pages. Tell me the download
-     size first;
+     `download.geofabrik.de/asia/indonesia.html`); other countries have their own pages. Open the region's
+     Geofabrik page (it shows the boundary on a map) and check that the places I drive are inside it; do not guess
+     which island group a place belongs to. Near a boundary, or driving across two, use both files. Tell me the
+     download size first;
      (c) **online only** — fetched from Overpass as I drive (uses mobile data, sends the area around the car).
-     For (a) or (b): about 11 GB of free RAM to build, and copy it with `adb push` or should I copy it myself with a
-     USB stick into `CustomAdas/maps/`? (The 2D map panel and route search need internet either way.)
+     (a) and (b) can be combined: one `.ljmap` file per region in the same folder; outside them roads still come
+     online. Building takes about 11 GB of free RAM for Java (smaller regions need less, not measured): check this
+     computer's RAM yourself. Not enough → offer to build on another computer and copy the `.ljmap` over, or (c).
+     That computer needs only JDK 17, the single file `scripts/offline_map/OfflineMapBuilder.java` and the RAM —
+     no Android SDK and no full clone.
+     Copy it with `adb push`, or should I copy it myself with a USB stick into `CustomAdas/maps/`? (The 2D map
+     panel and route search need internet either way.)
      Also optional: notification access for Google Maps / Waze turn cards.
   6. At the end: keep wireless debugging on for updates or switch it off? Prepare a device report?
 - Then write all my answers back as one checklist and ask me to confirm it ("yes, go"). Only then start step 1.
@@ -86,7 +110,8 @@ Before you touch anything, interview me so every choice is settled up front.
 
 ## 1. Connect
 
-- Ask me for the head unit's IP address. Try `adb connect <ip>:5555`. If that is refused, ask me for the port
+- Ask me for the head unit's IP address. Try `adb connect <ip>:5555`. If it times out, first check that the
+  head unit and this computer are on the same Wi-Fi or hotspot (ask me; `ping <ip>` should answer). If that is refused, ask me for the port
   in the head unit's developer or wireless-debugging settings (some units use another fixed port). On
   Android 11+ with **Wireless debugging**, ask me for the pairing code and port, then `adb pair` and
   `adb connect`.
@@ -132,7 +157,8 @@ Before you touch anything, interview me so every choice is settled up front.
 - YOLO model: `python scripts/export_yolo.py --sizes 416` in a Python virtual environment (it installs
   Ultralytics and downloads the YOLOv8n weights). If I decline, the app still builds and runs without object
   detection.
-- `gradlew testDebugUnitTest assembleDebug` (`gradlew.bat` on Windows) must pass before you install anything.
+- `gradlew testDebugUnitTest assembleDebug` (`gradlew.bat` on Windows) must pass before you install your own build.
+  Not needed for the tier-0 release shortcut.
 
 ## 5. Tier 2 only: vendor files and license
 
@@ -155,6 +181,16 @@ Before you touch anything, interview me so every choice is settled up front.
 
 - `adb -s <serial> install -r -g app/build/outputs/apk/debug/app-debug.apk`
   (or `scripts/install.ps1 -Device <serial>` / `scripts/install.sh <serial>`).
+  Tier 0 with the release shortcut: download `Lajur-v<version>.apk` from the GitHub Releases page into a
+  temporary folder outside the repo. Before installing, check its SHA-256 against the one in the release notes
+  (`certutil -hashfile <apk> SHA256` on Windows, `sha256sum <apk>` elsewhere); stop if they differ. Then install
+  that file the same way.
+- **Signature conflict** (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`): the installed Lajur was signed by someone else
+  (a release APK, or a build from another computer). Android only lets the same signer update an app. Explain the
+  choice and ask me: (a) install the same kind of APK as before (release over release), or (b) uninstall Lajur first
+  — `adb -s <serial> uninstall com.customadas.teslakw`, logged in `changes.md`. Uninstalling deletes Lajur's
+  settings, calibration, saved places and trip list; recordings and offline maps in `/sdcard/CustomAdas/` stay.
+  Lajur is not a system package, so this is allowed, but only with my yes.
 - **Tier 2:** if the probe listed a stock dashcam app as running, ask me which I prefer:
   (a) stop it for now — `am force-stop <package>`; it may start again by itself when the dashcam reconnects —
   or (b) disable it — `pm disable-user --user 0 <package>`, logged in `changes.md` with
@@ -180,9 +216,12 @@ Before you touch anything, interview me so every choice is settled up front.
   - Download the region's `<region>-latest.osm.pbf` and `<region>.poly` from
     [Geofabrik](https://download.geofabrik.de/) (Java: `asia/indonesia/java-latest.osm.pbf` and
     `asia/indonesia/java.poly`) into a folder outside the repo. Geofabrik is slow per connection; be patient.
+    The extract date for the build command is shown on the Geofabrik page next to the `-latest.osm.pbf` file.
   - Build with the JDK 17 from step 4:
     `java -Xmx10g scripts/offline_map/OfflineMapBuilder.java <region>-latest.osm.pbf <region>.poly <name>.ljmap <extract date YYYY-MM-DD>`
     (Java: ≈ 2 minutes, ≈ 520 MB file). `.ljmap` and `.osm.pbf` are gitignored; never commit them.
+  - Check space first: `adb -s <serial> shell df -h /sdcard` must show at least the file size plus 1 GB free;
+    otherwise stop and tell me.
   - `adb -s <serial> shell mkdir -p /sdcard/CustomAdas/maps`, then
     `adb -s <serial> push <name>.ljmap /sdcard/CustomAdas/maps/` (log it; undo with
     `adb -s <serial> shell rm /sdcard/CustomAdas/maps/<name>.ljmap`). Lajur picks it up within a minute, no restart.
@@ -200,5 +239,9 @@ Before you touch anything, interview me so every choice is settled up front.
   [`devices/README.md`](devices/README.md) describes.
 - Close ADB: ask whether I want to keep wireless debugging for updates. If not, ask me to switch Wireless /
   network debugging off in Developer options, then check that `adb connect <ip>:<port>` is refused.
+- Tell me how to update later: `git pull`, build again (step 4: `gradlew testDebugUnitTest assembleDebug`), then
+  `adb -s <serial> install -r -g app/build/outputs/apk/debug/app-debug.apk` while parked. Settings, recordings and
+  offline maps stay on the head unit. Build on the same computer: another computer signs with a different debug
+  key, and Android refuses the update. Installed from a release? Then update with the next release APK.
 - Remind me: Lajur locks its menus while the car moves, and its warnings are an aid, not a replacement for
   watching the road.
