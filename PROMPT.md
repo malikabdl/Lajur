@@ -3,7 +3,7 @@
 **English** · [Bahasa Indonesia](PROMPT.id.md)
 
 Paste this into a coding agent that can run shell commands (Claude Code, Codex, Gemini CLI, Cursor and others),
-opened **in a clone of this repo**, on a computer that can reach the head unit over ADB. Fill in the two
+opened **in a clone of this repo**, on a computer that can reach the head unit over ADB. Fill in the three
 `<…>` lines first.
 
 Before you start:
@@ -32,15 +32,26 @@ Before you touch anything, interview me so every choice is settled up front.
 
 - Ask **one question at a time**, give your recommendation with it, and wait for my answer. Do not move on while an
   answer is unclear; ask again instead of guessing.
+- In a hurry? Before the first question, offer me a shortcut: show all your recommended answers at once as the
+  checklist below, and let me change any of them before I confirm.
 - Cover at least:
   1. Head unit, dashcam and dashcam app as I filled them in above: correct? Car parked, engine or ACC on?
   2. Connection: is wireless debugging on, and do I have the IP address (and port or pairing code) ready?
   3. Downloads on this computer, yes or no for each: the Android build tools (about 10 GB) and the YOLO model
      (Ultralytics plus the YOLOv8n weights; without it there is no object detection).
-  4. Tier 2 only: may you copy the dashcam app's APK to this computer to read the vendor files, and read the
-     license from the device log? If the stock dashcam app is running later: stop it for now, or disable it?
-  5. Optional extras: notification access for Google Maps / Waze turn cards; an offline road map (which region,
-     the download size, about 11 GB of RAM to build).
+  4. If the probe in step 2 shows tier 2 (you cannot know yet, so ask it as "if"): may you copy the dashcam app's
+     APK to this computer to read the vendor files, and read the license from the device log? If the stock dashcam
+     app is running later: stop it for now, or disable it?
+  5. Road data for the 3D view and road alerts, pick one:
+     (a) **offline, Java** — the tested region (≈ 900 MB download, ≈ 520 MB file on the head unit);
+     (b) **offline, another region** — which one? Same steps, but untested. Geofabrik splits Indonesia by island
+     group (Sumatra, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua, Java; list at
+     `download.geofabrik.de/asia/indonesia.html`); other countries have their own pages. Tell me the download
+     size first;
+     (c) **online only** — fetched from Overpass as I drive (uses mobile data, sends the area around the car).
+     For (a) or (b): about 11 GB of free RAM to build, and copy it with `adb push` or should I copy it myself with a
+     USB stick into `CustomAdas/maps/`? (The 2D map panel and route search need internet either way.)
+     Also optional: notification access for Google Maps / Waze turn cards.
   6. At the end: keep wireless debugging on for updates or switch it off? Prepare a device report?
 - Then write all my answers back as one checklist and ask me to confirm it ("yes, go"). Only then start step 1.
   Put the confirmed checklist at the top of `backup/<yyyymmdd>/changes.md` when you create it in step 3.
@@ -101,6 +112,8 @@ Before you touch anything, interview me so every choice is settled up front.
   "cocok" (matching) → continue as tier 2. Otherwise treat it as tier 0, tell me why, and offer a device report.
 - Read [`devices/`](devices/): if there is a folder for my head unit, follow its setup notes.
 - If the probe says the device is not supported, stop here and offer to prepare a device report (step 7).
+- Tell me the tier and update the checklist from step 0: at tier 0, drop the tier-2 answers; at tier 2, read
+  those answers back to me and confirm them again before step 5.
 
 ## 3. Back up
 
@@ -173,6 +186,9 @@ Before you touch anything, interview me so every choice is settled up front.
   - `adb -s <serial> shell mkdir -p /sdcard/CustomAdas/maps`, then
     `adb -s <serial> push <name>.ljmap /sdcard/CustomAdas/maps/` (log it; undo with
     `adb -s <serial> shell rm /sdcard/CustomAdas/maps/<name>.ljmap`). Lajur picks it up within a minute, no restart.
+  - If I chose the USB stick instead: tell me to copy `<name>.ljmap` onto it and move it on the head unit with
+    its file manager into the `CustomAdas/maps` folder of internal storage, then check with
+    `adb -s <serial> shell ls -l /sdcard/CustomAdas/maps/` that the size matches.
   - To update later, rebuild from a newer extract and push it over the old file.
 
 ## 7. Finish

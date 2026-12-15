@@ -4,7 +4,7 @@
 
 Tempel prompt ini ke agent coding yang bisa menjalankan perintah shell (Claude Code, Codex, Gemini CLI, Cursor, dan
 lainnya). Buka agent itu **di dalam clone repo ini**, di komputer yang bisa terhubung ke head unit lewat ADB. Isi dulu
-dua baris `<…>`.
+tiga baris `<…>`.
 
 Sebelum mulai:
 
@@ -32,16 +32,27 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
 
 - Ajukan **satu pertanyaan sekali**, sertakan rekomendasi Anda, lalu tunggu jawaban saya. Jangan lanjut selama
   jawabannya belum jelas; tanyakan lagi, jangan menebak.
+- Sedang buru-buru? Sebelum pertanyaan pertama, tawarkan jalan pintas: tampilkan semua jawaban yang Anda sarankan
+  sekaligus sebagai daftar periksa di bawah, dan biarkan saya mengubah butir mana pun sebelum mengonfirmasi.
 - Minimal mencakup:
   1. Head unit, dashcam, dan app dashcam seperti yang saya isi di atas: sudah benar? Mobil parkir, mesin atau ACC
      menyala?
   2. Sambungan: debugging nirkabel sudah aktif, dan alamat IP (serta port atau kode pairing) sudah siap?
   3. Unduhan di komputer ini, ya atau tidak untuk masing-masing: alat build Android (sekitar 10 GB) dan model YOLO
      (Ultralytics plus bobot YOLOv8n; tanpa itu tidak ada deteksi objek).
-  4. Khusus tingkat 2: bolehkah APK app dashcam disalin ke komputer ini untuk membaca file vendor, dan lisensi
-     dibaca dari log perangkat? Bila app dashcam bawaan nanti sedang jalan: dihentikan sementara, atau dinonaktifkan?
-  5. Tambahan opsional: akses notifikasi untuk kartu belokan Google Maps / Waze; peta jalan offline (wilayah mana,
-     ukuran unduhan, sekitar 11 GB RAM untuk membuatnya).
+  4. Bila probe di langkah 2 nanti menunjukkan tingkat 2 (belum bisa diketahui sekarang, jadi tanyakan sebagai
+     "bila"): bolehkah APK app dashcam disalin ke komputer ini untuk membaca file vendor, dan lisensi dibaca dari
+     log perangkat? Bila app dashcam bawaan nanti sedang jalan: dihentikan sementara, atau dinonaktifkan?
+  5. Data jalan untuk tampilan 3D dan peringatan jalan, pilih satu:
+     (a) **offline, Pulau Jawa** — wilayah yang sudah diuji (unduhan ± 900 MB, file ± 520 MB di head unit);
+     (b) **offline, wilayah lain** — wilayah mana? Langkahnya sama, tetapi belum diuji. Geofabrik membagi Indonesia
+     per kelompok pulau (Sumatra, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua, Jawa; daftar di
+     `download.geofabrik.de/asia/indonesia.html`); negara lain punya halamannya sendiri. Sebutkan dulu ukuran
+     unduhannya;
+     (c) **online semua** — diambil dari Overpass sambil berkendara (memakai data seluler, mengirim area sekitar mobil).
+     Untuk (a) atau (b): butuh sekitar 11 GB RAM kosong untuk membuatnya, dan disalin dengan `adb push` atau saya
+     salin sendiri lewat flashdisk ke `CustomAdas/maps/`? (Panel peta 2D dan pencarian rute tetap butuh internet.)
+     Juga opsional: akses notifikasi untuk kartu belokan Google Maps / Waze.
   6. Di akhir: debugging nirkabel dibiarkan untuk pembaruan atau dimatikan? Siapkan laporan perangkat?
 - Lalu tulis ulang semua jawaban saya sebagai satu daftar periksa dan minta saya mengonfirmasinya ("ya, mulai").
   Baru setelah itu mulai langkah 1. Taruh daftar yang sudah dikonfirmasi di bagian atas
@@ -103,6 +114,8 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
   tidak, perlakukan sebagai tingkat 0, jelaskan alasannya, dan tawarkan laporan perangkat.
 - Baca [`devices/`](devices/): bila ada folder untuk head unit saya, ikuti catatan pemasangannya.
 - Bila probe menyatakan tidak didukung, berhenti di sini dan tawarkan menyiapkan laporan perangkat (langkah 7).
+- Beri tahu tingkatnya dan perbarui daftar periksa dari langkah 0: di tingkat 0, coret jawaban khusus tingkat 2; di
+  tingkat 2, bacakan lagi jawaban itu dan minta konfirmasi ulang sebelum langkah 5.
 
 ## 3. Cadangkan
 
@@ -173,6 +186,9 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
     `adb -s <serial> push <nama>.ljmap /sdcard/CustomAdas/maps/` (catat; batalkan dengan
     `adb -s <serial> shell rm /sdcard/CustomAdas/maps/<nama>.ljmap`). Lajur memakainya dalam satu menit, tanpa
     mulai ulang.
+  - Bila saya memilih flashdisk: minta saya menyalin `<nama>.ljmap` ke flashdisk lalu memindahkannya di head unit
+    dengan file manager ke folder `CustomAdas/maps` di memori internal, lalu periksa dengan
+    `adb -s <serial> shell ls -l /sdcard/CustomAdas/maps/` bahwa ukurannya sama.
   - Untuk memperbarui, buat ulang dari extract yang lebih baru lalu push menimpa file lama.
 
 ## 7. Selesai
