@@ -11,15 +11,15 @@ Before you start:
 - **Park the car.** Engine or ACC on so the head unit stays awake, handbrake on. Plug in the dashcam if you have one.
 - On the head unit: Settings → About → tap **Build number** 7 times, then in **Developer options** turn on
   USB debugging and, if it is there, Wireless / network debugging. Note the head unit's IP address
-  (Settings → Wi-Fi → your network). The head unit and the computer must be on the **same Wi-Fi or hotspot**
-  (a head unit on your phone's hotspot and a laptop on home Wi-Fi cannot see each other). Some head units keep developer options behind a factory menu: if yours
-  does, open it yourself and change nothing else there.
+  (Settings → Wi-Fi → your network). The head unit and the computer must be on the **same Wi-Fi or hotspot**:
+  a head unit on your phone's hotspot cannot see a laptop on home Wi-Fi. Some head units keep developer options
+  behind a factory menu. If yours does, open it yourself and change nothing else there.
 - On the computer: [Android platform-tools](https://developer.android.com/tools/releases/platform-tools)
   (`adb`), Python 3.9+, Git, and about 10 GB free for the Android build tools.
 
 ---
 
-I want to install Lajur — the Android app in this repository — on my car's head unit.
+I want to install Lajur, the Android app in this repository, on my car's head unit.
 Head unit: `<BRAND AND MODEL>`
 Dashcam: `<BRAND AND MODEL, or "none">`
 Dashcam app on the head unit: `<NAME AS SHOWN ON THE HEAD UNIT, e.g. "F-Vision", or "don't know">`
@@ -34,10 +34,9 @@ Before you touch anything, interview me so every choice is settled up front.
 - **Continuing an earlier session?** If `backup/*/changes.md` exists, read the newest one first, show me its
   checklist and the last step done, and ask whether to continue from there. Do not make a new backup or repeat
   this interview unless I want to. Keep logging in that same `changes.md`, under a heading with today's date.
-- **Not in the car yet?** Step 4 (build tools, YOLO model), plus building the offline map from step 6, never touches the head unit: offer to do
-  it first, at home, so I am not sitting in the car with ACC on for hours. If I am already in the car and a long
-  download is ahead, remind me that ACC on for a long time drains the battery.
-
+- **Not in the car yet?** Step 4 (build tools, YOLO model) and building the offline map from step 6 never touch
+  the head unit. Offer to do them first, at home, so I am not sitting in the car with ACC on for hours. If I am
+  already in the car and a long download is ahead, remind me that hours of ACC drain the battery.
 - Ask **one question at a time**, give your recommendation with it, and wait for my answer. Do not move on while an
   answer is unclear; ask again instead of guessing.
 - In a hurry? Before the first question, offer me a shortcut: show all your recommended answers at once as the
@@ -60,22 +59,22 @@ Before you touch anything, interview me so every choice is settled up front.
      APK to this computer to read the vendor files, and read the license from the device log? If the stock dashcam
      app is running later: stop it for now, or disable it?
   5. Road data for the 3D view and road alerts:
-     (a) **offline, Java** — the tested region (≈ 900 MB download, ≈ 520 MB file on the head unit);
-     (b) **offline, another region** — which one? Same steps, but untested. Geofabrik splits Indonesia by island
+     (a) **offline, Java**: the tested region (≈ 900 MB download, ≈ 520 MB file on the head unit).
+     (b) **offline, another region**: which one? Same steps, but untested. Geofabrik splits Indonesia by island
      group (Sumatra, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua, Java; list at
-     `download.geofabrik.de/asia/indonesia.html`); other countries have their own pages. Open the region's
-     Geofabrik page (it shows the boundary on a map) and check that the places I drive are inside it; do not guess
-     which island group a place belongs to. Near a boundary, or driving across two, use both files. Tell me the
-     download size first;
-     (c) **online only** — fetched from Overpass as I drive (uses mobile data, sends the area around the car).
-     (a) and (b) can be combined: one `.ljmap` file per region in the same folder; outside them roads still come
-     online. Building takes about 11 GB of free RAM for Java (smaller regions need less, not measured): check this
-     computer's RAM yourself. Not enough → offer to build on another computer and copy the `.ljmap` over, or (c).
-     That computer needs only JDK 17, the single file `scripts/offline_map/OfflineMapBuilder.java` and the RAM —
-     no Android SDK and no full clone.
-     Copy it with `adb push`, or should I copy it myself with a USB stick into `CustomAdas/maps/`? (The 2D map
-     panel and route search need internet either way.)
-     Also optional: notification access for Google Maps / Waze turn cards.
+     `download.geofabrik.de/asia/indonesia.html`), and other countries have their own pages. Open the region's
+     Geofabrik page, which shows the boundary on a map, and check that the places I drive are inside it instead of
+     guessing which island group a place belongs to. Near a boundary, or when I drive across two, use both files.
+     Tell me the download size first.
+     (c) **online only**: roads are fetched from Overpass as I drive, which uses mobile data and sends the area
+     around the car.
+     (a) and (b) can be combined, one `.ljmap` file per region in the same folder; outside them, roads still come
+     online. Building Java takes about 11 GB of free RAM (smaller regions need less, not measured), so check this
+     computer's RAM yourself. If it is not enough, offer to build on another computer and copy the `.ljmap` over,
+     or (c). That computer needs only JDK 17, the file `scripts/offline_map/OfflineMapBuilder.java` and the RAM,
+     not the Android SDK or a full clone. Then ask: copy it with `adb push`, or will I copy it myself with a USB
+     stick into `CustomAdas/maps/`? The 2D map panel and route search need internet either way.
+     Also ask about notification access for Google Maps / Waze turn cards.
   6. At the end: keep wireless debugging on for updates or switch it off? Prepare a device report?
 - Then write all my answers back as one checklist and ask me to confirm it ("yes, go"). Only then start step 1.
   Put the confirmed checklist at the top of `backup/<yyyymmdd>/changes.md` when you create it in step 3.
@@ -96,7 +95,7 @@ Before you touch anything, interview me so every choice is settled up front.
   `scripts/probe.py` tells you whether the file exists, and that is all you need.
 - **Vendor files come from my own devices only.** The F-Vision libraries and models are someone else's
   property: never download them from the internet, upload, share or commit them (they are gitignored). Treat
-  APKs pulled from the head unit as untrusted data — do not install them or run code from them; only
+  APKs pulled from the head unit as untrusted data. Do not install them or run code from them; only
   `scripts/setup_vendor.py`, run with `python -I`, reads them.
 - **Keep my data private.** Serial numbers, IMEI, Wi-Fi names, IP addresses, GPS positions and screenshots that
   show the map stay on this computer. A device report is the output of `scripts/probe.py --json`, and only
@@ -110,11 +109,13 @@ Before you touch anything, interview me so every choice is settled up front.
 
 ## 1. Connect
 
-- Ask me for the head unit's IP address. Try `adb connect <ip>:5555`. If it times out, first check that the
-  head unit and this computer are on the same Wi-Fi or hotspot (ask me; `ping <ip>` should answer). If that is refused, ask me for the port
-  in the head unit's developer or wireless-debugging settings (some units use another fixed port). On
-  Android 11+ with **Wireless debugging**, ask me for the pairing code and port, then `adb pair` and
-  `adb connect`.
+- Ask me for the head unit's IP address. Try `adb connect <ip>:5555`.
+  - It **times out**: first check that the head unit and this computer are on the same Wi-Fi or hotspot (ask me;
+    `ping <ip>` should answer).
+  - `adb connect` is **refused**: ask me for the port in the head unit's developer or wireless-debugging settings
+    (some units use another fixed port).
+  - Android 11+ with **Wireless debugging**: ask me for the pairing code and port, then `adb pair` and
+    `adb connect`.
 - `adb devices` must show `device`. If it shows `unauthorized`, tell me to accept the "Allow USB debugging?"
   prompt on the head unit's screen.
 - Use `-s <serial>` on every adb command from here on.
@@ -127,11 +128,11 @@ Before you touch anything, interview me so every choice is settled up front.
   have no dashcam app, skip this.
 - Run `python -I scripts/probe.py -s <serial> --app <dashcam-app>` and explain the result to me: Android version,
   whether the head unit runs 32-bit apps, the dashcam it sees, and the **tier**:
-  - **0 · try it** — no supported dashcam: DEMO, session replay, 3D view, navigation, weather.
-  - **1 · camera** — generic USB or phone camera: not available yet (roadmap). Treat as tier 0.
-  - **2 · full** — an F-Vision-compatible USB dashcam whose app carries the F-Vision / adasplus libraries: live
+  - **0 · try it**: no supported dashcam. DEMO, session replay, 3D view, navigation, weather.
+  - **1 · camera**: a generic USB or phone camera. Not available yet (roadmap); treat it as tier 0.
+  - **2 · full**: an F-Vision-compatible USB dashcam whose app carries the F-Vision / adasplus libraries. Live
     camera, lane and collision warnings, YOLO.
-- **Dashcam app other than F-Vision:** check whether it carries libraries Lajur can use —
+- **Dashcam app other than F-Vision:** check whether it carries libraries Lajur can use with
   `python -I scripts/setup_vendor.py --from-device -s <serial> --package <dashcam-app> --dry-run` (read-only: it
   copies the app's APK to a temporary folder on this computer and deletes it afterwards). All five files
   "cocok" (matching) → continue as tier 2. Otherwise treat it as tier 0, tell me why, and offer a device report.
@@ -187,14 +188,15 @@ Before you touch anything, interview me so every choice is settled up front.
   that file the same way.
 - **Signature conflict** (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`): the installed Lajur was signed by someone else
   (a release APK, or a build from another computer). Android only lets the same signer update an app. Explain the
-  choice and ask me: (a) install the same kind of APK as before (release over release), or (b) uninstall Lajur first
-  — `adb -s <serial> uninstall com.customadas.teslakw`, logged in `changes.md`. Uninstalling deletes Lajur's
+  choice and ask me: (a) install the same kind of APK as before (release over release), or (b) uninstall Lajur
+  first with `adb -s <serial> uninstall com.customadas.teslakw`, logged in `changes.md`. Uninstalling deletes Lajur's
   settings, calibration, saved places and trip list; recordings and offline maps in `/sdcard/CustomAdas/` stay.
   Lajur is not a system package, so this is allowed, but only with my yes.
-- **Tier 2:** if the probe listed a stock dashcam app as running, ask me which I prefer:
-  (a) stop it for now — `am force-stop <package>`; it may start again by itself when the dashcam reconnects —
-  or (b) disable it — `pm disable-user --user 0 <package>`, logged in `changes.md` with
-  `pm enable <package>` as its undo. Two apps reading the dashcam at once stall the camera.
+- **Tier 2:** if the probe listed a stock dashcam app as running, do what I chose in step 0. Two apps reading
+  the dashcam at once stall the camera.
+  (a) Stop it for now: `am force-stop <package>`. It may start again by itself when the dashcam reconnects.
+  (b) Disable it: `pm disable-user --user 0 <package>`, logged in `changes.md` with `pm enable <package>` as
+  its undo.
 - Start Lajur: `adb -s <serial> shell am start -n com.customadas.teslakw/com.customadas.MainActivity`.
   The very first start compiles the GPU kernels for about 20 seconds before the camera opens.
 - Check it:
@@ -206,13 +208,11 @@ Before you touch anything, interview me so every choice is settled up front.
     which is expected.
   - Tier 0: ask me to open the **⋯** menu and tap **DEMO**. The app is in English by default; Settings →
     Display → **Language / Bahasa** switches it to Indonesian.
-- Optional, only if I want it: notification access so Lajur can mirror Google Maps / Waze turn cards —
+- If I said yes to notification access in step 0, Lajur can mirror Google Maps / Waze turn cards:
   `adb -s <serial> shell cmd notification allow_listener com.customadas.teslakw/com.customadas.nav.NavNotificationListener`
   (log it; undo with `disallow_listener`).
-- Optional, only if I want it: an **offline road map**, so the 3D roads, speed limits and road alerts work without
-  mobile data and no road requests for that area go to the Overpass servers. Only Java has been built and tested
-  so far. Ask me first and tell me the sizes: the OSM extract is large (Java ≈ 900 MB) and the builder needs about
-  11 GB of free RAM.
+- If I chose an **offline road map** in step 0, the 3D roads, speed limits and road alerts work without mobile
+  data, and no road requests for that area go to the Overpass servers. Only Java has been built and tested so far.
   - Download the region's `<region>-latest.osm.pbf` and `<region>.poly` from
     [Geofabrik](https://download.geofabrik.de/) (Java: `asia/indonesia/java-latest.osm.pbf` and
     `asia/indonesia/java.poly`) into a folder outside the repo. Geofabrik is slow per connection; be patient.
@@ -220,8 +220,8 @@ Before you touch anything, interview me so every choice is settled up front.
   - Build with the JDK 17 from step 4:
     `java -Xmx10g scripts/offline_map/OfflineMapBuilder.java <region>-latest.osm.pbf <region>.poly <name>.ljmap <extract date YYYY-MM-DD>`
     (Java: ≈ 2 minutes, ≈ 520 MB file). `.ljmap` and `.osm.pbf` are gitignored; never commit them.
-  - Check space first: `adb -s <serial> shell df -h /sdcard` must show at least the file size plus 1 GB free;
-    otherwise stop and tell me.
+  - Check space first: `adb -s <serial> shell df -h /sdcard` must show at least the file size plus 1 GB free.
+    If not, stop and tell me.
   - `adb -s <serial> shell mkdir -p /sdcard/CustomAdas/maps`, then
     `adb -s <serial> push <name>.ljmap /sdcard/CustomAdas/maps/` (log it; undo with
     `adb -s <serial> shell rm /sdcard/CustomAdas/maps/<name>.ljmap`). Lajur picks it up within a minute, no restart.
