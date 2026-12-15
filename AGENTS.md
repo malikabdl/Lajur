@@ -27,7 +27,7 @@ Rules that hold for every job, in brief:
 **Project**: Lajur — ADAS buatan sendiri dengan YOLOv8 + tampilan 3D bird's-eye  
 **Target Hardware**: Topway TS10s (Unisoc UIS7862, Android 12, API 31, 32-bit armeabi-v7a)  
 **Dashcam**: F-Vision UVC 1280x720 dengan lisensi ADAS per perangkat (`license.properties`, gitignored)  
-**Status**: v1.21.0 (`versionCode = 40`; 395 unit test, `lintVitalRelease` 0 error; `malikabdl/Lajur-dev` = v1.21.0, publik `malikabdl/Lajur` = v1.21.0 (+ peta offline), GitHub Pages live di `https://malikabdl.github.io/Lajur/`) — dukungan penuh OSM jalan Indonesia (`v1.14–v1.18`), TomTom live traffic BYOK + CARTO (`v1.19.0`), mesh ego Mazda 2 halus + clearcoat (`v1.19.1`), audit UI/UX Pro Max (`v1.19.2`), rekaman dashcam MP4 loop 5 GB + galeri in-app (`v1.20.0`), pembaca plat nomor Indonesia offline ML Kit (`v1.20.1`), Auto Night Boost LUT (`v1.20.2`, ambang diperbaiki `v1.20.3`), serta logo/ikon Opsi A & landing page Dusk bilingual (`En | Id`); APK debug `v1.20.6` terpasang di TS10s (2026-12-12).
+**Status**: v1.22.0 (`versionCode = 41`; unduh peta jalan offline di app (rilis `maps`, Pulau Jawa); 395 unit test, `lintVitalRelease` 0 error; `malikabdl/Lajur-dev` = v1.21.0, publik `malikabdl/Lajur` = v1.21.0 (+ peta offline), GitHub Pages live di `https://malikabdl.github.io/Lajur/`) — dukungan penuh OSM jalan Indonesia (`v1.14–v1.18`), TomTom live traffic BYOK + CARTO (`v1.19.0`), mesh ego Mazda 2 halus + clearcoat (`v1.19.1`), audit UI/UX Pro Max (`v1.19.2`), rekaman dashcam MP4 loop 5 GB + galeri in-app (`v1.20.0`), pembaca plat nomor Indonesia offline ML Kit (`v1.20.1`), Auto Night Boost LUT (`v1.20.2`, ambang diperbaiki `v1.20.3`), serta logo/ikon Opsi A & landing page Dusk bilingual (`En | Id`); APK debug `v1.20.6` terpasang di TS10s (2026-12-12).
 
 ---
 
@@ -1113,6 +1113,18 @@ Permintaan pengguna: fitur 1–4 dari usulan (lampu lalu lintas, data OBD, kamer
     poligon). Jalankan: `java -Xmx10g scripts/offline_map/OfflineMapBuilder.java java-YYMMDD.osm.pbf java.poly jawa.ljmap
     YYYY-MM-DD`, lalu `adb push jawa.ljmap /sdcard/CustomAdas/maps/`. Data OSM & `.ljmap` tidak masuk repo (`.gitignore`).
     Dijaga `OfflineMapFileTest`. Dijaga `CellFetchPlanTest`.
+  - **Unduh peta offline di app v1.22** (disetujui pemilik 15 Des: hosting GitHub Releases repo publik, tag tetap
+    `maps`, Jawa dulu): `map/MapCatalog.kt` (skema `catalog.json` versi 1: id, name_en/name_id, file, bytes, sha256,
+    snapshot `YYYY-MM-DD` UTC; URL unduhan SELALU `releases/download/maps/` + nama file yang lolos `FILE_RE`, katalog
+    tidak bisa mengarahkan ke server lain; pembaruan hanya bila tanggal katalog > tanggal header file terpasang) ·
+    `map/MapDownloader.kt` (satu unduhan, thread `MapDownload`, `<file>.part` + HTTP Range, server mengabaikan Range
+    → tulis ulang; putus → coba lagi 2..60 s maks 6×; ruang = sisa + 1 GB (`StatFs`); selesai → SHA-256 +
+    `OfflineMapFile.open` → fsync → rename; gagal cek → `.part` dibuang; `OfflineMaps.invalidate()` = pindai ulang
+    tanpa tunggu 60 s) · Pengaturan → Peta & navigasi → **Peta jalan offline** (daftar dimuat hanya saat diketuk,
+    jaringan berkuota/hotspot → ketuk kedua, hapus → ketuk kedua, atribusi ODbL). Rilis dibuat/diperbarui dengan
+    `python -I scripts/offline_map/publish_maps.py id:English:Indonesia:path.ljmap` (file dulu, `catalog.json`
+    terakhir; wilayah lain di katalog dipertahankan). Privasi: GitHub melihat IP + wilayah, tanpa posisi.
+    Dijaga `MapCatalogTest`, `MapDownloadLogicTest`. **Belum diuji di perangkat.**
   - **Galeri tidak memutar video yang dipilih**: `onDispose(clip.id)` menghentikan VideoView yang sama setelah klip baru
     dimuat. Kini satu VideoView per klip (`key(path)`, `onRelease` = stopPlayback) + pesan galat pemutar di layar.
   - **Nilai rujukan kalibrasi TS10s + dashcam** (diukur dari gambar data 12 Des, bukan dari keluaran app → berlaku untuk v1.21.0; diterapkan manual di Pengaturan → Kalibrasi, bukan bawaan kode): horizon Y **0,336** & titik hilang X **0,486** (titik potong garis jalan, 305 frame ≥ 20 km/h; yakin) · garis kap **0,70** (tepi kap; 0,70–0,78 = kap memantulkan aspal, di bawahnya dasbor) · lebar kendaraan **1,70 m** (Mazda 2 DE 1,695 m; dipakai koridor `FcwRule` & vendor) · tinggi kamera **±1,25 m** (lebar kotak 626 mobil, asumsi 1,75 m; ukur dengan meteran) · HFOV **±65°** (55–70°, skala jarak app + geometri kap + jarak FCW vendor; aliran optik gagal karena pantulan kaca → pastikan lewat langkah 3, dua titik meteran) · k1 ±−0,22 pada f ≈ 1 000 px (kelurusan tepi; hanya lewat papan catur) · lebar lajur 3,5 (kota 3,25) & offset lateral 0 tidak terukur. Diterapkan di TS10s 13 Des (parkir) menggantikan tinggi 1,02 / HFOV 82,3 / horizon 0,500, 0,408 / kap 1,00 / lebar 1,60; build debug punya `CalibSetReceiver` untuk mengisi nilai tepat: `adb shell am broadcast -n com.customadas.teslakw/com.customadas.CalibSetReceiver --ef horizonY 0.336 …` (izin DUMP = hanya shell; tanpa extra = cetak kalibrasi; logcat `CalibSet`). Hitung balik "horizon app ±0,333" dari jarak terlog 12 Des keliru — jangan dipakai. ADAS vendor tidak menyimpan kalibrasi sendiri yang kredibel: bila `isCalibCredible == 0` app mengirim titik hilang/tinggi/lebar dari kalibrasi app → `AdasEngine.applyConfig` membaca balik konfigurasi vendor dan mencatat baris log `ADASCFG` (credible sebelum/sesudah, vp, tinggi, lebar).

@@ -312,7 +312,8 @@ dan render. Kontrak dan catatan teknis per versi ada di [`AGENTS.md`](AGENTS.md)
 | `verify_jni_contract.py` | Cek tanda tangan JNI terhadap pustaka native |
 | `probe.py` · `setup_vendor.py` · `license_from_device.py` | Pemeriksaan perangkat baca-saja dan tingkat dukungan · pasang file vendor dari perangkat atau APK Anda · salin lisensi ADAS dari app bawaan tanpa menampilkannya |
 | `gen_device_table.py` | Bangun ulang tabel perangkat dari `devices/*/device.json` |
-| `offline_map/OfflineMapBuilder.java` | Extract OSM (`.osm.pbf` + `.poly`, mis. Jawa dari Geofabrik) → peta jalan offline `.ljmap`; salin ke `/sdcard/CustomAdas/maps/`, jalan di wilayah itu tidak pernah diminta ke internet |
+| `offline_map/OfflineMapBuilder.java` | Extract OSM (`.osm.pbf` + `.poly`, mis. Jawa dari Geofabrik) → peta jalan offline `.ljmap`; salin ke `/sdcard/CustomAdas/maps/`, jalan di wilayah itu tidak pernah diminta ke internet. Jawa juga bisa diunduh di app (Pengaturan → Peta & navigasi → Peta jalan offline) |
+| `offline_map/publish_maps.py` | `.ljmap` → `catalog.json` (ukuran, SHA-256, tanggal data) + unggah ke rilis `maps` tempat app mengunduh |
 
 ## 🔒 Privasi
 
@@ -323,6 +324,7 @@ Gambar kamera tidak pernah keluar dari head unit. Permintaan keluar hanya:
 | Tile peta OSM, atau CARTO bila Anda mengisi key sendiri · Overpass (jalan; overpass-api.de, bila gagal cadangan overpass.openstreetmap.fr / overpass.private.coffee / overpass.kumi.systems) | Area peta di sekitar mobil | Saat mengambil peta | Pengaturan → Peta OSM |
 | Nominatim / OSRM | Teks pencarian, posisi awal, tujuan | Saat mencari / membuat rute | Tidak memakai navigasi |
 | Open-Meteo | Koordinat dibulatkan ±11 km | Paling sering tiap 10 menit | Pengaturan → Cuaca internet |
+| GitHub Releases (peta jalan offline) | Alamat IP dan wilayah yang dipilih, tanpa posisi | Hanya saat mengetuk Tampilkan wilayah / Unduh | Jangan mengunduh |
 
 Jalan di dalam peta offline (`/sdcard/CustomAdas/maps/*.ljmap`) dibaca dari file dan tidak pernah diminta ke Overpass. Tanpa akun, User-Agent generik. Perjalanan, kejadian, dan rekaman hanya disimpan di perangkat.
 

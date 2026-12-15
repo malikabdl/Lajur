@@ -1,0 +1,125 @@
+"""Publish offline road maps (.ljmap) for in-app download (v1.22).
+
+Builds catalog.json from the .ljmap headers and uploads both to the GitHub Release with the fixed
+tag ``maps`` of the public repo. The app reads only
+https://github.com/<repo>/releases/download/maps/catalog.json and then <file>.ljmap from the same release
+(``map/MapCatalog.kt``; keep the schema in step).
+
+Usage (stdlib only, plus the ``gh`` CLI logged in with write access):
+    python -I scripts/offline_map/publish_maps.py --dry-run java:Java:"Pulau Jawa":D:/data/jawa.ljmap
+    python -I scripts/offline_map/publish_maps.py java:Java:"Pulau Jawa":D:/data/jawa.ljmap
+
+Each region is ``id:English name:Indonesian name:path`` (a Windows drive letter in the path is fine).
+Regions already in the release catalog but not given on the command line are kept.
+Data (c) OpenStreetMap contributors, ODbL 1.0.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import urllib.request
+
+REPO = "malikabdl/Lajur"
+TAG = "maps"
+MAGIC = b"LJMAP1\n\0"
+FILE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}\.ljmap$")
+MAX_BYTES = 2_100_000_000
+NOTES = (
+    "Offline road maps for Lajur (Settings > Map & navigation > Offline road map).\n\n"
+    "Each `.ljmap` holds OpenStreetMap road data cut into 0.01 degree cells, built with "
+    "`scripts/offline_map/OfflineMapBuilder.java` from a Geofabrik extract. `catalog.json` lists size, "
+    "SHA-256 and data date; the app checks the SHA-256 before using a file.\n\n"
+    "Map data (c) OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0: "
+    "https://www.openstreetmap.org/copyright\n"
+)
+
+
+def read_header(path: str) -> int:
+    with open(path, "rb") as f:
+        head = f.read(16)
+    if len(head) < 16 or head[:8] != MAGIC:
+        raise SystemExit(f"{path}: not an .ljmap file")
+    return struct.unpack(">q", head[8:16])[0]
+
+
+def sha256(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def parse_region(arg: str) -> dict:
+    parts = arg.split(":", 3)
+    if len(parts) != 4:
+        raise SystemExit(f"bad region '{arg}': want id:English:Indonesian:path")
+    rid, name_en, name_id, path = parts
+    name = os.path.basename(path)
+    if not FILE_RE.match(name):
+        raise SystemExit(f"{name}: file name must match {FILE_RE.pattern}")
+    size = os.path.getsize(path)
+    if not 0 < size <= MAX_BYTES:
+        raise SystemExit(f"{name}: size {size} outside 1..{MAX_BYTES} (GitHub asset limit 2 GB)")
+    snap_ms = read_header(path)
+    snapshot = dt.datetime.fromtimestamp(snap_ms / 1000, tz=dt.timezone.utc).strftime("%Y-%m-%d")
+    print(f"{name}: {size / 1e6:.1f} MB, data {snapshot}, hashing...", flush=True)
+    return {"id": rid, "name_en": name_en, "name_id": name_id, "file": name, "bytes": size,
+            "sha256": sha256(path), "snapshot": snapshot, "_path": path}
+
+
+def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess:
+    return subprocess.run(["gh", *args], check=check, text=True, capture_output=True)
+
+
+def current_catalog() -> list[dict]:
+    url = f"https://github.com/{REPO}/releases/download/{TAG}/catalog.json"
+    try:
+        with urllib.request.urlopen(url, timeout=20) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        return list(data.get("regions", [])) if data.get("version") == 1 else []
+    except Exception:
+        return []
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("regions", nargs="+", help="id:English name:Indonesian name:path/to/file.ljmap")
+    ap.add_argument("--dry-run", action="store_true", help="print catalog.json, upload nothing")
+    a = ap.parse_args()
+
+    new = [parse_region(r) for r in a.regions]
+    files = {r["file"] for r in new}
+    kept = [r for r in current_catalog() if r.get("file") not in files]
+    regions = kept + new
+    catalog = {"version": 1, "regions": [{k: v for k, v in r.items() if not k.startswith("_")} for r in regions]}
+    text = json.dumps(catalog, indent=2, ensure_ascii=False) + "\n"
+    print(text)
+    if a.dry_run:
+        return
+
+    if gh("release", "view", TAG, "-R", REPO, check=False).returncode != 0:
+        gh("release", "create", TAG, "-R", REPO, "--title", "Offline road maps", "--notes", NOTES, "--latest=false")
+        print(f"created release {TAG}")
+    with tempfile.TemporaryDirectory() as tmp:
+        cat_path = os.path.join(tmp, "catalog.json")
+        with open(cat_path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        # maps first, catalog last: the app never sees a catalog entry whose file is not there yet
+        for r in new:
+            print(f"uploading {r['file']} ...", flush=True)
+            gh("release", "upload", TAG, r["_path"], "-R", REPO, "--clobber")
+        gh("release", "upload", TAG, cat_path, "-R", REPO, "--clobber")
+    print("done:", ", ".join(sorted(files)))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

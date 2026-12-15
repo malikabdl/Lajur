@@ -56,6 +56,14 @@ class OfflineMapFile private constructor(
 
         fun key(latIdx: Int, lonIdx: Int): Long = (latIdx + 50000L) * 100000L + (lonIdx + 50000L)
 
+        /** v1.22: tanggal data (epoch ms) dari header saja, tanpa membaca indeks; null bila bukan .ljmap. */
+        fun readSnapshot(f: File): Long? = try {
+            RandomAccessFile(f, "r").use { r ->
+                val magic = ByteArray(8); r.readFully(magic)
+                if (magic.contentEquals(MAGIC)) r.readLong() else null
+            }
+        } catch (_: Exception) { null }
+
         /** Buka header + indeks (±20 B per sel di memori); null bila bukan file .ljmap yang valid. */
         fun open(f: File): OfflineMapFile? = try {
             RandomAccessFile(f, "r").use { r ->
@@ -88,11 +96,14 @@ class OfflineMaps(private val dir: File) {
     @Volatile private var files: List<OfflineMapFile> = emptyList()
     private var sig = ""
     private var lastScanMs = 0L
+    private var seenGeneration = -1
 
     @Synchronized
     private fun refresh() {
         val now = System.currentTimeMillis()
-        if (lastScanMs != 0L && now - lastScanMs < 60_000L) return
+        val gen = generation
+        if (gen == seenGeneration && lastScanMs != 0L && now - lastScanMs < 60_000L) return
+        seenGeneration = gen
         lastScanMs = now
         val list = dir.listFiles { f -> f.isFile && f.name.endsWith(".ljmap") }?.sortedBy { it.name } ?: emptyList()
         val s = list.joinToString("|") { "${it.name}:${it.length()}:${it.lastModified()}" }
@@ -110,5 +121,15 @@ class OfflineMaps(private val dir: File) {
     fun find(cell: OverpassClient.Cell): OfflineMapFile? {
         refresh()
         return files.firstOrNull { it.covers(cell) }
+    }
+
+    companion object {
+        /** Folder bawaan peta offline (disalin manual atau diunduh dari Pengaturan). */
+        val DEFAULT_DIR: File get() = File(android.os.Environment.getExternalStorageDirectory(), "CustomAdas/maps")
+
+        @Volatile private var generation = 0
+
+        /** v1.22: file dipasang/dihapus dari app → pindai ulang pada pencarian berikutnya (tanpa tunggu 60 s). */
+        fun invalidate() { generation++ }
     }
 }

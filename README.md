@@ -311,7 +311,8 @@ perception and rendering. Contracts and per-version engineering notes live in [`
 | `verify_jni_contract.py` | Check JNI signatures against the native libraries |
 | `probe.py` · `setup_vendor.py` · `license_from_device.py` | Read-only device check and support tier · install vendor files from your device or APK · copy the ADAS license from the stock app without showing it |
 | `gen_device_table.py` | Rebuild the supported-devices tables from `devices/*/device.json` |
-| `offline_map/OfflineMapBuilder.java` | OSM extract (`.osm.pbf` + `.poly`, e.g. Geofabrik Java) → offline road map `.ljmap`; copy it to `/sdcard/CustomAdas/maps/` and roads inside that area are never requested online |
+| `offline_map/OfflineMapBuilder.java` | OSM extract (`.osm.pbf` + `.poly`, e.g. Geofabrik Java) → offline road map `.ljmap`; copy it to `/sdcard/CustomAdas/maps/` and roads inside that area are never requested online. Java can also be downloaded in the app (Settings → Map & navigation → Offline road map) |
+| `offline_map/publish_maps.py` | `.ljmap` → `catalog.json` (size, SHA-256, data date) + upload to the `maps` release the app downloads from |
 
 ## 🔒 Privacy
 
@@ -322,6 +323,7 @@ Camera frames never leave the head unit. The only outbound requests:
 | OSM map tiles, or CARTO tiles if you enter your own key · Overpass (roads; overpass-api.de, falling back to overpass.openstreetmap.fr / overpass.private.coffee / overpass.kumi.systems if it fails) | Map area around the car | Fetching maps | Settings → OSM map |
 | Nominatim / OSRM | Search text, start, destination | Searching / routing | Don't navigate |
 | Open-Meteo | Coordinates rounded to ±11 km | ≤ every 10 min | Settings → Internet weather |
+| GitHub Releases (offline road map) | Your IP address and the region you pick, no position | Only when you tap Show regions / Download | Don't download |
 
 Roads inside an offline map (`/sdcard/CustomAdas/maps/*.ljmap`) are read from the file and never requested from Overpass. No accounts, generic User-Agent. Trips, incidents, and recordings are stored on the device only.
 

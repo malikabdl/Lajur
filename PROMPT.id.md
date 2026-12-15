@@ -60,8 +60,11 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
      "bila"): bolehkah APK app dashcam disalin ke komputer ini untuk membaca file vendor, dan lisensi dibaca dari
      log perangkat? Bila app dashcam bawaan nanti sedang jalan: dihentikan sementara, atau dinonaktifkan?
   5. Data jalan untuk tampilan 3D dan peringatan jalan:
-     (a) **offline, Pulau Jawa**: wilayah yang sudah diuji (unduhan ± 900 MB, file ± 520 MB di head unit).
-     (b) **offline, wilayah lain**: wilayah mana? Langkahnya sama, tetapi belum diuji. Geofabrik membagi Indonesia
+     (a) **offline, Pulau Jawa**: wilayah yang sudah diuji. Lajur 1.22 atau lebih baru mengunduhnya sendiri
+     (± 520 MB lewat internet head unit), tidak ada yang perlu dibuat di sini. Dengan Lajur lebih lama (termasuk APK
+     Release v1.19.0), atau bila head unit tanpa internet, file dibuat dan disalin seperti (b) (unduhan ± 900 MB di
+     komputer ini).
+     (b) **offline, wilayah lain**: wilayah mana? Dibuat di komputer ini, dan belum diuji. Geofabrik membagi Indonesia
      per kelompok pulau (Sumatra, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua, Jawa; daftar di
      `download.geofabrik.de/asia/indonesia.html`), dan negara lain punya halamannya sendiri. Buka halaman wilayah
      itu di Geofabrik, yang menampilkan peta batasnya, dan pastikan tempat saya berkendara ada di dalamnya, alih-alih
@@ -70,7 +73,7 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
      (c) **online semua**: data jalan diambil dari Overpass sambil berkendara, memakai data seluler dan mengirim
      area sekitar mobil.
      (a) dan (b) bisa digabung, satu file `.ljmap` per wilayah di folder yang sama; di luar wilayah itu data jalan
-     tetap diambil online. Membuat Jawa butuh sekitar 11 GB RAM kosong (wilayah lebih kecil butuh lebih sedikit,
+     tetap diambil online. Membuat (b) untuk wilayah seukuran Jawa butuh sekitar 11 GB RAM kosong (wilayah lebih kecil butuh lebih sedikit,
      belum diukur), jadi periksa sendiri RAM komputer ini. Bila tidak cukup, tawarkan membuatnya di komputer lain
      lalu menyalin `.ljmap`-nya, atau pilih (c). Komputer itu hanya butuh JDK 17, file
      `scripts/offline_map/OfflineMapBuilder.java`, dan RAM-nya, tanpa Android SDK atau clone penuh. Lalu tanyakan:
@@ -212,8 +215,13 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
   `adb -s <serial> shell cmd notification allow_listener com.customadas.teslakw/com.customadas.nav.NavNotificationListener`
   (catat; batalkan dengan `disallow_listener`).
 - Bila saya memilih **peta jalan offline** di langkah 0, jalan 3D, batas kecepatan, dan peringatan jalan tetap jalan
-  tanpa data seluler, dan tidak ada permintaan jalan untuk wilayah itu ke server Overpass. Sejauh ini baru Pulau Jawa
-  yang dibuat dan diuji.
+  tanpa data seluler, dan tidak ada permintaan jalan untuk wilayah itu ke server Overpass. Baru Pulau Jawa yang
+  tersedia di app dan sudah diuji.
+  - Jawa dengan Lajur 1.22 atau lebih baru: minta saya membuka Lajur saat parkir, Pengaturan → Peta & navigasi →
+    Peta jalan offline → Tampilkan wilayah → Unduh. Unduhan tetap jalan di latar dan dilanjutkan setelah sambungan
+    putus; jaringan berkuota (hotspot HP) minta ketukan kedua. Sesudahnya cek dengan
+    `adb -s <serial> shell ls -l /sdcard/CustomAdas/maps/` bahwa `jawa.ljmap` ada. Tidak perlu membuat atau push.
+    Selain itu (wilayah lain, Lajur lebih lama, head unit tanpa internet) buat dan salin filenya:
   - Unduh `<wilayah>-latest.osm.pbf` dan `<wilayah>.poly` dari [Geofabrik](https://download.geofabrik.de/)
     (Jawa: `asia/indonesia/java-latest.osm.pbf` dan `asia/indonesia/java.poly`) ke folder di luar repo. Geofabrik
     lambat per sambungan; bersabarlah. Tanggal extract untuk perintah build tertera di halaman Geofabrik, di

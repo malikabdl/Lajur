@@ -41,7 +41,7 @@ object SettingsCatalog {
             "thunder", "snow", "drizzle", "language", "english", "indonesia",
             "zebra", "jembatan", "terowongan", "objek jalan", "bridge", "tunnel", "road objects", "lanes")),
         Group("Map & navigation", "Peta & navigasi", listOf("peta", "osm", "rute", "google maps", "waze", "notifikasi", "suara navigasi",
-            "map", "route", "notification", "navigation voice", "directions", "carto", "key", "gaya peta", "map style", "street names", "nama jalan", "label")),
+            "map", "route", "notification", "navigation voice", "directions", "carto", "key", "gaya peta", "map style", "street names", "nama jalan", "label", "offline", "unduh peta", "download map", "ljmap")),
         Group("Speed (OBD)", "Kecepatan (OBD)", listOf("obd", "elm327", "bluetooth", "gps", "kecepatan", "speed",
             "rpm", "suhu mesin", "aki", "tegangan", "kode kerusakan", "dtc", "check engine", "coolant", "battery", "voltage", "fault code")),
         Group("Recording & data", "Rekaman & data", listOf("rekam", "kejadian", "dataset", "sesi", "replay", "putar ulang", "fine-tune",

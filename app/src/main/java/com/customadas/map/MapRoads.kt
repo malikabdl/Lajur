@@ -21,8 +21,7 @@ import java.util.concurrent.atomic.AtomicReference
 class MapRoads(cacheRoot: File) {
 
     /** v1.21.1: peta offline `.ljmap` (dibuat di PC) di /sdcard/CustomAdas/maps dipakai lebih dulu. */
-    private val client = OverpassClient(File(cacheRoot, "maps"),
-        OfflineMaps(File(android.os.Environment.getExternalStorageDirectory(), "CustomAdas/maps")))
+    private val client = OverpassClient(File(cacheRoot, "maps"), OfflineMaps(OfflineMaps.DEFAULT_DIR))
     private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "MapRoads").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
     private val busy = AtomicBoolean(false)
     private var version = 0

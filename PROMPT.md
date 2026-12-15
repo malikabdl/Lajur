@@ -59,8 +59,10 @@ Before you touch anything, interview me so every choice is settled up front.
      APK to this computer to read the vendor files, and read the license from the device log? If the stock dashcam
      app is running later: stop it for now, or disable it?
   5. Road data for the 3D view and road alerts:
-     (a) **offline, Java**: the tested region (≈ 900 MB download, ≈ 520 MB file on the head unit).
-     (b) **offline, another region**: which one? Same steps, but untested. Geofabrik splits Indonesia by island
+     (a) **offline, Java**: the tested region. Lajur 1.22 or newer downloads it itself (≈ 520 MB over the head
+     unit's internet), nothing to build here. With an older Lajur (the Release APK v1.19.0 included), or with no
+     internet on the head unit, it is built and copied like (b) (≈ 900 MB download on this computer).
+     (b) **offline, another region**: which one? Built on this computer, and untested. Geofabrik splits Indonesia by island
      group (Sumatra, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua, Java; list at
      `download.geofabrik.de/asia/indonesia.html`), and other countries have their own pages. Open the region's
      Geofabrik page, which shows the boundary on a map, and check that the places I drive are inside it instead of
@@ -69,7 +71,7 @@ Before you touch anything, interview me so every choice is settled up front.
      (c) **online only**: roads are fetched from Overpass as I drive, which uses mobile data and sends the area
      around the car.
      (a) and (b) can be combined, one `.ljmap` file per region in the same folder; outside them, roads still come
-     online. Building Java takes about 11 GB of free RAM (smaller regions need less, not measured), so check this
+     online. Building (b) for a region the size of Java takes about 11 GB of free RAM (smaller regions need less, not measured), so check this
      computer's RAM yourself. If it is not enough, offer to build on another computer and copy the `.ljmap` over,
      or (c). That computer needs only JDK 17, the file `scripts/offline_map/OfflineMapBuilder.java` and the RAM,
      not the Android SDK or a full clone. Then ask: copy it with `adb push`, or will I copy it myself with a USB
@@ -212,7 +214,12 @@ Before you touch anything, interview me so every choice is settled up front.
   `adb -s <serial> shell cmd notification allow_listener com.customadas.teslakw/com.customadas.nav.NavNotificationListener`
   (log it; undo with `disallow_listener`).
 - If I chose an **offline road map** in step 0, the 3D roads, speed limits and road alerts work without mobile
-  data, and no road requests for that area go to the Overpass servers. Only Java has been built and tested so far.
+  data, and no road requests for that area go to the Overpass servers. Only Java is offered in the app and tested.
+  - Java with Lajur 1.22 or newer: tell me to open Lajur while parked, Settings → Map & navigation → Offline road
+    map → Show regions → Download. It keeps going in the background and resumes after a dropped connection; a
+    metered network (phone hotspot) asks for a second tap. Check afterwards with
+    `adb -s <serial> shell ls -l /sdcard/CustomAdas/maps/` that `jawa.ljmap` is there. Nothing to build or push.
+    Otherwise (another region, an older Lajur, no internet on the head unit) build and copy it:
   - Download the region's `<region>-latest.osm.pbf` and `<region>.poly` from
     [Geofabrik](https://download.geofabrik.de/) (Java: `asia/indonesia/java-latest.osm.pbf` and
     `asia/indonesia/java.poly`) into a folder outside the repo. Geofabrik is slow per connection; be patient.

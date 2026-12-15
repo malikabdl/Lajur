@@ -466,8 +466,144 @@ private fun MapNavGroup(prefs: AppPrefs, onChange: (AppPrefs) -> Unit) {
             prefs.mapLabels) { onChange(prefs.copy(mapLabels = it)) }
     }
     Divider()
+    OfflineMapSection()
+    Divider()
     NavSettings(prefs, onChange)
 }
+
+/**
+ * v1.22: unduh peta offline (.ljmap) dari GitHub Releases ([com.customadas.map.MapCatalog]). Daftar hanya dimuat saat
+ * diketuk; jaringan berbayar (hotspot HP) → ketuk dua kali; hapus juga ketuk dua kali.
+ */
+@Composable
+private fun OfflineMapSection() {
+    val c = LocalSet.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var catalog by remember { mutableStateOf(com.customadas.map.MapDownloader.catalog) }
+    var loading by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var dl by remember { mutableStateOf(com.customadas.map.MapDownloader.state) }
+    var tick by remember { mutableIntStateOf(0) }
+    var confirm by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val s = com.customadas.map.MapDownloader.state
+            if (s != dl) { if (s.phase != dl.phase) tick++; dl = s }
+            delay(500)
+        }
+    }
+    LaunchedEffect(confirm) { if (confirm != null) { delay(4000); confirm = null } }
+
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(tr("Offline road map", "Peta jalan offline"), color = c.text, fontSize = HudType.Title, fontWeight = FontWeight.Bold)
+        Text(tr("Roads for the 3D view and road alerts without mobile data. Inside a downloaded region Lajur never asks the Overpass servers for roads. GitHub sees your IP address and which region you download, not your position. The map panel and route search still need internet.",
+                "Jalan untuk tampilan 3D dan peringatan jalan tanpa data seluler. Di dalam wilayah yang sudah diunduh, Lajur tidak pernah meminta data jalan ke server Overpass. GitHub melihat alamat IP Anda dan wilayah yang diunduh, bukan posisi Anda. Panel peta dan pencarian rute tetap butuh internet."),
+            color = c.dim, fontSize = HudType.Caption, lineHeight = 18.sp)
+        if (catalog.isEmpty()) {
+            Row(Modifier.padding(top = 8.dp)) {
+                PillButton2(if (loading) tr("Loading…", "Memuat…") else tr("Show regions", "Tampilkan wilayah"), primary = true) {
+                    if (!loading) {
+                        loading = true; loadError = null
+                        scope.launch {
+                            val err = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.customadas.map.MapDownloader.loadCatalog() }
+                            loading = false; loadError = err; catalog = com.customadas.map.MapDownloader.catalog
+                        }
+                    }
+                }
+            }
+        }
+        loadError?.let { Text(it, color = StatWarn, fontSize = HudType.Caption, modifier = Modifier.padding(top = 6.dp)) }
+        catalog.forEach { r ->
+            androidx.compose.runtime.key(r.file) {
+                OfflineRegionRow(r, dl, tick, confirm,
+                    onStart = {
+                        if (!dl.running) {
+                            if (confirm != r.file && com.customadas.map.MapDownloader.isMetered(ctx)) confirm = r.file
+                            else { confirm = null; com.customadas.map.MapDownloader.start(r); tick++ }
+                        }
+                    },
+                    onDelete = {
+                        if (confirm != "del:" + r.file) confirm = "del:" + r.file
+                        else { confirm = null; com.customadas.map.MapDownloader.delete(r); tick++ }
+                    })
+            }
+        }
+        if (catalog.isNotEmpty()) Hint(tr("Map data © OpenStreetMap contributors, ODbL", "Data peta © kontributor OpenStreetMap, ODbL"))
+    }
+}
+
+@Composable
+private fun OfflineRegionRow(
+    r: com.customadas.map.MapRegion,
+    dl: com.customadas.map.MapDownloader.State,
+    tick: Int,
+    confirm: String?,
+    onStart: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val c = LocalSet.current
+    val installed = remember(r.file, tick) { com.customadas.map.MapDownloader.installedSnapshot(r) }
+    val partial = remember(r.file, tick) { com.customadas.map.MapDownloader.partialBytes(r) }
+    val status = com.customadas.map.MapCatalog.status(r, installed)
+    val mine = dl.file == r.file
+    val mb = r.bytes / 1_000_000
+    val statusText = when (status) {
+        com.customadas.map.MapCatalog.Status.NOT_INSTALLED -> tr("not downloaded", "belum diunduh")
+        com.customadas.map.MapCatalog.Status.INSTALLED -> tr("installed", "terpasang")
+        com.customadas.map.MapCatalog.Status.UPDATE -> fmt(tr("update available (installed: %s)", "ada pembaruan (terpasang: %s)"), utcDate(installed ?: 0L))
+    }
+    Column(Modifier.padding(top = 8.dp).fillMaxWidth().background(c.card, RoundedCornerShape(12.dp)).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr(r.nameEn, r.nameId), color = c.text, fontSize = HudType.Title, fontWeight = FontWeight.Bold)
+                Text("$mb MB · " + fmt(tr("data %s", "data %s"), r.snapshot) + " · " + statusText,
+                    color = if (status == com.customadas.map.MapCatalog.Status.INSTALLED) StatOk else c.dim, fontSize = HudType.Caption)
+            }
+            if (mine && dl.running) {
+                PillButton2(tr("Cancel", "Batal"), primary = false) { com.customadas.map.MapDownloader.cancel() }
+            } else {
+                if (status != com.customadas.map.MapCatalog.Status.INSTALLED) {
+                    val label = when {
+                        confirm == r.file -> tr("Mobile data? Tap again", "Data seluler? Ketuk lagi")
+                        partial > 0 -> fmt(tr("Continue (%d%%)", "Lanjutkan (%d%%)"), (partial * 100 / r.bytes).toInt())
+                        status == com.customadas.map.MapCatalog.Status.UPDATE -> tr("Update", "Perbarui")
+                        else -> tr("Download", "Unduh")
+                    }
+                    PillButton2(label, primary = true, onClick = onStart)
+                }
+                if (installed != null || partial > 0) {
+                    Spacer(Modifier.width(8.dp))
+                    PillButton2(if (confirm == "del:" + r.file) tr("Delete?", "Hapus?") else tr("Delete", "Hapus"), primary = false, onClick = onDelete)
+                }
+            }
+        }
+        if (confirm == r.file) {
+            Text(fmt(tr("This network may be metered (phone hotspot?). The download is %d MB.", "Jaringan ini mungkin berkuota (hotspot HP?). Unduhan %d MB."), mb),
+                color = StatWarn, fontSize = HudType.Caption, modifier = Modifier.padding(top = 6.dp))
+        }
+        if (mine && dl.running) {
+            val frac = if (dl.total > 0) (dl.done.toFloat() / dl.total).coerceIn(0f, 1f) else 0f
+            Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(8.dp).background(c.seg, RoundedCornerShape(4.dp))) {
+                Box(Modifier.fillMaxWidth(frac).height(8.dp).background(c.accent, RoundedCornerShape(4.dp)))
+            }
+            Text(if (dl.phase == com.customadas.map.MapDownloader.Phase.VERIFYING) tr("Checking the file…", "Memeriksa file…")
+                else "${dl.percent} % · ${dl.done / 1_000_000} / $mb MB",
+                color = c.dim, fontSize = HudType.Caption, modifier = Modifier.padding(top = 4.dp))
+        }
+        val err = dl.error
+        if (mine && dl.phase == com.customadas.map.MapDownloader.Phase.FAILED && err != null) {
+            Text(err, color = StatWarn, fontSize = HudType.Caption, modifier = Modifier.padding(top = 6.dp))
+        }
+        if (mine && dl.phase == com.customadas.map.MapDownloader.Phase.DONE) {
+            Text(tr("Ready. Lajur uses it right away.", "Siap. Lajur langsung memakainya."), color = StatOk, fontSize = HudType.Caption,
+                modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+private fun utcDate(ms: Long): String =
+    java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(ms))
 
 /** v1.11: key CARTO milik pengguna (gratis non-komersial). Disimpan hanya di perangkat; kosong = peta Mapnik. */
 @Composable
