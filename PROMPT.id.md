@@ -61,8 +61,8 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
      log perangkat? Bila app dashcam bawaan nanti sedang jalan: dihentikan sementara, atau dinonaktifkan?
   5. Data jalan untuk tampilan 3D dan peringatan jalan:
      (a) **offline, Pulau Jawa**: wilayah yang sudah diuji. Lajur 1.22 atau lebih baru mengunduhnya sendiri
-     (± 520 MB lewat internet head unit), tidak ada yang perlu dibuat di sini. Dengan Lajur lebih lama (termasuk APK
-     Release v1.19.0), atau bila head unit tanpa internet, file dibuat dan disalin seperti (b) (unduhan ± 900 MB di
+     (± 520 MB lewat internet head unit), tidak ada yang perlu dibuat di sini; APK Release v1.22.0 juga bisa. Dengan
+     Lajur lebih lama, atau bila head unit tanpa internet, file dibuat dan disalin seperti (b) (unduhan ± 900 MB di
      komputer ini).
      (b) **offline, wilayah lain**: wilayah mana? Dibuat di komputer ini, dan belum diuji. Geofabrik membagi Indonesia
      per kelompok pulau (Sumatra, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua, Jawa; daftar di

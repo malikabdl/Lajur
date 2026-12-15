@@ -60,7 +60,7 @@ Before you touch anything, interview me so every choice is settled up front.
      app is running later: stop it for now, or disable it?
   5. Road data for the 3D view and road alerts:
      (a) **offline, Java**: the tested region. Lajur 1.22 or newer downloads it itself (≈ 520 MB over the head
-     unit's internet), nothing to build here. With an older Lajur (the Release APK v1.19.0 included), or with no
+     unit's internet), nothing to build here; the Release APK v1.22.0 has it too. With an older Lajur, or with no
      internet on the head unit, it is built and copied like (b) (≈ 900 MB download on this computer).
      (b) **offline, another region**: which one? Built on this computer, and untested. Geofabrik splits Indonesia by island
      group (Sumatra, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua, Java; list at
