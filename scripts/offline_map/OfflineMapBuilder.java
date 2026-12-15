@@ -1,4 +1,4 @@
-// Lajur — pembuat peta offline (v1.21.1).
+// Lajur — pembuat peta offline (v1.22.1).
 //
 // Mengubah extract OSM (.osm.pbf, mis. Geofabrik "java") menjadi file .ljmap: sel 0,01° berisi JSON yang SAMA
 // bentuknya dengan respon Overpass yang dipakai app (OverpassClient.download / parseCell), di-gzip per sel.
@@ -20,6 +20,13 @@
 //   traffic_signals|crossing|motorway_junction, railway=level_crossing, traffic_calming bump|hump|table|cushion, hazard ·
 //   way/node rest_area|services & amenity=school sebagai "center". Relasi tidak ikut (rest area / sekolah multipolygon).
 //   Tag dibatasi ke yang dibaca app (KEEP_*), supaya file kecil.
+//
+// v1.22.1 geometri dipotong per sel: ruas hanya membawa titik yang segmennya menyentuh sel + CLIP_MARGIN_DEG
+// (± 55 m; satu titik di luar ikut sehingga potongan sel tetangga tumpang tindih & menyambung). Overpass `out geom`
+// mengembalikan ruas utuh di tiap sel → jalan panjang ditulis berulang (Papua 186 → ± 30 MB). Ruas terpotong mendapat
+// field tingkat elemen (bukan tag): "lj_off" = meter dari titik pertama ruas asli ke titik pertama potongan,
+// "lj_cut" = 1 awal dipotong | 2 akhir dipotong, "lj_len" = panjang ruas asli (m). App (RoadWay.cutMask / alongOffM /
+// totalLenM) memakainya untuk fase marka putus-putus & struktur berkala serta tidak memangkas/menutup ujung buatan.
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -36,6 +43,37 @@ public class OfflineMapBuilder {
         "^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|busway|" +
         "motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$");
     static final double CELL = 0.01;
+    /** Margin potong geometri per sel (derajat lintang; bujur dibagi cos lintang). */
+    static final double CLIP_MARGIN_DEG = 0.0005;
+    static final double EARTH_R = 6378137.0;
+
+    /** Panjang segmen (m), equirectangular dengan lintang tengah segmen (sama dengan proyeksi lokal app). */
+    static double segM(int aLat, int aLon, int bLat, int bLon) {
+        double midLat = Math.toRadians((aLat + (double) bLat) / 2e7);
+        double dy = Math.toRadians((bLat - aLat) / 1e7) * EARTH_R;
+        double dx = Math.toRadians((bLon - aLon) / 1e7) * EARTH_R * Math.cos(midLat);
+        return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    /**
+     * Rentang titik [first, last] ruas (gLat/gLon e7, m titik) yang segmennya menyentuh kotak sel (la, lo) + margin.
+     * Kembalian first | (last << 32); tanpa segmen yang menyentuh → seluruh ruas.
+     */
+    static long clipRange(int[] gLat, int[] gLon, int m, int la, int lo) {
+        double cosL = Math.max(0.2, Math.cos(Math.toRadians((la + 0.5) * CELL)));
+        long s = (long) Math.floor((la * CELL - CLIP_MARGIN_DEG) * 1e7), n = (long) Math.ceil(((la + 1) * CELL + CLIP_MARGIN_DEG) * 1e7);
+        long w = (long) Math.floor((lo * CELL - CLIP_MARGIN_DEG / cosL) * 1e7), e = (long) Math.ceil(((lo + 1) * CELL + CLIP_MARGIN_DEG / cosL) * 1e7);
+        int first = -1, last = -1;
+        for (int k = 1; k < m; k++) {
+            int a0 = Math.min(gLat[k - 1], gLat[k]), a1 = Math.max(gLat[k - 1], gLat[k]);
+            int o0 = Math.min(gLon[k - 1], gLon[k]), o1 = Math.max(gLon[k - 1], gLon[k]);
+            if (a1 < s || a0 > n || o1 < w || o0 > e) continue;
+            if (first < 0) first = k - 1;
+            last = k;
+        }
+        if (first < 0) { first = 0; last = m - 1; }
+        return (first & 0xffffffffL) | ((long) last << 32);
+    }
 
     static final Set<String> KEEP_WAY = new HashSet<>(Arrays.asList(
         "highway", "maxspeed", "maxspeed:forward", "maxspeed:backward", "oneway", "junction",
@@ -459,9 +497,10 @@ public class OfflineMapBuilder {
         // tulis blob ke file sementara, lalu header + indeks + blob
         Path tmp = Paths.get(out + ".blobs.tmp");
         long[] offs = new long[keys.length]; int[] lens = new int[keys.length];
-        long pos = 0, rawTotal = 0;
+        long pos = 0, rawTotal = 0, clipped = 0;
         try (OutputStream bo = new BufferedOutputStream(Files.newOutputStream(tmp), 1 << 20)) {
             StringBuilder sb = new StringBuilder(1 << 16);
+            int[] wLat = new int[1 << 12], wLon = new int[1 << 12];
             for (int c = 0; c < keys.length; c++) {
                 sb.setLength(0);
                 sb.append("{\"version\":0.6,\"generator\":\"Lajur offline\",\"elements\":[");
@@ -485,14 +524,33 @@ public class OfflineMapBuilder {
                             sb.append(",\"center\":{\"lat\":"); e7(sb, (int) (((long) mnA + mxA) / 2));
                             sb.append(",\"lon\":"); e7(sb, (int) (((long) mnO + mxO) / 2)); sb.append('}');
                         } else {
-                            sb.append(",\"geometry\":[");
-                            boolean fp = true;
+                            int m = 0;
                             for (int k = s; k < e; k++) {
                                 int idx = Arrays.binarySearch(needed, refs.a[k]);
                                 if (idx < 0 || nLat[idx] == Integer.MIN_VALUE) continue;
-                                if (!fp) sb.append(',');
-                                fp = false;
-                                sb.append("{\"lat\":"); e7(sb, nLat[idx]); sb.append(",\"lon\":"); e7(sb, nLon[idx]); sb.append('}');
+                                if (m == wLat.length) { wLat = Arrays.copyOf(wLat, m * 2); wLon = Arrays.copyOf(wLon, m * 2); }
+                                wLat[m] = nLat[idx]; wLon[m] = nLon[idx]; m++;
+                            }
+                            int cla = (int) (keys[c] / 100000L - 50000), clo = (int) (keys[c] % 100000L - 50000);
+                            long rg = clipRange(wLat, wLon, m, cla, clo);
+                            int gFirst = (int) rg, gLast = (int) (rg >>> 32);
+                            int cut = (gFirst > 0 ? 1 : 0) | (gLast < m - 1 ? 2 : 0);
+                            if (cut != 0) {
+                                double off = 0, len = 0;
+                                for (int k = 1; k < m; k++) {
+                                    double d = segM(wLat[k - 1], wLon[k - 1], wLat[k], wLon[k]);
+                                    if (k <= gFirst) off += d;
+                                    len += d;
+                                }
+                                sb.append(",\"lj_off\":").append(String.format(Locale.ROOT, "%.1f", off));
+                                sb.append(",\"lj_cut\":").append(cut);
+                                sb.append(",\"lj_len\":").append(String.format(Locale.ROOT, "%.1f", len));
+                                clipped++;
+                            }
+                            sb.append(",\"geometry\":[");
+                            for (int k = gFirst; k <= gLast; k++) {
+                                if (k > gFirst) sb.append(',');
+                                sb.append("{\"lat\":"); e7(sb, wLat[k]); sb.append(",\"lon\":"); e7(sb, wLon[k]); sb.append('}');
                             }
                             sb.append(']');
                         }
@@ -525,7 +583,7 @@ public class OfflineMapBuilder {
             Files.copy(tmp, o);
         }
         Files.delete(tmp);
-        System.out.printf("selesai: %s, %.1f MB (JSON mentah %.1f MB), %d sel, %.0f s%n", out, Files.size(out) / 1e6, rawTotal / 1e6,
-            keys.length, (System.currentTimeMillis() - t0) / 1000.0);
+        System.out.printf("selesai: %s, %.1f MB (JSON mentah %.1f MB), %d sel, %d potongan ruas, %.0f s%n", out, Files.size(out) / 1e6,
+            rawTotal / 1e6, keys.length, clipped, (System.currentTimeMillis() - t0) / 1000.0);
     }
 }

@@ -41,9 +41,19 @@ class RoadWay(
     /** v1.17: batas tinggi kolong OSM `maxheight` (meter; 0 = tidak ada). */
     val maxHeightM: Float = 0f,
     /** v1.18: gaya jembatan (`RoadGeometry.BRIDGE_*`: none / concrete / viaduct / arch). */
-    val bridgeStyle: Byte = RoadGeometry.BRIDGE_NONE
+    val bridgeStyle: Byte = RoadGeometry.BRIDGE_NONE,
+    /**
+     * v1.22.1 potongan sel peta offline (`lj_cut`/`lj_off`/`lj_len` dari OfflineMapBuilder): [cutMask] 1 = awal
+     * dipotong, 2 = akhir dipotong (ujung buatan, bukan simpang); [alongOffM] = jarak titik pertama dari awal ruas
+     * asli (fase marka & struktur berkala); [totalLenM] = panjang ruas asli (0 = tidak diketahui → panjang potongan).
+     */
+    val cutMask: Int = 0,
+    val alongOffM: Double = 0.0,
+    val totalLenM: Float = 0f
 ) {
     val nodeCount: Int get() = coords.size / 2
+    val cutStart: Boolean get() = (cutMask and 1) != 0
+    val cutEnd: Boolean get() = (cutMask and 2) != 0
 }
 
 /**
@@ -309,9 +319,10 @@ object RoadGeometry {
                 val bodyW = bodyWidthOf(way.type, way.lanes, way.widthM)
                 laneDividers(w, xs[k], bodyW, nLanes,
                     isOneway = isOneway, fwdLanes = fwdLanes,
-                    isMajor = FeaturePoints.isMajor(way.type), r2 = lr2, budget = laneBudget)
+                    isMajor = FeaturePoints.isMajor(way.type), r2 = lr2, budget = laneBudget,
+                    trimStart = !way.cutStart, trimEnd = !way.cutEnd, phaseM = way.alongOffM)
                 val turns = way.turnLanes
-                if (turns != null && turns.isNotEmpty() && w.count < laneBudget) {
+                if (turns != null && turns.isNotEmpty() && !way.cutEnd && w.count < laneBudget) {
                     turnArrows(w, xs[k], bodyW, nLanes, turns, DECOR_RADIUS_M * DECOR_RADIUS_M, laneBudget)
                 }
             }
@@ -411,7 +422,7 @@ object RoadGeometry {
                 way.bridgeStyle == BRIDGE_VIADUCT || way.layer > 0 -> BRIDGE_VIADUCT
                 else -> BRIDGE_CONCRETE
             }
-            walls(w, xs[k], ws[k], way.tunnel, style)
+            walls(w, xs[k], ws[k], way.tunnel, style, way)
             if (w.count > f) {
                 wFirst.add(f); wCount.add(w.count - f); wLines.add(xs[k]); wHalf.add(ws[k] / 2f)
                 if (way.tunnel || style == BRIDGE_VIADUCT) ledIdx.add(k)
@@ -421,7 +432,7 @@ object RoadGeometry {
         val ledStart = w.count
         for (k in ledIdx) {
             val way = kinds[k]
-            if (way.tunnel) tunnelLeds(w, xs[k], ws[k]) else flyoverLamps(w, xs[k], ws[k])
+            if (way.tunnel) tunnelLeds(w, xs[k], ws[k], way.alongOffM) else flyoverLamps(w, xs[k], ws[k], way.alongOffM)
         }
         val wallWays = if (wFirst.isEmpty()) WallWays.EMPTY
         else WallWays(wFirst.toIntArray(), wCount.toIntArray(), wLines.toTypedArray(), wHalf.toFloatArray())
@@ -560,10 +571,13 @@ object RoadGeometry {
      * - Searah (`isOneway`): semua garis putus-putus (3 m isi, 5 m jeda, `shade = 0,86`).
      * - Dua arah (`!isOneway`): batas antara [fwdLanes] lajur kiri (a→b, sisi `+nx` LHT) dan sisanya lajur kanan (b→a)
      *   digambar sebagai garis ganda solid putih (`shade = 0,94`, untuk jalan utama atau ≥ 3 lajur); sisanya putus-putus.
-     * - Ujung ruas dipangkas [LANE_JUNCTION_CLEAR_M] agar simpang tetap bersih.
+     * - Ujung ruas dipangkas [LANE_JUNCTION_CLEAR_M] agar simpang tetap bersih ([trimStart]/[trimEnd] false = ujung
+     *   potongan sel peta offline, bukan simpang). [phaseM] = jarak awal potongan dari awal ruas asli → putus-putus
+     *   potongan sel tetangga jatuh di tempat yang sama.
      */
     private fun laneDividers(
-        w: Writer, p: FloatArray, bodyW: Float, nLanes: Int, isOneway: Boolean, fwdLanes: Int, isMajor: Boolean, r2: Float, budget: Int
+        w: Writer, p: FloatArray, bodyW: Float, nLanes: Int, isOneway: Boolean, fwdLanes: Int, isMajor: Boolean, r2: Float, budget: Int,
+        trimStart: Boolean = true, trimEnd: Boolean = true, phaseM: Double = 0.0
     ) {
         val segs = p.size / 2 - 1
         if (segs <= 0) return
@@ -574,7 +588,7 @@ object RoadGeometry {
             if (w.count >= budget) return
             val latOff = bodyW / 2f - d * laneW
             val isDoubleSolid = !isOneway && d == fwdLanes && (nLanes >= 3 || isMajor)
-            var distAcc = 0f
+            var distAcc = phaseOf(phaseM, step)
             for (i in 0 until segs) {
                 if (w.count >= budget) return
                 val x0 = p[2 * i]; val y0 = p[2 * i + 1]; val x1 = p[2 * i + 2]; val y1 = p[2 * i + 3]
@@ -585,8 +599,8 @@ object RoadGeometry {
                 if (mx * mx + my * my > r2) { distAcc += len; continue }
                 val ux = dx / len; val uy = dy / len
                 val nx = -uy; val ny = ux
-                val startTrim = if (i == 0) LANE_JUNCTION_CLEAR_M else 0f
-                val endTrim = if (i == segs - 1) LANE_JUNCTION_CLEAR_M else 0f
+                val startTrim = if (i == 0 && trimStart) LANE_JUNCTION_CLEAR_M else 0f
+                val endTrim = if (i == segs - 1 && trimEnd) LANE_JUNCTION_CLEAR_M else 0f
                 val t0 = startTrim; val t1 = len - endTrim
                 if (t1 > t0 + 0.5f) {
                     if (isDoubleSolid) {
@@ -739,10 +753,12 @@ object RoadGeometry {
         w.tri(x0, y0, x1, y1, x2, y2, z, shade); w.tri(x0, y0, x2, y2, x3, y3, z, shade)
     }
 
-    /** v1.18: kanstin belang hitam-putih khas trotoar Indonesia tiap 1,1 m di bibir dalam trotoar. */
+    /**
+     * v1.18: kanstin belang hitam-putih khas trotoar Indonesia tiap 1,1 m di bibir dalam trotoar. v1.22.1: belang mulai
+     * dari nol di tiap segmen → potongan sel peta offline yang tumpang tindih menggambar belang yang sama persis.
+     */
     private fun paintedKerb(w: Writer, p: FloatArray, innerOff: Float, sideMask: Int, r2: Float, budget: Int) {
         val step = 1.1f
-        var idx = 0
         for (i in 0 until p.size / 2 - 1) {
             if (w.count >= budget) return
             val x0 = p[2 * i]; val y0 = p[2 * i + 1]; val x1 = p[2 * i + 2]; val y1 = p[2 * i + 3]
@@ -754,6 +770,7 @@ object RoadGeometry {
             val ux = dx / len; val uy = dy / len
             val nx = -uy; val ny = ux
             var s = 0f
+            var idx = 0
             while (s + 0.35f <= len && w.count < budget) {
                 val segL = minOf(step, len - s)
                 val cx = x0 + ux * (s + segL * 0.5f); val cy = y0 + uy * (s + segL * 0.5f)
@@ -782,7 +799,7 @@ object RoadGeometry {
      * v1.18: dinding & struktur jembatan (Opsi A beton / Opsi B rangka baja), flyover (Jersey barrier + PJU),
      * dan terowongan (fasad mulut portal + dinding + cove sudut atas + rusuk portal berkala).
      */
-    private fun walls(w: Writer, p: FloatArray, width: Float, isTunnel: Boolean, bridgeStyle: Byte) {
+    private fun walls(w: Writer, p: FloatArray, width: Float, isTunnel: Boolean, bridgeStyle: Byte, way: RoadWay? = null) {
         val off = width / 2f + 0.22f
         val h = when {
             isTunnel -> TUNNEL_WALL_M
@@ -795,12 +812,16 @@ object RoadGeometry {
             val dx = p[2 * i + 2] - p[2 * i]; val dy = p[2 * i + 3] - p[2 * i + 1]
             totalLen += sqrt(dx * dx + dy * dy)
         }
-        var distAcc = 0f
-        var nextPortal = if (isTunnel) 0.5f else 4f
-        var nextPost = 2f
-        var nextPju = 14f
-        var nextJoint = 36f
-        var drewEntry = false
+        // v1.22.1: potongan sel peta offline → jarak dihitung dari awal ruas asli (struktur berkala & lengkung jembatan
+        // sama dengan potongan tetangga); mulut terowongan / sambungan awal jembatan hanya di awal ruas asli.
+        val along = way?.alongOffM ?: 0.0
+        if (way != null && way.totalLenM > 0f) totalLen = way.totalLenM
+        var distAcc = along.toFloat()
+        var nextPortal = nextAt(if (isTunnel) 0.5f else 4f, TUNNEL_PORTAL_STEP_M, along)
+        var nextPost = nextAt(2f, 4.4f, along)
+        var nextPju = nextAt(14f, 28f, along)
+        var nextJoint = nextAt(36f, 36f, along)
+        var drewEntry = way?.cutStart == true
         for (i in 0 until p.size / 2 - 1) {
             val x0 = p[2 * i]; val y0 = p[2 * i + 1]; val x1 = p[2 * i + 2]; val y1 = p[2 * i + 3]
             val dx = x1 - x0; val dy = y1 - y0
@@ -897,10 +918,10 @@ object RoadGeometry {
     }
 
     /** v1.18: strip lampu LED putih-hangat tiap 12 m + reflektor dinding tiap 9 m di dalam terowongan. */
-    private fun tunnelLeds(w: Writer, p: FloatArray, width: Float) {
+    private fun tunnelLeds(w: Writer, p: FloatArray, width: Float, phaseM: Double = 0.0) {
         val off = width / 2f - 0.12f
         val wallOff = width / 2f + 0.16f
-        var distAcc = 0f; var nextLed = 6f; var nextRef = 4.5f
+        var distAcc = phaseM.toFloat(); var nextLed = nextAt(6f, 12f, phaseM); var nextRef = nextAt(4.5f, 9f, phaseM)
         for (i in 0 until p.size / 2 - 1) {
             val x0 = p[2 * i]; val y0 = p[2 * i + 1]; val x1 = p[2 * i + 2]; val y1 = p[2 * i + 3]
             val dx = x1 - x0; val dy = y1 - y0
@@ -930,9 +951,9 @@ object RoadGeometry {
     }
 
     /** v1.18: kap lampu PJU menyala di ujung lengan tiang flyover tiap 28 m. */
-    private fun flyoverLamps(w: Writer, p: FloatArray, width: Float) {
+    private fun flyoverLamps(w: Writer, p: FloatArray, width: Float, phaseM: Double = 0.0) {
         val lampOff = width / 2f + 0.22f - 1.35f
-        var distAcc = 0f; var nextPju = 14f
+        var distAcc = phaseM.toFloat(); var nextPju = nextAt(14f, 28f, phaseM)
         for (i in 0 until p.size / 2 - 1) {
             val x0 = p[2 * i]; val y0 = p[2 * i + 1]; val x1 = p[2 * i + 2]; val y1 = p[2 * i + 3]
             val dx = x1 - x0; val dy = y1 - y0
@@ -952,6 +973,20 @@ object RoadGeometry {
     }
 
     private const val WALL_SHADE = 0.72f
+
+    /** v1.22.1: jarak awal (0 ≤ hasil < [step]) yang memberi fase putus-putus sama dengan ruas asli. */
+    internal fun phaseOf(alongM: Double, step: Float): Float =
+        if (alongM <= 0.0) 0f else (alongM % step.toDouble()).toFloat()
+
+    /**
+     * v1.22.1: posisi pertama ≥ [alongM] pada deret first, first + step, … (meter dari awal ruas asli). Dipakai
+     * dengan distAcc = alongM; Float cukup karena struktur berkala hanya di jembatan/terowongan (≤ puluhan km).
+     */
+    internal fun nextAt(first: Float, step: Float, alongM: Double): Float {
+        if (alongM <= first) return first
+        val n = kotlin.math.ceil((alongM - first) / step)
+        return (first + n * step).toFloat()
+    }
 
     private fun segments(w: Writer, p: FloatArray, width: Float, z: Float, shade: Float = 1f) {
         val hw = width / 2f

@@ -550,7 +550,10 @@ class OverpassClient(private val cacheDir: File, private val offline: OfflineMap
                 val maxHeightM = maxHeightOf(tags?.optString("maxheight"))
                 out.add(limitsOf(type, tags).let { (f, b) ->
                     RoadWay(type, c, f, b, lanes, bridge, tunnel, lanesFwd, lanesBwd, laneMarkings, widthM, layer, surface,
-                        busMask, swMask, cwMask, turns, lit, roundabout, roughRoad, steepIncline, tollRoad, maxHeightM, bridgeStyle)
+                        busMask, swMask, cwMask, turns, lit, roundabout, roughRoad, steepIncline, tollRoad, maxHeightM, bridgeStyle,
+                        cutMask = e.optInt("lj_cut", 0) and 3,
+                        alongOffM = e.optDouble("lj_off", 0.0).takeIf { it.isFinite() && it > 0.0 } ?: 0.0,
+                        totalLenM = e.optDouble("lj_len", 0.0).takeIf { it.isFinite() && it > 0.0 }?.toFloat() ?: 0f)
                 })
             }
             return out

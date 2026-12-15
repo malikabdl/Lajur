@@ -27,7 +27,7 @@ Rules that hold for every job, in brief:
 **Project**: Lajur — ADAS buatan sendiri dengan YOLOv8 + tampilan 3D bird's-eye  
 **Target Hardware**: Topway TS10s (Unisoc UIS7862, Android 12, API 31, 32-bit armeabi-v7a)  
 **Dashcam**: F-Vision UVC 1280x720 dengan lisensi ADAS per perangkat (`license.properties`, gitignored)  
-**Status**: v1.22.0 (`versionCode = 41`; unduh peta jalan offline di app (rilis `maps`, Pulau Jawa); 395 unit test, `lintVitalRelease` 0 error; `malikabdl/Lajur-dev` = v1.21.0, publik `malikabdl/Lajur` = v1.22.0, rilis APK `v1.22.0` (Latest) + rilis `maps` (jawa.ljmap), GitHub Pages live di `https://malikabdl.github.io/Lajur/`) — dukungan penuh OSM jalan Indonesia (`v1.14–v1.18`), TomTom live traffic BYOK + CARTO (`v1.19.0`), mesh ego Mazda 2 halus + clearcoat (`v1.19.1`), audit UI/UX Pro Max (`v1.19.2`), rekaman dashcam MP4 loop 5 GB + galeri in-app (`v1.20.0`), pembaca plat nomor Indonesia offline ML Kit (`v1.20.1`), Auto Night Boost LUT (`v1.20.2`, ambang diperbaiki `v1.20.3`), serta logo/ikon Opsi A & landing page Dusk bilingual (`En | Id`); APK debug `v1.20.6` terpasang di TS10s (2026-12-12).
+**Status**: v1.22.1 (`versionCode = 42`; unduh peta jalan offline di app (rilis `maps`, 7 kelompok pulau Indonesia, geometri dipotong per sel); 434 unit test, `lintVitalRelease` 0 error; `malikabdl/Lajur-dev` = v1.21.0, publik `malikabdl/Lajur` = v1.22.0, rilis APK `v1.22.0` (Latest) + rilis `maps` (jawa.ljmap), GitHub Pages live di `https://malikabdl.github.io/Lajur/`) — dukungan penuh OSM jalan Indonesia (`v1.14–v1.18`), TomTom live traffic BYOK + CARTO (`v1.19.0`), mesh ego Mazda 2 halus + clearcoat (`v1.19.1`), audit UI/UX Pro Max (`v1.19.2`), rekaman dashcam MP4 loop 5 GB + galeri in-app (`v1.20.0`), pembaca plat nomor Indonesia offline ML Kit (`v1.20.1`), Auto Night Boost LUT (`v1.20.2`, ambang diperbaiki `v1.20.3`), serta logo/ikon Opsi A & landing page Dusk bilingual (`En | Id`); APK debug `v1.20.6` terpasang di TS10s (2026-12-12).
 
 ---
 
@@ -1113,6 +1113,16 @@ Permintaan pengguna: fitur 1–4 dari usulan (lampu lalu lintas, data OBD, kamer
     poligon). Jalankan: `java -Xmx10g scripts/offline_map/OfflineMapBuilder.java java-YYMMDD.osm.pbf java.poly jawa.ljmap
     YYYY-MM-DD`, lalu `adb push jawa.ljmap /sdcard/CustomAdas/maps/`. Data OSM & `.ljmap` tidak masuk repo (`.gitignore`).
     Dijaga `OfflineMapFileTest`. Dijaga `CellFetchPlanTest`.
+  - **Geometri dipotong per sel v1.22.1**: Overpass `out geom` (dan builder lama) menulis ruas UTUH di setiap sel yang
+    dilewatinya → jalan panjang tersimpan berulang (88–97 % isi sel = geometri; Papua 87 % titik di luar sel). Kini
+    `OfflineMapBuilder.clipRange` hanya menyimpan titik yang segmennya menyentuh sel + `CLIP_MARGIN_DEG` 0,0005° (± 55 m;
+    satu titik di luar ikut → potongan tetangga tumpang tindih & menyambung). Ruas terpotong membawa field elemen
+    `lj_off` (m dari awal ruas asli), `lj_cut` (1 awal | 2 akhir buatan), `lj_len` → `RoadWay.cutMask/alongOffM/totalLenM`:
+    fase putus-putus marka & struktur berkala jembatan/terowongan dihitung dari awal ruas asli (`RoadGeometry.phaseOf/nextAt`),
+    ujung buatan tidak dipangkas 3,5 m, tanpa panah `turn:lanes`, tanpa mulut terowongan; belang kanstin mulai dari nol
+    per segmen. Data Overpass online tanpa field ini = perilaku lama; APK v1.22.0 tetap membaca file baru (hanya marka
+    bisa bergeser di batas sel). Maluku 43,8 → 13,3 MB, isi dicek sel per sel terhadap file lama (ID, tag, titik dalam
+    sel, `lj_off` ± 0,2 m). Dijaga `OfflineCutTest`.
   - **Unduh peta offline di app v1.22** (disetujui pemilik 15 Des: hosting GitHub Releases repo publik, tag tetap
     `maps`, Jawa dulu): `map/MapCatalog.kt` (skema `catalog.json` versi 1: id, name_en/name_id, file, bytes, sha256,
     snapshot `YYYY-MM-DD` UTC; URL unduhan SELALU `releases/download/maps/` + nama file yang lolos `FILE_RE`, katalog

@@ -46,8 +46,8 @@ android {
         // (VSFILE kamera F-Vision) lewat legacy external storage, sama seperti
         // F-Vision asli (targetSdk 26). APK ini sideload, bukan Play Store.
         targetSdk = 29
-        versionCode = 41
-        versionName = "1.22.0"
+        versionCode = 42
+        versionName = "1.22.1"
 
         ndk {
             // HANYA 32-bit! TS10s = Unisoc UIS7862 + library F-Vision hanya armeabi-v7a
