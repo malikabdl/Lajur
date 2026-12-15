@@ -313,7 +313,7 @@ dan render. Kontrak dan catatan teknis per versi ada di [`AGENTS.md`](AGENTS.md)
 | `probe.py` · `setup_vendor.py` · `license_from_device.py` | Pemeriksaan perangkat baca-saja dan tingkat dukungan · pasang file vendor dari perangkat atau APK Anda · salin lisensi ADAS dari app bawaan tanpa menampilkannya |
 | `gen_device_table.py` | Bangun ulang tabel perangkat dari `devices/*/device.json` |
 | `offline_map/OfflineMapBuilder.java` | Extract OSM (`.osm.pbf` + `.poly`, mis. Jawa dari Geofabrik) → peta jalan offline `.ljmap`; salin ke `/sdcard/CustomAdas/maps/`, jalan di wilayah itu tidak pernah diminta ke internet. Jawa dan kelompok pulau Indonesia lainnya juga bisa diunduh di app (Pengaturan → Peta & navigasi → Peta jalan offline) |
-| `offline_map/publish_maps.py` | `.ljmap` → `catalog.json` (ukuran, SHA-256, tanggal data) + unggah ke rilis `maps` tempat app mengunduh; `.github/workflows/offline-maps.yml` membangun ulang semua kelompok pulau Indonesia dari Geofabrik tiap 3 bulan |
+| `offline_map/publish_maps.py` | `.ljmap` → `catalog.json` (ukuran, SHA-256, tanggal data) + unggah ke rilis `maps` tempat app mengunduh; `.github/workflows/offline-maps.yml` membangun ulang tiap wilayah di `offline_map/regions.json` (semua kelompok pulau Indonesia) dari Geofabrik tiap 3 bulan; negara lain lewat issue *Offline map request* |
 
 ## 🔒 Privasi
 

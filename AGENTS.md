@@ -1128,6 +1128,10 @@ Permintaan pengguna: fitur 1–4 dari usulan (lampu lalu lintas, data OBD, kamer
     **Semua kelompok pulau Indonesia** (15 Des): Jawa+Madura, Sumatra+Kep. Riau, Kalimantan+Bangka Belitung,
     Sulawesi, Bali+Nusa Tenggara, Maluku, Papua (batas = poligon Geofabrik). Matriks 7 job build (maks 3 paralel)
     → artefak → SATU job publish (katalog ditulis sekali; wilayah gagal dilewati, run tetap merah).
+    **Daftar wilayah = `scripts/offline_map/regions.json`** (`geofabrik` path, `id`, `file`, `name_en`, `name_id`;
+    divalidasi `publish_maps.py --plan`). Negara lain lewat issue "Offline map request" (label `map-request`):
+    pemilik menyetujui dengan menambah satu baris, lalu Actions → Offline road maps → Run workflow, `only` = id.
+    Cek dulu: `.osm.pbf` ≲ 3 GB (file < 2 GB, RAM build 16 GB), negara besar dipecah sub-wilayah Geofabrik.
     **Otomatis tiap 3 bulan** (permintaan pemilik 15 Des): `.github/workflows/offline-maps.yml` di repo publik
     (1 Jan/Apr/Jul/Okt 03:17 UTC + tombol manual `force`): unduh `java-latest.osm.pbf` + `java.poly` Geofabrik,
     tanggal data dari `java/updates/state.txt` (berubah selama unduh → gagal, coba lagi), build `-Xmx10g`, lalu

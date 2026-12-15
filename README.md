@@ -312,7 +312,7 @@ perception and rendering. Contracts and per-version engineering notes live in [`
 | `probe.py` · `setup_vendor.py` · `license_from_device.py` | Read-only device check and support tier · install vendor files from your device or APK · copy the ADAS license from the stock app without showing it |
 | `gen_device_table.py` | Rebuild the supported-devices tables from `devices/*/device.json` |
 | `offline_map/OfflineMapBuilder.java` | OSM extract (`.osm.pbf` + `.poly`, e.g. Geofabrik Java) → offline road map `.ljmap`; copy it to `/sdcard/CustomAdas/maps/` and roads inside that area are never requested online. Java and the other Indonesian island groups can also be downloaded in the app (Settings → Map & navigation → Offline road map) |
-| `offline_map/publish_maps.py` | `.ljmap` → `catalog.json` (size, SHA-256, data date) + upload to the `maps` release the app downloads from; `.github/workflows/offline-maps.yml` rebuilds all Indonesian island groups from Geofabrik every 3 months |
+| `offline_map/publish_maps.py` | `.ljmap` → `catalog.json` (size, SHA-256, data date) + upload to the `maps` release the app downloads from; `.github/workflows/offline-maps.yml` rebuilds every region in `offline_map/regions.json` (all Indonesian island groups) from Geofabrik every 3 months; other countries on request via an *Offline map request* issue |
 
 ## 🔒 Privacy
 

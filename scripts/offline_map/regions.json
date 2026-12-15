@@ -1,0 +1,9 @@
+[
+  {"geofabrik": "asia/indonesia/java", "id": "java", "file": "jawa.ljmap", "name_en": "Java (with Madura)", "name_id": "Pulau Jawa (dengan Madura)"},
+  {"geofabrik": "asia/indonesia/sumatra", "id": "sumatra", "file": "sumatra.ljmap", "name_en": "Sumatra (with Riau Islands)", "name_id": "Sumatra (dengan Kepulauan Riau)"},
+  {"geofabrik": "asia/indonesia/kalimantan", "id": "kalimantan", "file": "kalimantan.ljmap", "name_en": "Kalimantan (with Bangka Belitung)", "name_id": "Kalimantan (dengan Bangka Belitung)"},
+  {"geofabrik": "asia/indonesia/sulawesi", "id": "sulawesi", "file": "sulawesi.ljmap", "name_en": "Sulawesi", "name_id": "Sulawesi"},
+  {"geofabrik": "asia/indonesia/nusa-tenggara", "id": "nusa-tenggara", "file": "nusa-tenggara.ljmap", "name_en": "Bali and Nusa Tenggara", "name_id": "Bali dan Nusa Tenggara"},
+  {"geofabrik": "asia/indonesia/maluku", "id": "maluku", "file": "maluku.ljmap", "name_en": "Maluku", "name_id": "Maluku"},
+  {"geofabrik": "asia/indonesia/papua", "id": "papua", "file": "papua.ljmap", "name_en": "Papua", "name_id": "Papua"}
+]

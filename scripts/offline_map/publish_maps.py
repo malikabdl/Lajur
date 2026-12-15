@@ -76,6 +76,39 @@ def parse_region(arg: str) -> dict:
             "sha256": sha256(path), "snapshot": snapshot, "_path": path}
 
 
+GEOFABRIK_RE = re.compile(r"^[a-z0-9-]+(?:/[a-z0-9-]+){0,3}$")
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
+
+
+def plan(path: str, only: str = "") -> list[dict]:
+    """Validate regions.json (the list the workflow builds) and return the GitHub Actions matrix entries."""
+    with open(path, encoding="utf-8") as f:
+        regions = json.load(f)
+    if not isinstance(regions, list) or not regions:
+        raise SystemExit(f"{path}: want a non-empty JSON list")
+    out, ids, files = [], set(), set()
+    for i, r in enumerate(regions):
+        where = f"{path} entry {i + 1}"
+        if not isinstance(r, dict) or set(r) != {"geofabrik", "id", "file", "name_en", "name_id"}:
+            raise SystemExit(f"{where}: want exactly geofabrik, id, file, name_en, name_id")
+        if not GEOFABRIK_RE.match(r["geofabrik"]):
+            raise SystemExit(f"{where}: geofabrik path like 'asia/malaysia-singapore-brunei'")
+        if not ID_RE.match(r["id"]) or not FILE_RE.match(r["file"]):
+            raise SystemExit(f"{where}: bad id or file name (file must match {FILE_RE.pattern})")
+        for k in ("name_en", "name_id"):
+            if not (0 < len(r[k]) <= 60) or ":" in r[k] or r[k].strip() != r[k]:
+                raise SystemExit(f"{where}: {k} must be 1..60 characters without ':'")
+        if r["id"] in ids or r["file"] in files:
+            raise SystemExit(f"{where}: duplicate id or file")
+        ids.add(r["id"])
+        files.add(r["file"])
+        if not only or r["id"] == only:
+            out.append(r)
+    if only and not out:
+        raise SystemExit(f"no region with id '{only}' in {path}")
+    return out
+
+
 def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     return subprocess.run(["gh", *args], check=check, text=True, capture_output=True)
 
@@ -92,7 +125,10 @@ def current_catalog() -> list[dict]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("regions", nargs="+", help="id:English name:Indonesian name:path/to/file.ljmap")
+    ap.add_argument("regions", nargs="*", help="id:English name:Indonesian name:path/to/file.ljmap")
+    ap.add_argument("--plan", metavar="REGIONS_JSON",
+                    help="validate regions.json and print the build matrix as JSON (used by the workflow), then exit")
+    ap.add_argument("--only", default="", help="with --plan: only the region with this id")
     ap.add_argument("--dry-run", action="store_true", help="print catalog.json, upload nothing")
     ap.add_argument("--only-if-newer", action="store_true",
                     help="skip a region whose data date is not newer than the one in the release catalog")
@@ -100,6 +136,11 @@ def main() -> None:
                     help="refuse a region smaller than this fraction of the published file (e.g. 0.85: a broken "
                          "or truncated extract must not replace a good map)")
     a = ap.parse_args()
+    if a.plan:
+        print(json.dumps(plan(a.plan, a.only.strip()), ensure_ascii=False, separators=(",", ":")))
+        return
+    if not a.regions:
+        ap.error("give at least one region, or --plan")
 
     old = current_catalog()
     by_file = {r.get("file"): r for r in old}

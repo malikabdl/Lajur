@@ -1,0 +1,55 @@
+name: Offline map request
+description: Ask for an offline road map of another country or region in the app's download list.
+title: "[Map] Country or region"
+labels: ["map-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Lajur can download offline road maps in *Settings → Map & navigation → Offline road map*. The Indonesian
+        island groups are already there. Other regions are added on request when the maintainer approves them;
+        they are rebuilt from [Geofabrik](https://download.geofabrik.de/) every 3 months.
+
+        Good to know before asking:
+        - One map file must stay under 2 GB, and building it must fit 16 GB of RAM. Large countries are split into
+          Geofabrik sub-regions (one entry each).
+        - Outside the offline region, roads still come online from Overpass as before.
+        - Lajur's alerts and road assumptions are tuned for Indonesia (left-hand traffic, Indonesian signs and toll
+          roads). The road map works elsewhere, but Lajur has not been tested outside Indonesia.
+
+        **Never** post your home, workplace, exact routes, or screenshots that show your position. The country or
+        region is enough.
+  - type: input
+    id: region
+    attributes:
+      label: Country or region
+      placeholder: Malaysia
+    validations:
+      required: true
+  - type: input
+    id: geofabrik
+    attributes:
+      label: Geofabrik page
+      description: Open download.geofabrik.de, find the smallest region that covers where you drive, and paste its page link.
+      placeholder: https://download.geofabrik.de/asia/malaysia-singapore-brunei.html
+    validations:
+      required: true
+  - type: input
+    id: size
+    attributes:
+      label: Size of the .osm.pbf on that page
+      placeholder: "190 MB"
+  - type: dropdown
+    id: traffic
+    attributes:
+      label: Which side of the road do people drive on there?
+      options:
+        - Left (like Indonesia)
+        - Right
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Optional. For example, a border area you drive across.
