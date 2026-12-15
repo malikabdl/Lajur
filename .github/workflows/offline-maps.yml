@@ -56,7 +56,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 3   # be gentle with Geofabrik
+      max-parallel: 2   # Geofabrik refuses connections when too many come at once
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: build ${{ matrix.id }}
@@ -76,19 +76,19 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/osm" && cd "$RUNNER_TEMP/osm"
           base="$GEOFABRIK/$REGION"
-          curl -fsSL --retry 5 --retry-all-errors "$base/updates/state.txt" -o state_before.txt
-          curl -fsSL --retry 5 --retry-all-errors "$base-latest.osm.pbf.md5" -o region.md5
+          curl -fsSL --retry 10 --retry-delay 30 --retry-all-errors "$base/updates/state.txt" -o state_before.txt
+          curl -fsSL --retry 10 --retry-delay 30 --retry-all-errors "$base-latest.osm.pbf.md5" -o region.md5
           # Geofabrik drops long single connections (seen after ~2 min): resume from where it stopped
           ok=""
           for i in $(seq 1 30); do
             if curl -fsSL -C - --connect-timeout 30 "$base-latest.osm.pbf" -o region.osm.pbf; then ok=1; break; fi
             echo "attempt $i stopped at $(stat -c %s region.osm.pbf 2>/dev/null || echo 0) bytes, resuming"
-            sleep 10
+            sleep 30
           done
           [ -n "$ok" ] || { echo "::error::extract download kept failing"; exit 1; }
           echo "$(cut -d' ' -f1 region.md5)  region.osm.pbf" | md5sum -c -
-          curl -fsSL --retry 5 --retry-all-errors "$base.poly" -o region.poly
-          curl -fsSL --retry 5 --retry-all-errors "$base/updates/state.txt" -o state_after.txt
+          curl -fsSL --retry 10 --retry-delay 30 --retry-all-errors "$base.poly" -o region.poly
+          curl -fsSL --retry 10 --retry-delay 30 --retry-all-errors "$base/updates/state.txt" -o state_after.txt
           # the extract is replaced once a day; a change during the download means a mixed state: try next time
           cmp -s state_before.txt state_after.txt || { echo "::error::Geofabrik updated during the download"; exit 1; }
           date=$(sed -n 's/^timestamp=\([0-9-]\{10\}\).*/\1/p' state_after.txt)
