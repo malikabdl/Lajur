@@ -24,7 +24,29 @@ Dashcam: `<BRAND AND MODEL, or "none">`
 Dashcam app on the head unit: `<NAME AS SHOWN ON THE HEAD UNIT, e.g. "F-Vision", or "don't know">`
 The car is parked. Work on the real device step by step, check every step with a screenshot pulled from the
 head unit or with its logs, and ask me before anything that depends on my preferences or changes the head unit.
-Follow the ground rules below for the whole session.
+Follow the ground rules below for the whole session, and start with step 0.
+
+## 0. Drill me first
+
+Before you touch anything, interview me so every choice is settled up front.
+
+- Ask **one question at a time**, give your recommendation with it, and wait for my answer. Do not move on while an
+  answer is unclear; ask again instead of guessing.
+- Cover at least:
+  1. Head unit, dashcam and dashcam app as I filled them in above: correct? Car parked, engine or ACC on?
+  2. Connection: is wireless debugging on, and do I have the IP address (and port or pairing code) ready?
+  3. Downloads on this computer, yes or no for each: the Android build tools (about 10 GB) and the YOLO model
+     (Ultralytics plus the YOLOv8n weights; without it there is no object detection).
+  4. Tier 2 only: may you copy the dashcam app's APK to this computer to read the vendor files, and read the
+     license from the device log? If the stock dashcam app is running later: stop it for now, or disable it?
+  5. Optional extras: notification access for Google Maps / Waze turn cards; an offline road map (which region,
+     the download size, about 11 GB of RAM to build).
+  6. At the end: keep wireless debugging on for updates or switch it off? Prepare a device report?
+- Then write all my answers back as one checklist and ask me to confirm it ("yes, go"). Only then start step 1.
+  Put the confirmed checklist at the top of `backup/<yyyymmdd>/changes.md` when you create it in step 3.
+- If I change my mind later, update the checklist and tell me what that changes.
+- The checklist does not replace the asks in the steps below: still confirm right before each command that
+  changes the head unit, and stop for anything the checklist does not cover.
 
 ## Ground rules
 
@@ -133,11 +155,25 @@ Follow the ground rules below for the whole session.
     `ADAS init=true state=READY` (`state=NO_LICENSE_DATA` means the license is missing); tier 0 shows
     `ADAS init=false state=LIB_LOAD_FAILED Pustaka F-Vision tidak terpasang` ("vendor libraries not installed"),
     which is expected.
-  - Tier 0: ask me to open the **⋯** menu and tap **DEMO**. The app's on-screen text is Indonesian; translate
-    it for me when it helps.
+  - Tier 0: ask me to open the **⋯** menu and tap **DEMO**. The app is in English by default; Settings →
+    Display → **Language / Bahasa** switches it to Indonesian.
 - Optional, only if I want it: notification access so Lajur can mirror Google Maps / Waze turn cards —
   `adb -s <serial> shell cmd notification allow_listener com.customadas.teslakw/com.customadas.nav.NavNotificationListener`
   (log it; undo with `disallow_listener`).
+- Optional, only if I want it: an **offline road map**, so the 3D roads, speed limits and road alerts work without
+  mobile data and no road requests for that area go to the Overpass servers. Only Java has been built and tested
+  so far. Ask me first and tell me the sizes: the OSM extract is large (Java ≈ 900 MB) and the builder needs about
+  11 GB of free RAM.
+  - Download the region's `<region>-latest.osm.pbf` and `<region>.poly` from
+    [Geofabrik](https://download.geofabrik.de/) (Java: `asia/indonesia/java-latest.osm.pbf` and
+    `asia/indonesia/java.poly`) into a folder outside the repo. Geofabrik is slow per connection; be patient.
+  - Build with the JDK 17 from step 4:
+    `java -Xmx10g scripts/offline_map/OfflineMapBuilder.java <region>-latest.osm.pbf <region>.poly <name>.ljmap <extract date YYYY-MM-DD>`
+    (Java: ≈ 2 minutes, ≈ 520 MB file). `.ljmap` and `.osm.pbf` are gitignored; never commit them.
+  - `adb -s <serial> shell mkdir -p /sdcard/CustomAdas/maps`, then
+    `adb -s <serial> push <name>.ljmap /sdcard/CustomAdas/maps/` (log it; undo with
+    `adb -s <serial> shell rm /sdcard/CustomAdas/maps/<name>.ljmap`). Lajur picks it up within a minute, no restart.
+  - To update later, rebuild from a newer extract and push it over the old file.
 
 ## 7. Finish
 

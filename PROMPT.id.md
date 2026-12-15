@@ -24,7 +24,31 @@ Dashcam: `<MEREK DAN MODEL, atau "tidak ada">`
 App dashcam di head unit: `<NAMA SEPERTI TERTULIS DI HEAD UNIT, misalnya "F-Vision", atau "tidak tahu">`
 Mobil sedang parkir. Kerjakan di perangkat asli langkah demi langkah, periksa setiap langkah dengan screenshot dari
 head unit atau lognya, dan tanya saya dulu sebelum hal apa pun yang bergantung pada pilihan saya atau mengubah head
-unit. Patuhi aturan dasar di bawah selama sesi ini. Jawab saya dalam Bahasa Indonesia.
+unit. Patuhi aturan dasar di bawah selama sesi ini, dan mulai dari langkah 0. Jawab saya dalam Bahasa Indonesia.
+
+## 0. Uji saya dulu (drill me)
+
+Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari awal.
+
+- Ajukan **satu pertanyaan sekali**, sertakan rekomendasi Anda, lalu tunggu jawaban saya. Jangan lanjut selama
+  jawabannya belum jelas; tanyakan lagi, jangan menebak.
+- Minimal mencakup:
+  1. Head unit, dashcam, dan app dashcam seperti yang saya isi di atas: sudah benar? Mobil parkir, mesin atau ACC
+     menyala?
+  2. Sambungan: debugging nirkabel sudah aktif, dan alamat IP (serta port atau kode pairing) sudah siap?
+  3. Unduhan di komputer ini, ya atau tidak untuk masing-masing: alat build Android (sekitar 10 GB) dan model YOLO
+     (Ultralytics plus bobot YOLOv8n; tanpa itu tidak ada deteksi objek).
+  4. Khusus tingkat 2: bolehkah APK app dashcam disalin ke komputer ini untuk membaca file vendor, dan lisensi
+     dibaca dari log perangkat? Bila app dashcam bawaan nanti sedang jalan: dihentikan sementara, atau dinonaktifkan?
+  5. Tambahan opsional: akses notifikasi untuk kartu belokan Google Maps / Waze; peta jalan offline (wilayah mana,
+     ukuran unduhan, sekitar 11 GB RAM untuk membuatnya).
+  6. Di akhir: debugging nirkabel dibiarkan untuk pembaruan atau dimatikan? Siapkan laporan perangkat?
+- Lalu tulis ulang semua jawaban saya sebagai satu daftar periksa dan minta saya mengonfirmasinya ("ya, mulai").
+  Baru setelah itu mulai langkah 1. Taruh daftar yang sudah dikonfirmasi di bagian atas
+  `backup/<yyyymmdd>/changes.md` saat file itu dibuat di langkah 3.
+- Bila saya berubah pikiran nanti, perbarui daftarnya dan jelaskan apa yang berubah karenanya.
+- Daftar ini tidak menggantikan pertanyaan di langkah-langkah berikut: tetap konfirmasi tepat sebelum setiap
+  perintah yang mengubah head unit, dan berhenti untuk hal yang tidak tercakup daftar.
 
 ## Aturan dasar
 
@@ -130,10 +154,26 @@ unit. Patuhi aturan dasar di bawah selama sesi ini. Jawab saya dalam Bahasa Indo
     Baris `STATS` muncul tiap beberapa detik. Tingkat 2 harus menunjukkan `verifyResult = 1` dan
     `ADAS init=true state=READY` (`state=NO_LICENSE_DATA` berarti lisensi belum ada); tingkat 0 menunjukkan
     `ADAS init=false state=LIB_LOAD_FAILED Pustaka F-Vision tidak terpasang`, dan itu wajar.
-  - Tingkat 0: minta saya membuka menu **⋯** dan mengetuk **DEMO**.
+  - Tingkat 0: minta saya membuka menu **⋯** dan mengetuk **DEMO**. App berbahasa Inggris secara bawaan;
+    Settings → Display → **Language / Bahasa** mengubahnya ke Bahasa Indonesia.
 - Opsional, hanya bila saya mau: akses notifikasi supaya Lajur bisa menampilkan kartu belokan Google Maps / Waze —
   `adb -s <serial> shell cmd notification allow_listener com.customadas.teslakw/com.customadas.nav.NavNotificationListener`
   (catat; batalkan dengan `disallow_listener`).
+- Opsional, hanya bila saya mau: **peta jalan offline**, supaya jalan 3D, batas kecepatan, dan peringatan jalan
+  tetap jalan tanpa data seluler dan tidak ada permintaan jalan untuk wilayah itu ke server Overpass. Sejauh ini
+  baru Pulau Jawa yang dibuat dan diuji. Tanya saya dulu dan sebutkan ukurannya: extract OSM besar (Jawa ± 900 MB)
+  dan pembuatnya butuh sekitar 11 GB RAM kosong.
+  - Unduh `<wilayah>-latest.osm.pbf` dan `<wilayah>.poly` dari [Geofabrik](https://download.geofabrik.de/)
+    (Jawa: `asia/indonesia/java-latest.osm.pbf` dan `asia/indonesia/java.poly`) ke folder di luar repo. Geofabrik
+    lambat per sambungan; bersabarlah.
+  - Buat dengan JDK 17 dari langkah 4:
+    `java -Xmx10g scripts/offline_map/OfflineMapBuilder.java <wilayah>-latest.osm.pbf <wilayah>.poly <nama>.ljmap <tanggal extract YYYY-MM-DD>`
+    (Jawa: ± 2 menit, file ± 520 MB). `.ljmap` dan `.osm.pbf` di-gitignore; jangan pernah di-commit.
+  - `adb -s <serial> shell mkdir -p /sdcard/CustomAdas/maps`, lalu
+    `adb -s <serial> push <nama>.ljmap /sdcard/CustomAdas/maps/` (catat; batalkan dengan
+    `adb -s <serial> shell rm /sdcard/CustomAdas/maps/<nama>.ljmap`). Lajur memakainya dalam satu menit, tanpa
+    mulai ulang.
+  - Untuk memperbarui, buat ulang dari extract yang lebih baru lalu push menimpa file lama.
 
 ## 7. Selesai
 
