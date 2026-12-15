@@ -94,11 +94,30 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("regions", nargs="+", help="id:English name:Indonesian name:path/to/file.ljmap")
     ap.add_argument("--dry-run", action="store_true", help="print catalog.json, upload nothing")
+    ap.add_argument("--only-if-newer", action="store_true",
+                    help="skip a region whose data date is not newer than the one in the release catalog")
+    ap.add_argument("--min-size-ratio", type=float, default=0.0,
+                    help="refuse a region smaller than this fraction of the published file (e.g. 0.85: a broken "
+                         "or truncated extract must not replace a good map)")
     a = ap.parse_args()
 
-    new = [parse_region(r) for r in a.regions]
+    old = current_catalog()
+    by_file = {r.get("file"): r for r in old}
+    new = []
+    for r in (parse_region(x) for x in a.regions):
+        prev = by_file.get(r["file"])
+        if prev and a.only_if_newer and str(prev.get("snapshot", "")) >= r["snapshot"]:
+            print(f"{r['file']}: published data {prev.get('snapshot')} is not older than {r['snapshot']}, skipped")
+            continue
+        if prev and a.min_size_ratio > 0 and r["bytes"] < a.min_size_ratio * int(prev.get("bytes", 0)):
+            raise SystemExit(f"{r['file']}: {r['bytes']} bytes is below {a.min_size_ratio} x published "
+                             f"{prev.get('bytes')} bytes; refusing to publish")
+        new.append(r)
+    if not new:
+        print("nothing to publish")
+        return
     files = {r["file"] for r in new}
-    kept = [r for r in current_catalog() if r.get("file") not in files]
+    kept = [r for r in old if r.get("file") not in files]
     regions = kept + new
     catalog = {"version": 1, "regions": [{k: v for k, v in r.items() if not k.startswith("_")} for r in regions]}
     text = json.dumps(catalog, indent=2, ensure_ascii=False) + "\n"

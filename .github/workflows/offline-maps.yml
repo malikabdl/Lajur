@@ -1,0 +1,75 @@
+name: Offline road maps
+
+# Rebuilds the offline road map of Java from the newest Geofabrik extract every 3 months and publishes it to the
+# `maps` release, where the app downloads it (Settings > Map & navigation > Offline road map).
+# Map data (c) OpenStreetMap contributors, ODbL 1.0.
+
+on:
+  schedule:
+    - cron: "17 3 1 1,4,7,10 *"   # 03:17 UTC on 1 Jan / Apr / Jul / Oct
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Publish even if the data date is not newer than the published map"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # upload release assets
+
+concurrency:
+  group: offline-maps
+  cancel-in-progress: false
+
+env:
+  GEOFABRIK: https://download.geofabrik.de/asia/indonesia
+
+jobs:
+  java:
+    # only the public repo hosts the `maps` release
+    if: github.repository == 'malikabdl/Lajur'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download the Geofabrik extract
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/osm" && cd "$RUNNER_TEMP/osm"
+          curl -fsSL "$GEOFABRIK/java/updates/state.txt" -o state_before.txt
+          curl -fsSL --retry 3 "$GEOFABRIK/java-latest.osm.pbf" -o java.osm.pbf
+          curl -fsSL --retry 3 "$GEOFABRIK/java.poly" -o java.poly
+          curl -fsSL "$GEOFABRIK/java/updates/state.txt" -o state_after.txt
+          # the extract is replaced once a day; a change during the download means a mixed state: try next time
+          cmp -s state_before.txt state_after.txt || { echo "::error::Geofabrik updated during the download"; exit 1; }
+          date=$(sed -n 's/^timestamp=\([0-9-]\{10\}\).*/\1/p' state_after.txt)
+          [[ "$date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "::error::no date in state.txt"; exit 1; }
+          echo "SNAPSHOT=$date" >> "$GITHUB_ENV"
+          ls -l
+          echo "data date $date"
+
+      - name: Build jawa.ljmap
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/osm"
+          java -Xmx10g "$GITHUB_WORKSPACE/scripts/offline_map/OfflineMapBuilder.java" \
+            java.osm.pbf java.poly jawa.ljmap "$SNAPSHOT"
+          ls -l jawa.ljmap
+
+      - name: Publish to the maps release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          extra="--only-if-newer"
+          [ "$FORCE" = "true" ] && extra=""
+          python3 -I scripts/offline_map/publish_maps.py $extra --min-size-ratio 0.85 \
+            "java:Java:Pulau Jawa:$RUNNER_TEMP/osm/jawa.ljmap"
