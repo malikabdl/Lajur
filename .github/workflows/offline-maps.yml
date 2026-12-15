@@ -31,10 +31,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -43,10 +43,19 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/osm" && cd "$RUNNER_TEMP/osm"
-          curl -fsSL "$GEOFABRIK/java/updates/state.txt" -o state_before.txt
-          curl -fsSL --retry 3 "$GEOFABRIK/java-latest.osm.pbf" -o java.osm.pbf
-          curl -fsSL --retry 3 "$GEOFABRIK/java.poly" -o java.poly
-          curl -fsSL "$GEOFABRIK/java/updates/state.txt" -o state_after.txt
+          curl -fsSL --retry 5 --retry-all-errors "$GEOFABRIK/java/updates/state.txt" -o state_before.txt
+          curl -fsSL --retry 5 --retry-all-errors "$GEOFABRIK/java-latest.osm.pbf.md5" -o java.md5
+          # Geofabrik drops long single connections (seen after ~2 min): resume from where it stopped
+          ok=""
+          for i in $(seq 1 30); do
+            if curl -fsSL -C - --connect-timeout 30 "$GEOFABRIK/java-latest.osm.pbf" -o java.osm.pbf; then ok=1; break; fi
+            echo "attempt $i stopped at $(stat -c %s java.osm.pbf 2>/dev/null || echo 0) bytes, resuming"
+            sleep 10
+          done
+          [ -n "$ok" ] || { echo "::error::extract download kept failing"; exit 1; }
+          echo "$(cut -d' ' -f1 java.md5)  java.osm.pbf" | md5sum -c -
+          curl -fsSL --retry 5 --retry-all-errors "$GEOFABRIK/java.poly" -o java.poly
+          curl -fsSL --retry 5 --retry-all-errors "$GEOFABRIK/java/updates/state.txt" -o state_after.txt
           # the extract is replaced once a day; a change during the download means a mixed state: try next time
           cmp -s state_before.txt state_after.txt || { echo "::error::Geofabrik updated during the download"; exit 1; }
           date=$(sed -n 's/^timestamp=\([0-9-]\{10\}\).*/\1/p' state_after.txt)
