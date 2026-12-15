@@ -20,6 +20,10 @@ on:
         description: "Publish even if the data date is not newer than the published map"
         type: boolean
         default: false
+      min_size_ratio:
+        description: "Refuse a map smaller than this x the published one (0 = off; only for a deliberate shrink)"
+        type: string
+        default: "0.85"
 
 permissions:
   contents: write   # upload release assets
@@ -136,6 +140,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force && 'true' || 'false' }}
           BUILD_RESULT: ${{ needs.build.result }}
+          MIN_RATIO: ${{ inputs.min_size_ratio || '0.85' }}
         run: |
           set -euo pipefail
           args=()
@@ -147,6 +152,7 @@ jobs:
           [ ${#args[@]} -gt 0 ] || { echo "::error::no region built"; exit 1; }
           extra=(--only-if-newer)
           [ "$FORCE" = "true" ] && extra=()
-          python3 -I scripts/offline_map/publish_maps.py "${extra[@]}" --min-size-ratio 0.85 "${args[@]}"
+          [[ "$MIN_RATIO" =~ ^(0|0?\.[0-9]+|1(\.0+)?)$ ]] || { echo "::error::min_size_ratio must be 0..1"; exit 1; }
+          python3 -I scripts/offline_map/publish_maps.py "${extra[@]}" --min-size-ratio "$MIN_RATIO" "${args[@]}"
           # a region whose build failed is missing above: fail the run so it gets looked at
           [ "$BUILD_RESULT" = "success" ] || { echo "::error::some regions did not build"; exit 1; }
