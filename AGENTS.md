@@ -1125,6 +1125,9 @@ Permintaan pengguna: fitur 1–4 dari usulan (lampu lalu lintas, data OBD, kamer
     `python -I scripts/offline_map/publish_maps.py id:English:Indonesia:path.ljmap` (file dulu, `catalog.json`
     terakhir; wilayah lain di katalog dipertahankan). Privasi: GitHub melihat IP + wilayah, tanpa posisi.
     Dijaga `MapCatalogTest`, `MapDownloadLogicTest`. **Belum diuji di perangkat.**
+    **Semua kelompok pulau Indonesia** (15 Des): Jawa+Madura, Sumatra+Kep. Riau, Kalimantan+Bangka Belitung,
+    Sulawesi, Bali+Nusa Tenggara, Maluku, Papua (batas = poligon Geofabrik). Matriks 7 job build (maks 3 paralel)
+    → artefak → SATU job publish (katalog ditulis sekali; wilayah gagal dilewati, run tetap merah).
     **Otomatis tiap 3 bulan** (permintaan pemilik 15 Des): `.github/workflows/offline-maps.yml` di repo publik
     (1 Jan/Apr/Jul/Okt 03:17 UTC + tombol manual `force`): unduh `java-latest.osm.pbf` + `java.poly` Geofabrik,
     tanggal data dari `java/updates/state.txt` (berubah selama unduh → gagal, coba lagi), build `-Xmx10g`, lalu

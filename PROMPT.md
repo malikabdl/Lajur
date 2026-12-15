@@ -59,15 +59,16 @@ Before you touch anything, interview me so every choice is settled up front.
      APK to this computer to read the vendor files, and read the license from the device log? If the stock dashcam
      app is running later: stop it for now, or disable it?
   5. Road data for the 3D view and road alerts:
-     (a) **offline, Java**: the tested region. Lajur 1.22 or newer downloads it itself (≈ 520 MB over the head
-     unit's internet), nothing to build here; the Release APK v1.22.0 has it too. With an older Lajur, or with no
-     internet on the head unit, it is built and copied like (b) (≈ 900 MB download on this computer).
-     (b) **offline, another region**: which one? Built on this computer, and untested. Geofabrik splits Indonesia by island
-     group (Sumatra, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua, Java; list at
-     `download.geofabrik.de/asia/indonesia.html`), and other countries have their own pages. Open the region's
-     Geofabrik page, which shows the boundary on a map, and check that the places I drive are inside it instead of
-     guessing which island group a place belongs to. Near a boundary, or when I drive across two, use both files.
-     Tell me the download size first.
+     (a) **offline, Indonesia**: which island groups? Lajur 1.22 or newer (the Release APK v1.22.0 too) downloads
+     them itself over the head unit's internet, nothing to build here: Java with Madura (≈ 520 MB, the only one
+     road-tested), Sumatra with the Riau Islands, Kalimantan with Bangka Belitung, Sulawesi, Bali and Nusa
+     Tenggara, Maluku, Papua. The app shows each size; rebuilt every 3 months. Places near a boundary can sit in
+     the "wrong" group (Bali is in Nusa Tenggara, Bangka Belitung in Kalimantan): when I drive across two, take
+     both. With an older Lajur, or with no internet on the head unit, build and copy them like (b).
+     (b) **offline, outside Indonesia** (or for (a) without the in-app download): which region? Built on this
+     computer, and untested. Geofabrik has a page per country or region (Indonesia's island groups at
+     `download.geofabrik.de/asia/indonesia.html`). Open the region's page, which shows the boundary on a map, and
+     check that the places I drive are inside it instead of guessing. Tell me the download size first.
      (c) **online only**: roads are fetched from Overpass as I drive, which uses mobile data and sends the area
      around the car.
      (a) and (b) can be combined, one `.ljmap` file per region in the same folder; outside them, roads still come
@@ -214,12 +215,13 @@ Before you touch anything, interview me so every choice is settled up front.
   `adb -s <serial> shell cmd notification allow_listener com.customadas.teslakw/com.customadas.nav.NavNotificationListener`
   (log it; undo with `disallow_listener`).
 - If I chose an **offline road map** in step 0, the 3D roads, speed limits and road alerts work without mobile
-  data, and no road requests for that area go to the Overpass servers. Only Java is offered in the app and tested.
-  - Java with Lajur 1.22 or newer: tell me to open Lajur while parked, Settings → Map & navigation → Offline road
-    map → Show regions → Download. It keeps going in the background and resumes after a dropped connection; a
-    metered network (phone hotspot) asks for a second tap. Check afterwards with
-    `adb -s <serial> shell ls -l /sdcard/CustomAdas/maps/` that `jawa.ljmap` is there. Nothing to build or push.
-    Otherwise (another region, an older Lajur, no internet on the head unit) build and copy it:
+  data, and no road requests for that area go to the Overpass servers. Only Java has been road-tested.
+  - Indonesian island groups with Lajur 1.22 or newer: tell me to open Lajur while parked, Settings → Map &
+    navigation → Offline road map → Show regions → Download for each chosen group, one after another. It keeps
+    going in the background and resumes after a dropped connection; a metered network (phone hotspot) asks for a
+    second tap. Check afterwards with `adb -s <serial> shell ls -l /sdcard/CustomAdas/maps/` that the files are
+    there. Nothing to build or push.
+    Otherwise (outside Indonesia, an older Lajur, no internet on the head unit) build and copy them:
   - Download the region's `<region>-latest.osm.pbf` and `<region>.poly` from
     [Geofabrik](https://download.geofabrik.de/) (Java: `asia/indonesia/java-latest.osm.pbf` and
     `asia/indonesia/java.poly`) into a folder outside the repo. Geofabrik is slow per connection; be patient.

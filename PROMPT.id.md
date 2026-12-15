@@ -60,16 +60,17 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
      "bila"): bolehkah APK app dashcam disalin ke komputer ini untuk membaca file vendor, dan lisensi dibaca dari
      log perangkat? Bila app dashcam bawaan nanti sedang jalan: dihentikan sementara, atau dinonaktifkan?
   5. Data jalan untuk tampilan 3D dan peringatan jalan:
-     (a) **offline, Pulau Jawa**: wilayah yang sudah diuji. Lajur 1.22 atau lebih baru mengunduhnya sendiri
-     (± 520 MB lewat internet head unit), tidak ada yang perlu dibuat di sini; APK Release v1.22.0 juga bisa. Dengan
-     Lajur lebih lama, atau bila head unit tanpa internet, file dibuat dan disalin seperti (b) (unduhan ± 900 MB di
-     komputer ini).
-     (b) **offline, wilayah lain**: wilayah mana? Dibuat di komputer ini, dan belum diuji. Geofabrik membagi Indonesia
-     per kelompok pulau (Sumatra, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua, Jawa; daftar di
-     `download.geofabrik.de/asia/indonesia.html`), dan negara lain punya halamannya sendiri. Buka halaman wilayah
-     itu di Geofabrik, yang menampilkan peta batasnya, dan pastikan tempat saya berkendara ada di dalamnya, alih-alih
-     menebak suatu tempat masuk kelompok pulau mana. Dekat perbatasan, atau bila saya melintasi dua wilayah, pakai
-     kedua file. Sebutkan dulu ukuran unduhannya.
+     (a) **offline, Indonesia**: kelompok pulau mana saja? Lajur 1.22 atau lebih baru (APK Release v1.22.0 juga)
+     mengunduhnya sendiri lewat internet head unit, tidak ada yang perlu dibuat di sini: Jawa dengan Madura
+     (± 520 MB, satu-satunya yang sudah diuji di jalan), Sumatra dengan Kepulauan Riau, Kalimantan dengan Bangka
+     Belitung, Sulawesi, Bali dan Nusa Tenggara, Maluku, Papua. App menampilkan ukuran masing-masing; dibangun ulang
+     tiap 3 bulan. Tempat dekat perbatasan bisa masuk kelompok yang "tak terduga" (Bali di Nusa Tenggara, Bangka
+     Belitung di Kalimantan): bila saya melintasi dua kelompok, ambil keduanya. Dengan Lajur lebih lama, atau bila
+     head unit tanpa internet, buat dan salin filenya seperti (b).
+     (b) **offline, di luar Indonesia** (atau untuk (a) tanpa unduhan di app): wilayah mana? Dibuat di komputer
+     ini, dan belum diuji. Geofabrik punya halaman per negara atau wilayah (kelompok pulau Indonesia di
+     `download.geofabrik.de/asia/indonesia.html`). Buka halaman wilayah itu, yang menampilkan peta batasnya, dan
+     pastikan tempat saya berkendara ada di dalamnya, alih-alih menebak. Sebutkan dulu ukuran unduhannya.
      (c) **online semua**: data jalan diambil dari Overpass sambil berkendara, memakai data seluler dan mengirim
      area sekitar mobil.
      (a) dan (b) bisa digabung, satu file `.ljmap` per wilayah di folder yang sama; di luar wilayah itu data jalan
@@ -216,12 +217,13 @@ Sebelum menyentuh apa pun, wawancarai saya supaya semua pilihan sudah pasti dari
   (catat; batalkan dengan `disallow_listener`).
 - Bila saya memilih **peta jalan offline** di langkah 0, jalan 3D, batas kecepatan, dan peringatan jalan tetap jalan
   tanpa data seluler, dan tidak ada permintaan jalan untuk wilayah itu ke server Overpass. Baru Pulau Jawa yang
-  tersedia di app dan sudah diuji.
-  - Jawa dengan Lajur 1.22 atau lebih baru: minta saya membuka Lajur saat parkir, Pengaturan → Peta & navigasi →
-    Peta jalan offline → Tampilkan wilayah → Unduh. Unduhan tetap jalan di latar dan dilanjutkan setelah sambungan
-    putus; jaringan berkuota (hotspot HP) minta ketukan kedua. Sesudahnya cek dengan
-    `adb -s <serial> shell ls -l /sdcard/CustomAdas/maps/` bahwa `jawa.ljmap` ada. Tidak perlu membuat atau push.
-    Selain itu (wilayah lain, Lajur lebih lama, head unit tanpa internet) buat dan salin filenya:
+  sudah diuji di jalan.
+  - Kelompok pulau Indonesia dengan Lajur 1.22 atau lebih baru: minta saya membuka Lajur saat parkir, Pengaturan →
+    Peta & navigasi → Peta jalan offline → Tampilkan wilayah → Unduh untuk tiap kelompok yang dipilih, satu per
+    satu. Unduhan tetap jalan di latar dan dilanjutkan setelah sambungan putus; jaringan berkuota (hotspot HP)
+    minta ketukan kedua. Sesudahnya cek dengan `adb -s <serial> shell ls -l /sdcard/CustomAdas/maps/` bahwa
+    filenya ada. Tidak perlu membuat atau push.
+    Selain itu (di luar Indonesia, Lajur lebih lama, head unit tanpa internet) buat dan salin filenya:
   - Unduh `<wilayah>-latest.osm.pbf` dan `<wilayah>.poly` dari [Geofabrik](https://download.geofabrik.de/)
     (Jawa: `asia/indonesia/java-latest.osm.pbf` dan `asia/indonesia/java.poly`) ke folder di luar repo. Geofabrik
     lambat per sambungan; bersabarlah. Tanggal extract untuk perintah build tertera di halaman Geofabrik, di

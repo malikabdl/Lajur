@@ -104,17 +104,23 @@ def main() -> None:
     old = current_catalog()
     by_file = {r.get("file"): r for r in old}
     new = []
+    refused = []
     for r in (parse_region(x) for x in a.regions):
         prev = by_file.get(r["file"])
         if prev and a.only_if_newer and str(prev.get("snapshot", "")) >= r["snapshot"]:
             print(f"{r['file']}: published data {prev.get('snapshot')} is not older than {r['snapshot']}, skipped")
             continue
         if prev and a.min_size_ratio > 0 and r["bytes"] < a.min_size_ratio * int(prev.get("bytes", 0)):
-            raise SystemExit(f"{r['file']}: {r['bytes']} bytes is below {a.min_size_ratio} x published "
-                             f"{prev.get('bytes')} bytes; refusing to publish")
+            # one bad region must not hold back the others; the run still fails at the end
+            print(f"::error::{r['file']}: {r['bytes']} bytes is below {a.min_size_ratio} x published "
+                  f"{prev.get('bytes')} bytes; not published")
+            refused.append(r["file"])
+            continue
         new.append(r)
     if not new:
         print("nothing to publish")
+        if refused:
+            raise SystemExit(1)
         return
     files = {r["file"] for r in new}
     kept = [r for r in old if r.get("file") not in files]
@@ -138,6 +144,8 @@ def main() -> None:
             gh("release", "upload", TAG, r["_path"], "-R", REPO, "--clobber")
         gh("release", "upload", TAG, cat_path, "-R", REPO, "--clobber")
     print("done:", ", ".join(sorted(files)))
+    if refused:
+        raise SystemExit(f"not published: {', '.join(refused)}")
 
 
 if __name__ == "__main__":
