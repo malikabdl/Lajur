@@ -94,6 +94,36 @@ class OfflineMapFileTest {
         m.close()
     }
 
+    /**
+     * v1.22.2: file diganti di path yang sama (unduhan selesai) → objek lama tetap membaca file lamanya; sesudah
+     * close() tidak dibuka ulang lewat path (dulu: posisi data lama dibaca dari file baru) → ClosedException.
+     */
+    @Test
+    fun replacedFile_oldObjectKeepsOldData_closedThrows() {
+        val c = OverpassClient.cellOf(-6.2005, 106.8005)
+        val f = writeFile(c.latIdx - 1, c.lonIdx - 1)
+        val m = OfflineMapFile.open(f)!!
+        // ganti isi path (posisi data berbeda): satu sel berisi teks lain
+        val repl = tmp.newFile("baru.ljmap")
+        val other = gz("""{"elements":[]}""" + " ".repeat(300))
+        val bm = ByteArray(2) { 0xFF.toByte() }
+        DataOutputStream(repl.outputStream()).use { o ->
+            o.write(OfflineMapFile.MAGIC); o.writeLong(1_800_000_000_000L)
+            o.writeInt(c.latIdx - 1); o.writeInt(c.lonIdx - 1); o.writeInt(3); o.writeInt(3)
+            o.write(bm); o.writeInt(1)
+            o.writeLong(OfflineMapFile.key(c.latIdx + 1, c.lonIdx + 1)); o.writeLong(56L); o.writeInt(other.size)
+            o.write(other)
+        }
+        val replaced = repl.renameTo(f) || run { f.delete(); repl.renameTo(f) }
+        if (replaced) assertEquals(cellJson, m.read(c))   // Windows bisa menolak ganti file yang terbuka
+        m.close()
+        try {
+            m.read(c); org.junit.Assert.fail("read sesudah close harus gagal")
+        } catch (_: OfflineMapFile.ClosedException) {}
+        // sel di luar cakupan tidak menyentuh file → tetap null
+        assertNull(m.read(OverpassClient.Cell(c.latIdx + 5, c.lonIdx)))
+    }
+
     @Test
     fun notLjmap_returnsNull() {
         val f = tmp.newFile("bukan.ljmap"); f.writeText("halo dunia, bukan peta")

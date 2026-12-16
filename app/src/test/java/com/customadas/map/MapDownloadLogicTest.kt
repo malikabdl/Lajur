@@ -15,6 +15,16 @@ class MapDownloadLogicTest {
         assertEquals(0L, MapDownloadLogic.resumeFrom(1500L, 1000L))
     }
 
+    /** v1.22.2: .part versi peta lain (atau tanpa penanda dari app lama) tidak dilanjutkan. */
+    @Test fun resumeOnlyWhenPartBelongsToSameVersion() {
+        val sha = "a".repeat(64)
+        assertEquals(400L, MapDownloadLogic.resumeFrom(400L, 1000L, sha, sha))
+        assertEquals(400L, MapDownloadLogic.resumeFrom(400L, 1000L, sha.uppercase(), sha))
+        assertEquals(0L, MapDownloadLogic.resumeFrom(400L, 1000L, "b".repeat(64), sha))
+        assertEquals(0L, MapDownloadLogic.resumeFrom(400L, 1000L, null, sha))
+        assertEquals(0L, MapDownloadLogic.resumeFrom(1500L, 1000L, sha, sha))
+    }
+
     @Test fun actionPerHttpCode() {
         assertEquals(Action.APPEND, MapDownloadLogic.action(206, 400L))
         assertEquals(Action.RESTART, MapDownloadLogic.action(200, 400L))

@@ -18,10 +18,18 @@ class OfflineMapFile private constructor(
     val snapshotMs: Long,
     private val lat0: Int, private val lon0: Int, private val nLat: Int, private val nLon: Int,
     private val bitmap: ByteArray,
-    private val keys: LongArray, private val offsets: LongArray, private val lengths: IntArray
+    private val keys: LongArray, private val offsets: LongArray, private val lengths: IntArray,
+    /**
+     * v1.22.2: handle yang dipakai saat header dibaca, tetap terbuka → bila file diganti di path yang sama (unduhan
+     * selesai), objek ini tetap membaca file lamanya sampai [close]; sesudah [close] tidak dibuka ulang (dulu dibuka
+     * lagi lewat path → posisi data lama dibaca dari file baru, dan handle-nya tak pernah ditutup).
+     */
+    private var raf: RandomAccessFile?
 ) {
     private val lock = Any()
-    private var raf: RandomAccessFile? = null
+
+    /** Dibaca sesudah [close] (pemindaian ulang folder); pemanggil mencari file lagi. */
+    class ClosedException : java.io.IOException("offline map closed")
 
     val cellCount: Int get() = keys.size
 
@@ -40,7 +48,7 @@ class OfflineMapFile private constructor(
         if (i < 0) return EMPTY
         val buf = ByteArray(lengths[i])
         synchronized(lock) {
-            val r = raf ?: RandomAccessFile(file, "r").also { raf = it }
+            val r = raf ?: throw ClosedException()
             r.seek(offsets[i])
             r.readFully(buf)
         }
@@ -65,25 +73,28 @@ class OfflineMapFile private constructor(
         } catch (_: Exception) { null }
 
         /** Buka header + indeks (±20 B per sel di memori); null bila bukan file .ljmap yang valid. */
-        fun open(f: File): OfflineMapFile? = try {
-            RandomAccessFile(f, "r").use { r ->
+        fun open(f: File): OfflineMapFile? {
+            var r: RandomAccessFile? = null
+            return try {
+                r = RandomAccessFile(f, "r")
                 val magic = ByteArray(8); r.readFully(magic)
-                if (!magic.contentEquals(MAGIC)) return null
+                if (!magic.contentEquals(MAGIC)) { r.close(); return null }
                 val snap = r.readLong()
                 val lat0 = r.readInt(); val lon0 = r.readInt(); val nLat = r.readInt(); val nLon = r.readInt()
-                if (nLat <= 0 || nLon <= 0 || nLat.toLong() * nLon > 50_000_000L) return null
+                if (nLat <= 0 || nLon <= 0 || nLat.toLong() * nLon > 50_000_000L) { r.close(); return null }
                 val bm = ByteArray(((nLat.toLong() * nLon + 7) / 8).toInt()); r.readFully(bm)
                 val n = r.readInt()
-                if (n < 0 || n > 20_000_000) return null
+                if (n < 0 || n > 20_000_000) { r.close(); return null }
                 val idx = ByteArray(n * 20); r.readFully(idx)
                 val bb = java.nio.ByteBuffer.wrap(idx)
                 val keys = LongArray(n); val offs = LongArray(n); val lens = IntArray(n)
                 for (k in 0 until n) { keys[k] = bb.long; offs[k] = bb.long; lens[k] = bb.int }
-                OfflineMapFile(f, snap, lat0, lon0, nLat, nLon, bm, keys, offs, lens)
+                OfflineMapFile(f, snap, lat0, lon0, nLat, nLon, bm, keys, offs, lens, r)
+            } catch (e: Exception) {
+                try { r?.close() } catch (_: Exception) {}
+                Log.w(TAG, "peta offline ${f.name} tidak terbaca: ${e.javaClass.simpleName}")
+                null
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "peta offline ${f.name} tidak terbaca: ${e.javaClass.simpleName}")
-            null
         }
     }
 }
@@ -109,8 +120,9 @@ class OfflineMaps(private val dir: File) {
         val s = list.joinToString("|") { "${it.name}:${it.length()}:${it.lastModified()}" }
         if (s == sig) return
         sig = s
-        files.forEach { it.close() }
+        val old = files
         files = list.mapNotNull { OfflineMapFile.open(it) }
+        old.forEach { it.close() }   // pembaca yang masih memegang objek lama → ClosedException → cari lagi
         val msg = if (files.isEmpty()) "peta offline: tidak ada"
             else "peta offline: " + files.joinToString { "${it.file.name} ${it.cellCount} sel" }
         Log.i("OfflineMap", msg)

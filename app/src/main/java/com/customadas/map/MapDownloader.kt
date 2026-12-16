@@ -77,15 +77,25 @@ object MapDownloader {
         return if (f.isFile) OfflineMapFile.readSnapshot(f) else null
     }
 
-    /** Ukuran `.part` yang bisa dilanjutkan (0 = belum ada). */
+    /**
+     * Ukuran `.part` yang bisa dilanjutkan (0 = belum ada). v1.22.2: hanya bila `.part.sha` = SHA-256 katalog — sisa
+     * unduhan versi peta lama (file diganti dengan nama sama) tidak ditempeli byte versi baru.
+     */
     fun partialBytes(region: MapRegion, dir: File = OfflineMaps.DEFAULT_DIR): Long =
-        MapDownloadLogic.resumeFrom(File(dir, region.file + ".part").length(), region.bytes)
+        MapDownloadLogic.resumeFrom(File(dir, region.file + ".part").length(), region.bytes,
+            readPartSha(dir, region), region.sha256)
+
+    private fun shaFile(dir: File, region: MapRegion) = File(dir, region.file + ".part.sha")
+
+    private fun readPartSha(dir: File, region: MapRegion): String? =
+        try { shaFile(dir, region).takeIf { it.isFile && it.length() < 256 }?.readText()?.trim() } catch (_: Exception) { null }
 
     /** Hapus file terpasang dan sisa unduhan wilayah ini. */
     fun delete(region: MapRegion, dir: File = OfflineMaps.DEFAULT_DIR) {
         if (state.running && state.file == region.file) return
         File(dir, region.file).delete()
         File(dir, region.file + ".part").delete()
+        shaFile(dir, region).delete()
         OfflineMaps.invalidate()
         FileLog.i("MAP", "peta offline dihapus: ${region.file}")
     }
@@ -114,8 +124,10 @@ object MapDownloader {
         FileLog.i("MAP", "unduh peta offline mulai: ${region.file} ${region.bytes / 1_000_000} MB")
         try {
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException("mkdir")
-            val have = MapDownloadLogic.resumeFrom(part.length(), region.bytes)
+            val have = partialBytes(region, dir)
             if (have == 0L && part.exists()) part.delete()
+            // tandai versi .part sebelum byte pertama ditulis
+            shaFile(dir, region).writeText(region.sha256)
             val avail = try { StatFs(dir.path).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
             if (!MapDownloadLogic.hasRoom(avail, region.bytes, have)) {
                 fail(region, fmt(tr("Not enough free space (need %d MB)", "Ruang kosong kurang (butuh %d MB)"),
@@ -129,19 +141,20 @@ object MapDownloader {
             val sha = MapDownloadLogic.sha256Hex(part) { cancel }
             if (cancel) { state = state.copy(phase = Phase.CANCELLED); return }
             if (sha != region.sha256) {
-                part.delete()
+                part.delete(); shaFile(dir, region).delete()
                 fail(region, tr("Download damaged (checksum mismatch), deleted. Try again.", "Unduhan rusak (checksum beda), dibuang. Coba lagi."))
                 return
             }
             val check = OfflineMapFile.open(part)
             if (check == null) {
-                part.delete()
+                part.delete(); shaFile(dir, region).delete()
                 fail(region, tr("File is not a valid offline map, deleted", "File bukan peta offline yang valid, dibuang"))
                 return
             }
             check.close()
             FileOutputStream(part, true).use { it.fd.sync() }
             if (!part.renameTo(target)) throw IOException("rename")
+            shaFile(dir, region).delete()
             OfflineMaps.invalidate()
             state = state.copy(phase = Phase.DONE, done = region.bytes, error = null)
             FileLog.i("MAP", "peta offline terpasang: ${region.file} data ${region.snapshot}")
@@ -167,6 +180,7 @@ object MapDownloader {
                     MapDownloadLogic.Action.COMPLETE -> return
                     MapDownloadLogic.Action.FAIL -> throw IOException("HTTP $code")
                 }
+                var got = 0L
                 RandomAccessFile(part, "rw").use { out ->
                     out.setLength(start)
                     out.seek(start)
@@ -179,13 +193,20 @@ object MapDownloader {
                             if (pos + n > region.bytes) throw IOException("too long")
                             out.write(buf, 0, n)
                             pos += n
+                            got += n
                             state = state.copy(done = pos)
                         }
                     }
                 }
-                tries = 0
+                // v1.22.2: server menutup tanpa mengirim byte (tanpa galat) = percobaan gagal → jeda & batas tetap
+                // berlaku (dulu hitungan di-reset → loop cepat tanpa akhir)
+                if (got > 0L) tries = 0
+                else if (!cancel && part.length() < region.bytes) {
+                    if (++tries > MAX_RETRIES) throw IOException("no data")
+                    sleepQuietly(MapDownloadLogic.backoffMs(tries))
+                }
             } catch (e: IOException) {
-                if (e.message?.startsWith("HTTP ") == true || e.message == "too long") {
+                if (e.message?.startsWith("HTTP ") == true || e.message == "too long" || e.message == "no data") {
                     if (e.message == "too long") part.delete()
                     throw e
                 }
@@ -215,7 +236,7 @@ object MapDownloader {
         is java.net.UnknownHostException -> tr("No internet / DNS", "Tidak ada internet / DNS")
         is java.net.SocketTimeoutException -> tr("Connection timed out", "Sambungan habis waktu")
         is javax.net.ssl.SSLException -> tr("SSL failed — check the head unit's date and time", "SSL gagal — cek jam & tanggal head unit")
-        else -> e.message?.takeIf { it.startsWith("HTTP ") } ?: e.javaClass.simpleName
+        else -> if (e.message == "no data") tr("The server sends no data", "Server tidak mengirim data") else e.message?.takeIf { it.startsWith("HTTP ") } ?: e.javaClass.simpleName
     }
 
     private fun sleepQuietly(ms: Long) {
@@ -233,6 +254,13 @@ object MapDownloadLogic {
 
     /** Posisi lanjut dari `.part` sepanjang [partLen]; lebih besar dari [total] = rusak → mulai dari 0. */
     fun resumeFrom(partLen: Long, total: Long): Long = if (partLen in 0..total) partLen else 0L
+
+    /**
+     * v1.22.2: seperti [resumeFrom], tetapi 0 bila `.part` milik versi lain ([partSha] = SHA-256 katalog saat
+     * `.part` mulai ditulis; null = `.part` dari app lama tanpa penanda → tidak bisa dipastikan → mulai dari 0).
+     */
+    fun resumeFrom(partLen: Long, total: Long, partSha: String?, wantSha: String): Long =
+        if (partSha != null && partSha.equals(wantSha, ignoreCase = true)) resumeFrom(partLen, total) else 0L
 
     /** Respon server untuk permintaan mulai di [from]. */
     fun action(code: Int, from: Long): Action = when {

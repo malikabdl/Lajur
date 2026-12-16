@@ -25,6 +25,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 
 REPO = "malikabdl/Lajur"
@@ -114,13 +116,28 @@ def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess:
 
 
 def current_catalog() -> list[dict]:
+    """Regions in the published catalog; [] only when there is no catalog yet (HTTP 404).
+
+    Any other failure stops the publish: treating it as "empty" would write a catalog without the regions not given
+    on the command line (they would vanish from the app) and skip the --only-if-newer / --min-size-ratio guards.
+    """
     url = f"https://github.com/{REPO}/releases/download/{TAG}/catalog.json"
-    try:
-        with urllib.request.urlopen(url, timeout=20) as r:
-            data = json.loads(r.read().decode("utf-8"))
-        return list(data.get("regions", [])) if data.get("version") == 1 else []
-    except Exception:
-        return []
+    last = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("regions"), list):
+                raise SystemExit("published catalog.json has an unknown format; not publishing")
+            return list(data["regions"])
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return []
+            last = e
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+            last = e
+        time.sleep(5 * (attempt + 1))
+    raise SystemExit(f"could not read the published catalog.json ({last}); not publishing")
 
 
 def main() -> None:
@@ -165,9 +182,7 @@ def main() -> None:
         return
     files = {r["file"] for r in new}
     kept = [r for r in old if r.get("file") not in files]
-    regions = kept + new
-    catalog = {"version": 1, "regions": [{k: v for k, v in r.items() if not k.startswith("_")} for r in regions]}
-    text = json.dumps(catalog, indent=2, ensure_ascii=False) + "\n"
+    text = catalog_text(kept + new)
     print(text)
     if a.dry_run:
         return
@@ -177,16 +192,41 @@ def main() -> None:
         print(f"created release {TAG}")
     with tempfile.TemporaryDirectory() as tmp:
         cat_path = os.path.join(tmp, "catalog.json")
-        with open(cat_path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
+
+        def upload_catalog(body: str) -> None:
+            with open(cat_path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(body)
+            gh("release", "upload", TAG, cat_path, "-R", REPO, "--clobber")
+
+        # A file being replaced keeps its name: while it uploads, the old catalog would announce the old size and
+        # SHA-256 for the new bytes (a download in that window fails its check). First publish a catalog without
+        # the regions being replaced, so the app does not offer them until their new file is up.
+        replaced = sorted(f for f in files if f in by_file)
+        if replaced:
+            upload_catalog(catalog_text(kept))
+            print(f"interim catalog without {', '.join(replaced)}")
         # maps first, catalog last: the app never sees a catalog entry whose file is not there yet
-        for r in new:
-            print(f"uploading {r['file']} ...", flush=True)
-            gh("release", "upload", TAG, r["_path"], "-R", REPO, "--clobber")
-        gh("release", "upload", TAG, cat_path, "-R", REPO, "--clobber")
+        uploaded = []
+        try:
+            for r in new:
+                print(f"uploading {r['file']} ...", flush=True)
+                gh("release", "upload", TAG, r["_path"], "-R", REPO, "--clobber")
+                uploaded.append(r)
+        except subprocess.CalledProcessError as e:
+            # list what is really there: the kept regions and the maps that did upload (a failed upload may have
+            # removed the old asset already, so its old entry must not come back)
+            upload_catalog(catalog_text(kept + uploaded))
+            raise SystemExit(f"upload failed ({(e.stderr or '').strip()[:300]}); catalog lists "
+                             f"{len(kept) + len(uploaded)} regions")
+        upload_catalog(text)
     print("done:", ", ".join(sorted(files)))
     if refused:
         raise SystemExit(f"not published: {', '.join(refused)}")
+
+
+def catalog_text(regions: list[dict]) -> str:
+    catalog = {"version": 1, "regions": [{k: v for k, v in r.items() if not k.startswith("_")} for r in regions]}
+    return json.dumps(catalog, indent=2, ensure_ascii=False) + "\n"
 
 
 if __name__ == "__main__":

@@ -44,10 +44,13 @@ class OverpassClient(private val cacheDir: File, private val offline: OfflineMap
     fun load(cell: Cell, allowDownload: Boolean, nowMs: Long = System.currentTimeMillis()): CellData? {
         val f = File(cacheDir, cell.key + ".json")
         // v1.21.1: peta offline lebih dulu (kecuali cache Overpass lebih baru dari tanggal data offline)
-        offline?.find(cell)?.let { off ->
-            if (!(f.exists() && f.lastModified() > off.snapshotMs)) {
-                try { off.read(cell)?.let { return parseCell(it) } } catch (e: Exception) { Log.w(TAG, "sel offline rusak: $e") }
-            }
+        // v1.22.2: file ditutup oleh pemindaian ulang (peta baru dipasang) di tengah baca → cari sekali lagi
+        for (attempt in 0..1) {
+            val off = offline?.find(cell) ?: break
+            if (f.exists() && f.lastModified() > off.snapshotMs) break
+            try { off.read(cell)?.let { return parseCell(it) }; break }
+            catch (_: OfflineMapFile.ClosedException) { continue }
+            catch (e: Exception) { Log.w(TAG, "sel offline rusak: $e"); break }
         }
         val fresh = f.exists() && nowMs - f.lastModified() < CACHE_TTL_MS
         if (fresh || (f.exists() && !allowDownload)) {
