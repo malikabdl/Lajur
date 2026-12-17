@@ -17,7 +17,14 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -90,6 +97,7 @@ import kotlin.math.roundToInt
  *
  * Semua perubahan disimpan ke draft; baru diterapkan saat SIMPAN.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     initial: Calibration,
@@ -140,6 +148,13 @@ fun SettingsScreen(
     var dirty by remember { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
     LaunchedEffect(confirmClose) { if (confirmClose) { kotlinx.coroutines.delay(3000); confirmClose = false } }
+    // Tutup: perubahan belum disimpan → ketuk/Back pertama = "Buang?", kedua = tutup
+    val requestClose: () -> Unit = {
+        if (dirty && !confirmClose) confirmClose = true
+        else { confirmClose = false; onClose() }
+    }
+    // v1.22.3: tombol Back sistem menutup Pengaturan (dulu Back tidak berbuat apa-apa di layar ini)
+    BackHandler(onBack = requestClose)
 
     // v1.20.4: pemeriksaan perangkat — state di sini supaya hasil tetap ada saat pindah grup
     var checkRunning by remember { mutableStateOf(false) }
@@ -170,7 +185,10 @@ fun SettingsScreen(
     val shown = SettingsCatalog.effective(group, matches)
 
     CompositionLocalProvider(LocalSet provides c) {
-        Row(Modifier.fillMaxSize().background(c.bg)) {
+        // v1.22.3: di TS10s bar sistem atas (±100 px) muncul sementara saat tepi atas tersentuh dan menutupi
+        // Tutup/Simpan → isi digeser sejauh tinggi bar (juga saat bar tersembunyi), ketukan tidak tertelan bar.
+        Row(Modifier.fillMaxSize().background(c.bg)
+            .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.only(WindowInsetsSides.Top))) {
             // ---- sidebar ----
             Column(Modifier.width(300.dp).fillMaxHeight().background(c.side).padding(vertical = 24.dp)) {
                 Text(tr("Settings", "Pengaturan"), color = c.text, fontSize = HudType.H3, fontWeight = FontWeight.Bold,
@@ -195,10 +213,7 @@ fun SettingsScreen(
                     PillButton2(
                         if (confirmClose) tr("Discard?", "Buang?") else tr("Close", "Tutup"),
                         primary = false,
-                        onClick = {
-                            if (dirty && !confirmClose) confirmClose = true
-                            else { confirmClose = false; onClose() }
-                        }
+                        onClick = requestClose
                     )
                     Spacer(Modifier.width(10.dp))
                     PillButton2(tr("Save", "Simpan"), primary = true, onClick = {
